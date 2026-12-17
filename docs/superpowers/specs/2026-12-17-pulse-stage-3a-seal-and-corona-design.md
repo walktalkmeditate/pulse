@@ -69,7 +69,7 @@ pub struct SealInput {
 | No heart data | Guide rings and the boundary only. |
 | Settling | One line at the settling time's angle, from 0.025 inside its ring out to 0.485, width 1/300, alpha 0.8. Only when `settling` is `Some`. |
 | Movement | A dot, radius 0.008, alpha 0.85, at 0.02 outside its ring, at the movement's start. |
-| Breath during low signal | Dashes still draw during heart low-signal stretches, because the breath comes from chest motion. Only gaps, where no data at all arrived, blank everything. |
+| Breath during low signal | Dashes still draw during heart low-signal stretches and heart gaps (lost contact, a stalled beat run), because the breath comes from chest motion. Heart gaps count as low signal for ring weight and heart-only arcs. Only motion gaps, where the accelerometer sent nothing, blank everything. |
 
 ### Wobble and color
 
@@ -123,7 +123,7 @@ Every drawing uses one ink on one paper, which is all the seal and the corona ne
 ### Live analysis in the sit
 
 - **Feeding the analysis.** `run_sit` creates an `Analyzer` at `Action::Begin`. Every `Action::Record(entry)` also goes to it: heart rate, accelerometer and events. ECG is skipped.
-- **Routing outputs.** The scene receives the analysis outputs. It also gets the raw beat times from `Action::Beats`, which have no correction delay, for the pops.
+- **Routing outputs.** The scene receives the analysis outputs. For the pops it also gets each predicted beat time from the beat pulse that drives the Darkroom dot: a packet's beats are spread out at their RR spacing, so the corona pops once per heartbeat, not once per Bluetooth packet.
 - **Bells.** `Action::OpeningBell` and `Action::ClosingBell` reach the scene as bell strikes with their times.
 
 ### `pulse_core::scene`
@@ -204,11 +204,12 @@ All times are seconds since the sit began, on the same clock as the session.
 - iTerm2 and braille: every 100 ms.
 - Reduced motion: once a second.
 - A frame identical to the last is not resent.
+- Frames are drawn on a painter thread, never on the loop that timestamps and records the strap's data. If the terminal falls behind, a frame still waiting is replaced by the newest one; a write error reaches the view on its next frame.
 
 ## 6. Terminal images (`src/term/`)
 
 **`caps`**
-- **Graphics.** kitty (`KITTY_WINDOW_ID`, `TERM=xterm-kitty`, Ghostty's `TERM`, `TERM_PROGRAM` or `GHOSTTY_RESOURCES_DIR`, or `TERM_PROGRAM=WezTerm`); iTerm2 (`TERM_PROGRAM=iTerm.app`); otherwise braille.
+- **Graphics.** Braille inside tmux, screen, or zellij (`TMUX`, `STY`, `ZELLIJ`, or a `tmux`/`screen` `TERM`), which drop kitty graphics. Otherwise `TERM_PROGRAM` decides when set: `ghostty`, `WezTerm`, or `kitty` get kitty graphics, `iTerm.app` gets iTerm2 images, anything else braille, whatever kitty or Ghostty variables it inherited. With no `TERM_PROGRAM`: kitty graphics for `TERM=xterm-kitty`, `TERM=xterm-ghostty`, `KITTY_WINDOW_ID`, or `GHOSTTY_RESOURCES_DIR`; otherwise braille.
 - **Color depth.** Truecolor, 256 colors, 16 colors, or none (`NO_COLOR`, or `TERM=dumb`).
 - **Other.** Reduced motion, and whether stdout is a TTY.
 - **Testability.** Detection runs against an injected `Env`, ported from meditate-cli.
@@ -221,7 +222,7 @@ All times are seconds since the sit began, on the same clock as the session.
 - **`iterm`:** `ESC ] 1337 ; File=inline=1;width=COLS;height=ROWS;preserveAspectRatio=1 : base64(BMP) BEL`, with a 24-bit bottom-up BMP, as in meditate-cli.
 - **`braille`:** works on the `InkMap`.
   - **Dots:** each cell covers 2×4 pixels. A dot is lit when its pixel's coverage is at least 0.35, with dot bits in Unicode braille order (base U+2800).
-  - **Color:** the cell's foreground is the ink scaled by the mean coverage of its lit dots, and its background is the paper. Both are reduced to the detected color depth. With no color, dots only.
+  - **Color:** the cell's foreground is the ink scaled by the mean coverage of its lit dots, and its background is the paper. Both are reduced to the detected color depth; at 256 colors that means the nearest xterm cube color (levels 0, 95, 135, 175, 215, 255) or gray. The screen is painted with the paper at every color depth. With no color, dots only.
 
 **Layout and size**
 - A square image takes the largest square region that leaves room for the caption lines, assuming cells twice as tall as wide: `cols = min(width, 2·rows)`.
@@ -245,7 +246,7 @@ All times are seconds since the sit began, on the same clock as the session.
 - Damaged files are skipped and reported as `pulse summary` does.
 - When stdout isn't a TTY, it prints one text line per sit instead.
 
-**Analysis change:** `Output::Gap { start, end }` is emitted whenever the analyzer records a gap. It joins the chunk-invariance and determinism tests, and `ANALYSIS_VERSION` stays 1 because summaries don't change.
+**Analysis change:** `Output::Gap { start, end, kind }` is emitted whenever the analyzer records a gap. `GapKind::Heart` marks a beat run that ended (lost contact, a stall, a disconnect); `GapKind::Motion` marks a stretch with no accelerometer data. A disconnect that never recovers gives both, running to the end of the sit; a heart that returns before the end gives no gap to the end. It joins the chunk-invariance and determinism tests, and `ANALYSIS_VERSION` stays 1 because summaries don't change.
 
 ## 8. Testing
 
@@ -286,7 +287,7 @@ All core work is test-first. Fixtures come from the seeded simulator (`sim::simu
 - `pulse wall` tiling, and text output when not on a TTY.
 - `pulse summary` prints the seal only on a TTY.
 
-**Analysis:** `Output::Gap` appears for a disconnect and is chunk-invariant.
+**Analysis:** `Output::Gap` appears for a disconnect (both kinds) and for lost contact (heart only), is chunk-invariant, and gives no gap to the end when the heart returns before the end.
 
 ## 9. Changes to the parent spec
 

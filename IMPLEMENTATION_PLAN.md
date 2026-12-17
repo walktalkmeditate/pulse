@@ -23,7 +23,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Goal**: Every sit gets a seal (rings, one dash per breath, heart-rate weight, settling line, movement dots, rotated to the time of day, colored by practice), drawn by a pure shape model and rasterizer in pulse-core. The Corona scene (new default) runs on live analysis during the sit; Darkroom's reveal develops the seal. Terminal images via kitty, iTerm2, or braille. `pulse wall`, and the seal atop `pulse summary`.
 **Success Criteria**: A simulated sit with `--scene corona` shows the corona alive with heart and breath, then the seal at the closing bell before the note. `pulse wall` shows recent sits' seals. The same session always gives the same seal.
 **Tests**: Seal model rules; rasterizer determinism and reference images (PPM); corona frame properties (never evaluative, reduced motion, lost signal); terminal encoders and capability detection; sit flow with the reveal; `Output::Gap`.
-**Status**: In Progress
+**Status**: Complete (tuned on simulated sits; kitty and iTerm2 images await a look on a real screen)
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3a-seal-and-corona-design.md`
 **Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3a-seal-and-corona.md`
 
