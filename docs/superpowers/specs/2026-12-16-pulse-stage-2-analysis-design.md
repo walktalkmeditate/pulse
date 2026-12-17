@@ -42,7 +42,8 @@ crates/pulse-core/src/analysis/
 - `push_heart_rate(&mut self, sample: &HeartRateSample) -> Vec<Output>`
 - `push_acc(&mut self, frame: &AccFrame) -> Vec<Output>`
 - `push_event(&mut self, event: &Event) -> Vec<Output>`
-- `finish(self, duration_secs: f64) -> Analysis`: flushes what is still buffered, then computes the whole-sit results.
+- `finish(self, duration_secs: f64) -> Analysis`: flushes what is still buffered, then computes the whole-sit results. `Analysis` is `{ outputs, measures, skipped }`.
+- `Summary::new(session, measures, duration_secs)` adds the sit's practice and start time; `summarize(session)` does `analyze` plus `Summary::new` in one call for `index.json`.
 - `analyze(session: &Session) -> Analysis`: replays a saved session through the same pipeline in time order. The duration is the `at` of the `closing-bell` or `ended-early` event, or else the largest `at` in the session.
 
 `Output` variants:
@@ -59,7 +60,7 @@ crates/pulse-core/src/analysis/
 | `Swing { start, end, bpm }` | heart-rate swing for one breath cycle |
 | `InStep { start, end }` | a run of in-step breaths |
 
-`Analysis` holds every output series plus the `Summary`.
+`Analysis.outputs` holds every output in emission order. `Analysis.measures` holds the section 5 fields except `practice` and `durationSecs`, which `Summary` adds.
 
 ### Time
 
@@ -86,15 +87,17 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 
 - Each beat is compared with the median of the 11-beat window centered on it (5 on each side, within one gap-free run).
 - A beat is corrected when either holds:
-  - it is more than 20% from that median;
+  - it is further from that median than the larger of 20% of the median and 3× the window's quartile deviation (half the spread between its 25th and 75th percentiles);
   - its RR is outside 300–2000 ms.
+- The quartile allowance keeps genuine breathing swing from being "corrected". With strong swing during slow breathing, the longest beats of each breath can sit more than 20% above the window median. The simulator showed the plain 20% rule correcting about 3% of perfectly clean beats, exactly at the swing's peaks. A missed beat (double interval) or an extra beat (half interval) still stands far outside the allowance.
 - A corrected beat's RR becomes the mean of the nearest accepted beat on each side within the window. If there isn't one on both sides, it becomes the window median. The beat count is unchanged and the beat is flagged `corrected`.
 - Near run edges, the window uses whatever neighbors the run has, as long as there are at least 5 beats.
 - A run with fewer than 5 beats is emitted uncorrected and marked low signal.
 
 ### Smoothed heart rate
 
-- Once a second, the mean of `60000 / rr_ms` over corrected beats in the trailing 5 s.
+- Once a second, `60000 × beats / Σ rr_ms` over corrected beats in the trailing 5 s: beats per minute weighted by time.
+- Averaging each beat's own rate instead would lean high whenever heart rate swings, because more beats fall in the fast part of each breath. On the simulator that raised the plateau by about 0.65 bpm and moved settling time 30 s early.
 - There is no point when that window holds no beats.
 
 ### Rolling RMSSD
@@ -125,6 +128,7 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 - Chest motion alone can't say which direction is an inhale, and the strap may be worn either way up.
 - The heart can: it speeds up on the inhale. Every 10 s, pulse correlates the smoothed breath signal with heart-rate deviation over the last 60 s. Heart-rate deviation is each corrected beat's own heart rate (`60000 / rr_ms`, placed at the middle of its interval) minus the mean over the trailing 30 s. The breath signal is read at the same moment, allowing for its 0.5 s smoothing delay. Per-beat values are used because the 5 s smoothing of the 1 Hz series would wash out the swing at faster breathing and shift it in time.
 - If the correlation is below −0.2, the breath signal's sign is flipped from then on. Between −0.2 and 0.2 the sign is kept.
+- A beat takes part only once the accelerometer stream is 15 s past it, so the moment of any flip depends on the data alone, never on how frames and heartbeat packets happened to interleave.
 - Before the first decision, the sign makes the direction's largest component positive.
 - The Analyzer feeds its corrected beats into the breath stage for this.
 
@@ -250,9 +254,9 @@ A 20-minute simulated sit, seed fixed, every stream started at t = 0, with `sim:
 | Measure | Tolerance |
 |---|---|
 | Settling time | within ±30 s of the section 5 rule applied to `body::heart_rate` sampled at 1 Hz without noise |
-| Median breath rate | within ±0.5 breaths/min of the median of `body::breath_rate` over the sit |
+| Median breath rate | within ±0.5 breaths/min of the median of `body::breath_rate` at the midpoints of the true breath cycles |
 | Inhale events | each within ±1 s of a true low point of the chest signal (`breath_phase ≡ 3π/2`); at least 90% of true cycles after the first minute detected |
-| Median swing | within ±30% of the median of `2 × body::rsa_amplitude` over the sit |
+| Median swing | within ±30% of the median of `2 × body::rsa_amplitude` at the midpoints of the true breath cycles |
 | In step | total in-step time at least 50% of the second half |
 | Movement | exactly one span, containing `MOVEMENT_AT` and ending within 2 s of `MOVEMENT_AT + MOVEMENT_SECS` |
 
@@ -269,7 +273,7 @@ A 20-minute simulated sit, seed fixed, every stream started at t = 0, with `sim:
 
 ### Pipeline properties
 
-- **Chunk invariance:** identical `Analysis` when every accelerometer frame is split into single-sample frames.
+- **Chunk invariance:** identical measures, and identical outputs once ordered by kind and time, when every accelerometer frame is split into single-sample frames. Emission order itself can differ, because split frames finish sooner relative to heartbeat packets.
 - **Determinism:** two runs give identical results.
 
 ### CLI
