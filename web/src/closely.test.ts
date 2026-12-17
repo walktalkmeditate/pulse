@@ -154,6 +154,29 @@ describe('reading a sit closely', () => {
     expect(coverLine.textContent).toBe('1:15 · 65 bpm');
   });
 
+  it('reads nothing on the empty arc after a heart-only sit ended', () => {
+    // #given
+    const { cover, coverLine } = build(opened({ duration: 500, breath: [], breaths: [] }), closely(fresh()));
+    const svg = sized(cover.querySelector('svg')!, 112, 112);
+    const [x, y] = onCover(0.349, -Math.PI / 2 + 0.9 * 2 * Math.PI);
+    // #when
+    svg.dispatchEvent(pointer('pointermove', x, y));
+    // #then
+    expect(coverLine.textContent).toBe('');
+  });
+
+  it('reads nothing on the empty arc after a sit with breath ended', () => {
+    // #given
+    const ended = opened({ duration: 500, breaths: breaths().filter((b) => b.start < 496) });
+    const { cover, coverLine } = build(ended, closely(fresh()));
+    const svg = sized(cover.querySelector('svg')!, 112, 112);
+    const [x, y] = onCover(0.349, -Math.PI / 2 + 0.9 * 2 * Math.PI);
+    // #when
+    svg.dispatchEvent(pointer('pointermove', x, y));
+    // #then
+    expect(coverLine.textContent).toBe('');
+  });
+
   it('chooses the stretch dragged across the ink scroll', () => {
     // #given
     const drawn = fresh();

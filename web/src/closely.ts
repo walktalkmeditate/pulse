@@ -92,7 +92,9 @@ export function readClosely(
   return { coverLine, section };
 }
 
+/** What a moment on the cover reads as; nothing past the end of the sit, where the ring is empty. */
 function momentLine(reading: Reading, ring: RingSpan, at: number): string {
+  if (at > reading.duration) return '';
   if (reading.breaths.length > 0) {
     const breath = breathNear(reading.breaths, ring, at);
     return breath ? breathLine(breath) : '';
