@@ -19,6 +19,7 @@ pub mod report;
 pub mod simulated;
 pub mod sit;
 pub mod store;
+pub mod term;
 
 pub async fn run(cli: cli::Cli) -> anyhow::Result<()> {
     match cli.command {
