@@ -121,54 +121,59 @@ impl Drawing {
     }
 
     pub fn faded(&self, factor: f64) -> Drawing {
-        let fade = |alpha: f64| alpha * factor.clamp(0.0, 1.0);
-        let shapes = self
-            .shapes
-            .iter()
-            .map(|shape| match *shape {
-                Shape::Arc {
-                    radius,
-                    start,
-                    end,
-                    width,
-                    alpha,
-                } => Shape::Arc {
-                    radius,
-                    start,
-                    end,
-                    width,
-                    alpha: fade(alpha),
-                },
-                Shape::Line {
-                    from,
-                    to,
-                    width,
-                    alpha,
-                } => Shape::Line {
-                    from,
-                    to,
-                    width,
-                    alpha: fade(alpha),
-                },
-                Shape::Dot { at, radius, alpha } => Shape::Dot {
-                    at,
-                    radius,
-                    alpha: fade(alpha),
-                },
-                Shape::Band {
-                    inner,
-                    outer,
-                    alpha,
-                } => Shape::Band {
-                    inner,
-                    outer,
-                    alpha: fade(alpha),
-                },
-            })
-            .collect();
         Drawing {
-            shapes,
+            shapes: self
+                .shapes
+                .iter()
+                .map(|shape| shape.faded(factor))
+                .collect(),
             wobble: self.wobble,
+        }
+    }
+}
+
+impl Shape {
+    pub fn faded(self, factor: f64) -> Shape {
+        let fade = |alpha: f64| alpha * factor.clamp(0.0, 1.0);
+        match self {
+            Shape::Arc {
+                radius,
+                start,
+                end,
+                width,
+                alpha,
+            } => Shape::Arc {
+                radius,
+                start,
+                end,
+                width,
+                alpha: fade(alpha),
+            },
+            Shape::Line {
+                from,
+                to,
+                width,
+                alpha,
+            } => Shape::Line {
+                from,
+                to,
+                width,
+                alpha: fade(alpha),
+            },
+            Shape::Dot { at, radius, alpha } => Shape::Dot {
+                at,
+                radius,
+                alpha: fade(alpha),
+            },
+            Shape::Band {
+                inner,
+                outer,
+                alpha,
+            } => Shape::Band {
+                inner,
+                outer,
+                alpha: fade(alpha),
+            },
         }
     }
 }

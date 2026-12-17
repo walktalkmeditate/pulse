@@ -187,12 +187,18 @@ impl SceneState {
         let settled = ((t - FADE_SECS) / SETTLE_SECS).clamp(0.0, 1.0);
         let grown = ease(((t - FADE_SECS - SETTLE_SECS) / GROW_SECS).clamp(0.0, 1.0));
         let scale = SEAL_SCALE + (1.0 - SEAL_SCALE) * grown;
-        let mut drawing = seal.drawing_partial(settled).scaled(scale);
         let ended = self.closed_at.unwrap_or(self.input.duration);
         let fade = 1.0 - (t / FADE_SECS).clamp(0.0, 1.0);
+        let finished = seal.drawing_partial(settled);
+        let mut drawing = if fade > 0.0 {
+            handover(&self.seal_so_far(ended).drawing(), &finished, fade)
+        } else {
+            finished
+        }
+        .scaled(scale);
         if fade > 0.0 {
             let corona = Drawing {
-                shapes: self.corona(ended, Motion::Reduced),
+                shapes: self.corona(ended, motion),
                 wobble: None,
             };
             drawing.shapes.extend(corona.faded(fade).shapes);
@@ -200,7 +206,7 @@ impl SceneState {
         if t < CLOSING_RIPPLE_SECS {
             let q = t / CLOSING_RIPPLE_SECS;
             drawing.shapes.push(ripple(
-                self.base(0.5) + 0.25 * q,
+                self.base(self.swell(motion)) + 0.25 * q,
                 0.55 * (1.0 - q),
                 2.0 * (1.0 - q) + 0.4,
             ));
@@ -212,12 +218,16 @@ impl SceneState {
         SEAL_SCALE * BOUNDARY_RADIUS + 0.03 + SWELL * swell
     }
 
+    fn swell(&self, motion: Motion) -> f64 {
+        match (motion, self.breath) {
+            (Motion::Full, Some(value)) => (value.clamp(-1.0, 1.0) + 1.0) / 2.0,
+            _ => 0.5,
+        }
+    }
+
     fn corona(&self, now: f64, motion: Motion) -> Vec<Shape> {
         let full = motion == Motion::Full;
-        let swell = match (full, self.breath) {
-            (true, Some(value)) => (value.clamp(-1.0, 1.0) + 1.0) / 2.0,
-            _ => 0.5,
-        };
+        let swell = self.swell(motion);
         let lost_since = self.lost_since(now);
         let relax = lost_since.map_or(0.0, |since| ((now - since) / RELAX_SECS).clamp(0.0, 1.0));
         let pop = match (full, self.last_raw_beat, lost_since) {
@@ -288,6 +298,33 @@ fn faint_circle() -> Shape {
         end: TAU,
         width: 1.0 / 400.0,
         alpha: 0.25,
+    }
+}
+
+fn handover(live: &Drawing, finished: &Drawing, fade: f64) -> Drawing {
+    let mut shapes: Vec<Shape> = live
+        .shapes
+        .iter()
+        .map(|&shape| {
+            if finished.shapes.contains(&shape) {
+                shape
+            } else {
+                shape.faded(fade)
+            }
+        })
+        .collect();
+    if fade < 1.0 {
+        shapes.extend(
+            finished
+                .shapes
+                .iter()
+                .filter(|shape| !live.shapes.contains(shape))
+                .map(|shape| shape.faded(1.0 - fade)),
+        );
+    }
+    Drawing {
+        shapes,
+        wobble: finished.wobble,
     }
 }
 

@@ -1,3 +1,4 @@
+use std::f64::consts::TAU;
 use std::time::Duration;
 
 use anyhow::Result;
@@ -8,8 +9,8 @@ use pulse::config::SitSettings;
 use pulse::diagnostics::Diagnostics;
 use pulse::simulated;
 use pulse::sit::{Frame, RevealFrame, SitOutcome, SitSetup, SitView, run_sit, seal_from_journal};
-use pulse_core::draw::Shape;
-use pulse_core::scene::Motion;
+use pulse_core::draw::{Drawing, Shape};
+use pulse_core::scene::{Motion, Reveal};
 use pulse_core::seal::Seal;
 use pulse_core::sit::Phase;
 use tempfile::tempdir;
@@ -327,5 +328,122 @@ fn an_unreadable_journal_gives_no_seal() {
             "2026-12-17T07:00:00+09:00"
         )
         .is_err()
+    );
+}
+
+#[derive(Default)]
+struct Handover {
+    last_live: Option<Drawing>,
+    first_reveal: Option<Drawing>,
+}
+
+impl SitView for Handover {
+    fn render(&mut self, frame: &Frame<'_>) -> Result<()> {
+        self.last_live = Some(frame.scene.frame(frame.scene_now, frame.motion));
+        Ok(())
+    }
+
+    fn render_reveal(&mut self, reveal: &RevealFrame<'_>) -> Result<()> {
+        if self.first_reveal.is_none()
+            && let Reveal::Drawing(drawing) =
+                reveal.scene.reveal(reveal.seal, reveal.t, reveal.motion)
+        {
+            self.first_reveal = Some(drawing);
+        }
+        Ok(())
+    }
+
+    fn render_note(&mut self, _seal: Option<&Seal>, _text: &str) -> Result<()> {
+        Ok(())
+    }
+}
+
+fn lasting(drawing: &Drawing) -> Vec<Shape> {
+    drawing
+        .shapes
+        .iter()
+        .copied()
+        .filter(|s| !matches!(s, Shape::Arc { start, end, .. } if end - start >= TAU))
+        .collect()
+}
+
+fn moved(a: &Shape, b: &Shape) -> f64 {
+    let gap = |p: (f64, f64), q: (f64, f64)| (p.0 - q.0).hypot(p.1 - q.1);
+    match (*a, *b) {
+        (Shape::Line { from, to, .. }, Shape::Line { from: f, to: t, .. }) => {
+            gap(from, f).max(gap(to, t))
+        }
+        (
+            Shape::Arc {
+                radius,
+                start,
+                end,
+                width,
+                ..
+            },
+            Shape::Arc {
+                radius: r,
+                start: s,
+                end: e,
+                width: w,
+                ..
+            },
+        ) => (radius - r)
+            .abs()
+            .max((start - s).abs() * radius)
+            .max((end - e).abs() * radius)
+            .max((width - w).abs()),
+        (
+            Shape::Band { inner, outer, .. },
+            Shape::Band {
+                inner: i, outer: o, ..
+            },
+        ) => (inner - i).abs().max((outer - o).abs()),
+        (Shape::Dot { at, .. }, Shape::Dot { at: p, .. }) => gap(at, p),
+        _ => f64::INFINITY,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_reveal_begins_where_the_live_corona_left_off() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(70)).await;
+        key_tx.send(press(KeyCode::Esc)).await.unwrap();
+    });
+    let mut view = Handover::default();
+    run_sit(
+        &setup(dir.path(), Scene::Corona, 1),
+        simulated::connect(5),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+    let live = lasting(&view.last_live.expect("the sit drew live frames"));
+    let reveal = lasting(&view.first_reveal.expect("the sit was revealed"));
+    assert_eq!(
+        live.len(),
+        reveal.len(),
+        "shapes appeared or vanished at the reveal"
+    );
+    let jumps: Vec<(usize, f64)> = live
+        .iter()
+        .zip(&reveal)
+        .map(|(a, b)| moved(a, b))
+        .enumerate()
+        .filter(|&(_, d)| d > 0.002)
+        .collect();
+    assert!(
+        jumps.is_empty(),
+        "{} shapes jumped: {:?}",
+        jumps.len(),
+        &jumps[..jumps.len().min(8)]
     );
 }
