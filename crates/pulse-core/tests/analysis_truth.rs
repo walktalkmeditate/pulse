@@ -379,3 +379,36 @@ fn a_sit_that_ends_before_any_data_reports_nothing_measured() {
     assert_eq!(m.corrected_percent, 0.0);
     assert_eq!(m.movement_count, 0);
 }
+
+#[test]
+fn swing_and_in_step_never_overlap_low_signal() {
+    let mut session = twenty_minutes().0.clone();
+    for sample in session
+        .streams
+        .heart_rate
+        .iter_mut()
+        .filter(|s| (600.0..720.0).contains(&s.at))
+    {
+        sample.rr_ms = vec![250.0; 4];
+    }
+    let analysis = analyze(&session);
+    let stretches: Vec<(f64, f64)> = analysis
+        .outputs
+        .iter()
+        .filter_map(|o| match o {
+            Output::LowSignal { start, end } => Some((*start, *end)),
+            _ => None,
+        })
+        .collect();
+    assert!(!stretches.is_empty());
+    for output in &analysis.outputs {
+        if let Output::Swing { start, end, .. } | Output::InStep { start, end } = *output {
+            for &(s, e) in &stretches {
+                assert!(
+                    end <= s || start >= e,
+                    "{output:?} overlaps low signal {s}..{e}"
+                );
+            }
+        }
+    }
+}

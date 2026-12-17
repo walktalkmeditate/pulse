@@ -67,7 +67,7 @@ impl HrvStage {
             self.evaluate(self.next_mark, &mut events);
             self.next_mark += RMSSD_EVERY_SECS;
         }
-        self.close_stretches(self.final_until(), &mut events);
+        self.close_stretches(self.closing_point(), &mut events);
         events
     }
 
@@ -75,7 +75,7 @@ impl HrvStage {
         let mut events = Vec::new();
         if beats < MIN_WINDOW {
             self.mark_low_signal(start, end);
-            self.close_stretches(self.final_until(), &mut events);
+            self.close_stretches(self.closing_point(), &mut events);
         }
         events
     }
@@ -99,6 +99,11 @@ impl HrvStage {
     }
 
     pub fn final_until(&self) -> f64 {
+        let open = self.open.first().map_or(f64::INFINITY, |&(start, _)| start);
+        self.closing_point().min(open)
+    }
+
+    fn closing_point(&self) -> f64 {
         let latest = self.beats.last().map_or(f64::NEG_INFINITY, |b| b.at);
         latest.min(self.last_mark + RMSSD_EVERY_SECS - RMSSD_WINDOW_SECS)
     }
