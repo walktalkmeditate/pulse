@@ -183,3 +183,36 @@ fn pending_counts_the_sits_a_refresh_will_read() {
     fs::write(&path, longer.to_json().unwrap()).unwrap();
     assert_eq!(pending(dir.path()).unwrap(), 1);
 }
+
+#[test]
+fn refreshes_running_at_once_all_succeed() {
+    let dir = tempdir().unwrap();
+    for (seed, day) in [(1, 14), (2, 15), (3, 16)] {
+        save_sit(dir.path(), seed, &format!("2026-12-{day}T07:30:00-08:00"));
+    }
+    for _ in 0..10 {
+        let _ = fs::remove_file(dir.path().join(INDEX_FILE));
+        let failures: Vec<String> = std::thread::scope(|scope| {
+            let runs: Vec<_> = (0..8)
+                .map(|_| scope.spawn(|| refresh(dir.path())))
+                .collect();
+            runs.into_iter()
+                .filter_map(|run| run.join().unwrap().err().map(|err| format!("{err:#}")))
+                .collect()
+        });
+        assert!(failures.is_empty(), "{failures:?}");
+    }
+    assert_eq!(read_index(dir.path()).sits.len(), 3);
+}
+
+#[test]
+fn an_unchanged_folder_is_not_rewritten() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    refresh(dir.path()).unwrap();
+    let index = dir.path().join(INDEX_FILE);
+    let before = fs::metadata(&index).unwrap().modified().unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    refresh(dir.path()).unwrap();
+    assert_eq!(fs::metadata(&index).unwrap().modified().unwrap(), before);
+}

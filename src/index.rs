@@ -5,6 +5,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use anyhow::{Context, Result, bail};
@@ -47,23 +48,33 @@ pub fn refresh(sits_dir: &Path) -> Result<Listing> {
     let index_path = sits_dir.join(INDEX_FILE);
     let previous = read_index(&index_path);
     let mut listing = Listing::default();
+    let mut analyzed = 0;
     for (file, size, modified_secs) in files {
         if let Some(entry) = cached(&previous, &file, size, modified_secs) {
             listing.entries.push(entry.clone());
             continue;
         }
         match summarize_file(&sits_dir.join(&file)) {
-            Ok((summary, seal)) => listing.entries.push(Entry {
-                file,
-                size,
-                modified_secs,
-                summary,
-                seal,
-            }),
+            Ok((summary, seal)) => {
+                analyzed += 1;
+                listing.entries.push(Entry {
+                    file,
+                    size,
+                    modified_secs,
+                    summary,
+                    seal,
+                });
+            }
             Err(err) => listing.problems.push(format!("{file}: {err:#}")),
         }
     }
     listing.entries.sort_by(|a, b| b.file.cmp(&a.file));
+    let unchanged = analyzed == 0
+        && previous.analysis_version == ANALYSIS_VERSION
+        && previous.sits.len() == listing.entries.len();
+    if unchanged {
+        return Ok(listing);
+    }
     write_index(
         &index_path,
         &Index {
@@ -161,8 +172,15 @@ fn read_index(path: &Path) -> Index {
         .unwrap_or_default()
 }
 
+/// Each write goes through its own temporary file, so refreshes running at
+/// once (two tabs, or `pulse summary` beside `pulse open`) never collide.
 fn write_index(path: &Path, index: &Index) -> Result<()> {
-    let temp = path.with_file_name(format!(".{INDEX_FILE}.tmp"));
+    static WRITES: AtomicU64 = AtomicU64::new(0);
+    let temp = path.with_file_name(format!(
+        ".{INDEX_FILE}.{}.{}.tmp",
+        std::process::id(),
+        WRITES.fetch_add(1, Ordering::Relaxed)
+    ));
     let bytes = serde_json::to_vec(index).context("couldn't serialize the summary index")?;
     fs::write(&temp, bytes).with_context(|| format!("couldn't write {}", temp.display()))?;
     fs::rename(&temp, path).with_context(|| format!("couldn't replace {}", path.display()))

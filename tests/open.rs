@@ -294,3 +294,33 @@ async fn deleting_twice_moves_the_sit_once() {
     assert_eq!(second.status(), StatusCode::NOT_FOUND);
     assert_eq!(fs::read_dir(dir.path().join("trash")).unwrap().count(), 1);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn requests_arriving_together_all_succeed() {
+    let (dir, served) = with_sit();
+    let start = "2026-12-15T07:30:00-08:00";
+    save(
+        &dir.path().join("sits"),
+        &simulated_session(2, 120.0, start, start, "metta"),
+    )
+    .unwrap();
+    for _ in 0..5 {
+        let _ = fs::remove_file(dir.path().join("sits").join("index.json"));
+        let calls: Vec<_> = (0..12)
+            .map(|i| {
+                let served = served.clone();
+                tokio::spawn(async move {
+                    let uri = if i % 2 == 0 {
+                        "/api/sits".to_string()
+                    } else {
+                        format!("/api/sits/{NAME}")
+                    };
+                    api(&served, "GET", &uri).await.status()
+                })
+            })
+            .collect();
+        for call in calls {
+            assert_eq!(call.await.unwrap(), StatusCode::OK);
+        }
+    }
+}
