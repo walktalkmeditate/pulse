@@ -462,12 +462,36 @@ fn the_same_sit_always_gives_the_same_seal() {
 fn practices_take_pilgrim_inks_on_pilgrim_paper() {
     assert_eq!(practice_ink("zazen", Theme::Dark), Rgb::hex(0xC8A87A));
     assert_eq!(practice_ink("breath", Theme::Light), Rgb::hex(0x3E7F78));
-    assert_eq!(
-        practice_ink("my own thing", Theme::Dark),
-        Rgb::hex(0xC8B888)
-    );
     assert_eq!(paper(Theme::Dark), Rgb::hex(0x12161D));
     assert_eq!(paper(Theme::Light), Rgb::hex(0xF3F1EB));
+}
+
+#[test]
+fn the_named_practices_keep_their_own_inks() {
+    for (name, light) in [
+        ("zazen", 0x7A5C36),
+        ("breath", 0x3E7F78),
+        ("metta", 0x9A6420),
+        ("body-scan", 0x1B3A4B),
+        ("open-awareness", 0x56656E),
+    ] {
+        assert_eq!(practice_ink(name, Theme::Light), Rgb::hex(light));
+    }
+}
+
+#[test]
+fn other_practices_take_one_of_six_more_inks_by_name() {
+    assert_eq!(
+        practice_ink("my own thing", Theme::Light),
+        Rgb::hex(0x8A4A2E)
+    );
+    assert_eq!(
+        practice_ink("my own thing", Theme::Dark),
+        Rgb::hex(0xE0A585)
+    );
+    assert_eq!(practice_ink("walking", Theme::Light), Rgb::hex(0x2F5A45));
+    assert_eq!(practice_ink("yoga nidra", Theme::Light), Rgb::hex(0x6B3F5E));
+    assert_eq!(practice_ink("tonglen", Theme::Dark), Rgb::hex(0xB7C48A));
 }
 
 fn simulated_seal() -> Seal {

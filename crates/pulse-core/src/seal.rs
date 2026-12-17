@@ -7,7 +7,7 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 use serde::{Deserialize, Serialize};
 
 use crate::analysis::{Analysis, BreathKind, GapKind, Output, session_duration};
-use crate::draw::{Drawing, Shape, Wobble, point_at};
+use crate::draw::{Drawing, Shape, Wobble, fnv1a, point_at};
 use crate::session::Session;
 
 pub const BOUNDARY_RADIUS: f64 = 0.445;
@@ -474,10 +474,4 @@ fn subtract(spans: &[(f64, f64)], holes: &[(f64, f64)]) -> Vec<(f64, f64)> {
 
 pub(crate) fn within(spans: &[(f64, f64)], t: f64) -> bool {
     spans.iter().any(|&(start, end)| t >= start && t <= end)
-}
-
-fn fnv1a(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, &byte| {
-        (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01B3)
-    })
 }
