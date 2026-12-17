@@ -36,7 +36,7 @@ export async function wordsPng(words: Words): Promise<Blob> {
   context.fillText(words.meta.toUpperCase(), WIDTH / 2, WIDTH + 70);
   context.letterSpacing = '0px';
   context.font = `italic 64px ${LEGEND_FONT}`;
-  wrap(context, words.note, WIDTH - 320).forEach((line, i) => {
+  wrapLines(words.note, WIDTH - 320, (text) => context.measureText(text).width).forEach((line, i) => {
     context.fillText(line, WIDTH / 2, WIDTH + 170 + i * 82);
   });
   return png(context);
@@ -67,21 +67,45 @@ function drawLegend(
   }
 }
 
-function wrap(context: CanvasRenderingContext2D, text: string, width: number): string[] {
+/**
+ * The note in lines no wider than `width`: broken at spaces, and inside a
+ * word too wide for a line (a note written without spaces, or a long link)
+ * at character boundaries. A note longer than `maxLines` ends with an ellipsis
+ * that fits.
+ */
+export function wrapLines(
+  text: string,
+  width: number,
+  measure: (text: string) => number,
+  maxLines = NOTE_LINES,
+): string[] {
   const lines: string[] = [];
   let line = '';
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const next = line ? `${line} ${word}` : word;
-    if (line && context.measureText(next).width > width) {
-      lines.push(line);
-      line = word;
-    } else {
+    if (measure(next) <= width) {
       line = next;
+      continue;
+    }
+    if (line) lines.push(line);
+    line = '';
+    for (const char of graphemes(word)) {
+      if (line && measure(line + char) > width) {
+        lines.push(line);
+        line = '';
+      }
+      line += char;
     }
   }
   if (line) lines.push(line);
-  if (lines.length <= NOTE_LINES) return lines;
-  const kept = lines.slice(0, NOTE_LINES);
-  kept[NOTE_LINES - 1] = `${kept[NOTE_LINES - 1]}…`;
+  if (lines.length <= maxLines) return lines;
+  const kept = lines.slice(0, maxLines);
+  const last = graphemes(kept[maxLines - 1] ?? '');
+  while (last.length > 0 && measure(`${last.join('').trimEnd()}…`) > width) last.pop();
+  kept[maxLines - 1] = `${last.join('').trimEnd()}…`;
   return kept;
+}
+
+function graphemes(text: string): string[] {
+  return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (part) => part.segment);
 }
