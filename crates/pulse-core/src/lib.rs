@@ -5,6 +5,7 @@ pub mod analysis;
 pub mod closely;
 pub mod draw;
 pub mod error;
+pub mod exposure;
 pub mod frame;
 pub mod hr;
 pub mod journal;
