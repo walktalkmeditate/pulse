@@ -461,7 +461,7 @@ button.stretch[aria-pressed='true'] {
 }
 
 .ink-scroll {
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
   cursor: crosshair;
 }
 
