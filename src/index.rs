@@ -68,7 +68,12 @@ pub fn refresh(sits_dir: &Path) -> Result<Listing> {
             Err(err) => listing.problems.push(format!("{file}: {err:#}")),
         }
     }
-    listing.entries.sort_by(|a, b| b.file.cmp(&a.file));
+    listing.entries.sort_by(|a, b| {
+        b.summary
+            .started_at
+            .cmp(&a.summary.started_at)
+            .then_with(|| b.file.cmp(&a.file))
+    });
     let unchanged = analyzed == 0
         && previous.analysis_version == ANALYSIS_VERSION
         && previous.sits.len() == listing.entries.len();

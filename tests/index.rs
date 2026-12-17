@@ -52,6 +52,39 @@ fn new_sits_are_analyzed_and_listed_newest_first() {
 }
 
 #[test]
+fn sits_are_listed_by_when_they_started_not_by_file_name() {
+    let dir = tempdir().unwrap();
+    let older = save_sit(dir.path(), 1, "2026-12-15T07:30:00-08:00");
+    fs::rename(&older, dir.path().join("kyoto-retreat.pulse.json")).unwrap();
+    save_sit(dir.path(), 2, "2026-12-16T07:30:00-08:00");
+    let listing = refresh(dir.path()).unwrap();
+    let files: Vec<&str> = listing.entries.iter().map(|e| e.file.as_str()).collect();
+    assert_eq!(
+        files,
+        vec![
+            "2026-12-16_0730_breath.pulse.json",
+            "kyoto-retreat.pulse.json"
+        ]
+    );
+}
+
+#[test]
+fn a_second_sit_in_the_same_minute_lists_first() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-16T07:30:05-08:00");
+    save_sit(dir.path(), 2, "2026-12-16T07:30:40-08:00");
+    let listing = refresh(dir.path()).unwrap();
+    let files: Vec<&str> = listing.entries.iter().map(|e| e.file.as_str()).collect();
+    assert_eq!(
+        files,
+        vec![
+            "2026-12-16_0730_breath-2.pulse.json",
+            "2026-12-16_0730_breath.pulse.json"
+        ]
+    );
+}
+
+#[test]
 fn unchanged_sits_come_from_the_index() {
     let dir = tempdir().unwrap();
     save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
