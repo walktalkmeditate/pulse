@@ -61,6 +61,11 @@ pub fn details(session: &Session, summary: &Summary) -> Vec<String> {
     lines
 }
 
+pub fn after_save(simulated: bool) -> String {
+    let flag = if simulated { " --simulated" } else { "" };
+    format!("look at it with `pulse open{flag}`")
+}
+
 pub fn seal_caption(caption: &Caption) -> String {
     format!(
         "{} · {} · {}",

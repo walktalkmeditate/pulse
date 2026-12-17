@@ -48,11 +48,7 @@ pub fn refresh(sits_dir: &Path) -> Result<Listing> {
     let previous = read_index(&index_path);
     let mut listing = Listing::default();
     for (file, size, modified_secs) in files {
-        let cached = previous
-            .sits
-            .iter()
-            .find(|e| e.file == file && e.size == size && e.modified_secs == modified_secs);
-        if let Some(entry) = cached {
+        if let Some(entry) = cached(&previous, &file, size, modified_secs) {
             listing.entries.push(entry.clone());
             continue;
         }
@@ -76,6 +72,27 @@ pub fn refresh(sits_dir: &Path) -> Result<Listing> {
         },
     )?;
     Ok(listing)
+}
+
+/// How many sits the next refresh will have to read and analyze.
+pub fn pending(sits_dir: &Path) -> Result<usize> {
+    let Some(files) = session_files(sits_dir)? else {
+        return Ok(0);
+    };
+    let previous = read_index(&sits_dir.join(INDEX_FILE));
+    Ok(files
+        .iter()
+        .filter(|(file, size, modified_secs)| {
+            cached(&previous, file, *size, *modified_secs).is_none()
+        })
+        .count())
+}
+
+fn cached<'a>(index: &'a Index, file: &str, size: u64, modified_secs: u64) -> Option<&'a Entry> {
+    index
+        .sits
+        .iter()
+        .find(|e| e.file == file && e.size == size && e.modified_secs == modified_secs)
 }
 
 pub fn find_sit(which: &str, sits_dir: &Path, listing: &Listing) -> Result<PathBuf> {

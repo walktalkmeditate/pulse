@@ -1,4 +1,4 @@
-use pulse::report::{clock, details, list_line};
+use pulse::report::{after_save, clock, details, list_line};
 use pulse_core::analysis::summary::{ANALYSIS_VERSION, Measure, Measures, Summary};
 use pulse_core::sim::simulated_session;
 
@@ -101,4 +101,10 @@ fn details_never_print_a_missing_measure_as_a_number() {
     assert!(lines.contains("breathing         no breath data"));
     assert!(lines.contains("HRV (RMSSD)       too short to say"));
     assert!(lines.contains("movement          no movement data"));
+}
+
+#[test]
+fn a_saved_sit_points_to_pulse_open() {
+    assert_eq!(after_save(false), "look at it with `pulse open`");
+    assert_eq!(after_save(true), "look at it with `pulse open --simulated`");
 }

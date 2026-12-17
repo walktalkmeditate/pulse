@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::bell::{Bell, SilentBell};
 use crate::ble;
-use crate::cli::{BellMode, Scene, SitArgs, SummaryArgs, WallArgs};
+use crate::cli::{BellMode, OpenArgs, Scene, SitArgs, SummaryArgs, WallArgs};
 use crate::config::{load_config, load_state, resolve_sit, save_state};
 use crate::corona::CoronaView;
 use crate::darkroom::{DarkroomView, TerminalGuard};
@@ -22,6 +22,7 @@ use crate::help;
 use crate::index;
 use crate::journal;
 use crate::keys;
+use crate::open::{self as dashboard, Built};
 use crate::paths::Layout;
 use crate::report;
 use crate::simulated;
@@ -126,6 +127,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
                 save_state(&layout.state_file, &state)?;
             }
             println!("saved {}", saved.display());
+            println!("{}", report::after_save(args.simulate));
             if let Err(err) = index::refresh(&layout.sits) {
                 eprintln!("pulse: saved the sit but couldn't update the summary index: {err:#}");
             }
@@ -179,6 +181,27 @@ pub fn summary(args: SummaryArgs) -> Result<()> {
         println!("{} malformed records were skipped.", analysis.skipped);
     }
     Ok(())
+}
+
+pub async fn open(args: OpenArgs) -> Result<()> {
+    let layout = if args.simulated {
+        Layout::system()?.simulated()
+    } else {
+        Layout::system()?
+    };
+    let browser = |url: &str| webbrowser::open(url);
+    let started = dashboard::start(
+        &layout.sits,
+        &layout.trash,
+        Box::new(Built),
+        &mut io::stdout(),
+        (!args.no_browser).then_some(&browser as dashboard::Browser),
+    )
+    .await?;
+    dashboard::serve(started, async {
+        let _ = tokio::signal::ctrl_c().await;
+    })
+    .await
 }
 
 pub fn wall(args: WallArgs) -> Result<()> {

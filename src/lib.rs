@@ -32,5 +32,6 @@ pub async fn run(cli: cli::Cli) -> anyhow::Result<()> {
         cli::Command::Devices => commands::devices().await,
         cli::Command::Summary(args) => commands::summary(args),
         cli::Command::Wall(args) => commands::wall(args),
+        cli::Command::Open(args) => commands::open(args).await,
     }
 }

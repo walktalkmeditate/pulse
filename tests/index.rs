@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use pulse::index::{INDEX_FILE, Index, find_sit, refresh};
+use pulse::index::{INDEX_FILE, Index, find_sit, pending, refresh};
 use pulse::store;
 use pulse_core::analysis::analyze;
 use pulse_core::seal::{Seal, SealInput};
@@ -168,4 +168,18 @@ fn an_index_from_before_seals_is_rebuilt_with_them() {
     let listing = refresh(dir.path()).unwrap();
     assert!(!listing.entries[0].seal.marks.is_empty());
     assert_eq!(read_index(dir.path()).analysis_version, 2);
+}
+
+#[test]
+fn pending_counts_the_sits_a_refresh_will_read() {
+    let dir = tempdir().unwrap();
+    assert_eq!(pending(&dir.path().join("missing")).unwrap(), 0);
+    let path = save_sit(dir.path(), 1, "2026-12-15T07:30:00-08:00");
+    save_sit(dir.path(), 2, "2026-12-16T07:30:00-08:00");
+    assert_eq!(pending(dir.path()).unwrap(), 2);
+    refresh(dir.path()).unwrap();
+    assert_eq!(pending(dir.path()).unwrap(), 0);
+    let longer = simulated_session(1, 180.0, "2026-12-15T07:30:00-08:00", "x", "breath");
+    fs::write(&path, longer.to_json().unwrap()).unwrap();
+    assert_eq!(pending(dir.path()).unwrap(), 1);
 }

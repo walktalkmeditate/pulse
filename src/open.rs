@@ -4,10 +4,12 @@
 //! printed at launch.
 
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::future::Future;
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use axum::Router;
 use axum::body::Body;
 use axum::extract::{Path as UrlPath, Request, State};
@@ -19,6 +21,7 @@ use pulse_core::analysis::summary::Summary;
 use pulse_core::seal::Seal;
 use serde::Serialize;
 use serde_json::json;
+use tokio::net::TcpListener;
 
 use crate::index;
 use crate::store;
@@ -27,6 +30,9 @@ pub const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval';
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; \
 connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 pub const TOKEN_HEADER: &str = "x-pulse-token";
+const ANNOUNCE_OVER: usize = 5;
+const NO_DASHBOARD: &str = "this pulse was built without its dashboard. \
+Build it with `npm run build` in web/, then rebuild pulse.";
 
 pub struct Asset {
     pub bytes: Cow<'static, [u8]>,
@@ -77,6 +83,69 @@ impl Dashboard {
             .get(TOKEN_HEADER)
             .is_some_and(|token| same(token.as_bytes(), self.token.as_bytes()))
     }
+}
+
+/// Opens an address in a browser; `pulse open` uses the system's default.
+pub type Browser<'a> = &'a dyn Fn(&str) -> io::Result<()>;
+
+pub struct Started {
+    pub url: String,
+    pub port: u16,
+    listener: TcpListener,
+    dashboard: Arc<Dashboard>,
+}
+
+/// Brings the index up to date, binds a free port on 127.0.0.1, prints the
+/// address with its token, and opens the browser there when asked.
+pub async fn start(
+    sits: &Path,
+    trash: &Path,
+    assets: Box<dyn Assets>,
+    out: &mut dyn Write,
+    browser: Option<Browser<'_>>,
+) -> Result<Started> {
+    if assets.is_empty() {
+        bail!(NO_DASHBOARD);
+    }
+    let waiting = index::pending(sits)?;
+    if waiting > ANNOUNCE_OVER {
+        writeln!(out, "reading {waiting} sits…")?;
+    }
+    index::refresh(sits)?;
+    let listener = TcpListener::bind(("127.0.0.1", 0))
+        .await
+        .context("couldn't start the dashboard")?;
+    let port = listener.local_addr()?.port();
+    let token = new_token()?;
+    let url = format!("http://127.0.0.1:{port}/#token={token}");
+    writeln!(out, "pulse is open at {url} · ctrl-c to close")?;
+    if let Some(open) = browser
+        && open(&url).is_err()
+    {
+        writeln!(out, "couldn't open a browser; open the address above")?;
+    }
+    Ok(Started {
+        url,
+        port,
+        listener,
+        dashboard: Arc::new(Dashboard {
+            sits: sits.to_path_buf(),
+            trash: trash.to_path_buf(),
+            token,
+            port,
+            assets,
+        }),
+    })
+}
+
+pub async fn serve(
+    started: Started,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> Result<()> {
+    axum::serve(started.listener, router(started.dashboard))
+        .with_graceful_shutdown(shutdown)
+        .await
+        .context("the dashboard stopped")
 }
 
 pub fn new_token() -> Result<String> {

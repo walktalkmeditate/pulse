@@ -23,6 +23,18 @@ pub enum Command {
     Summary(SummaryArgs),
     /// Show the seals of your recent sits.
     Wall(WallArgs),
+    /// Look at your sits in the browser.
+    Open(OpenArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct OpenArgs {
+    /// Read simulated sits instead of real ones.
+    #[arg(long)]
+    pub simulated: bool,
+    /// Print the address without opening a browser.
+    #[arg(long)]
+    pub no_browser: bool,
 }
 
 #[derive(Debug, Args)]
