@@ -53,7 +53,7 @@ No I/O, no clock, no Bluetooth. Every input, including time, is passed in, so th
 - **Device protocol.** Decode Heart Rate Measurement notifications and Polar PMD frames into typed samples. Build the PMD control-point commands that start and stop streams.
 - **Session format.** Read, write, and validate session files (section 3).
 - **Analysis.** A streaming pipeline (section 4).
-- **Scenes.** Four scenes, each a pure function of (session so far, time, palette) that draws into a pixel surface (section 5).
+- **Scenes and the seal.** Five scenes and the sit's seal, each a pure function of its inputs that produces a shape model (`Drawing`). The core rasterizes drawings for the terminal; the web draws them as SVG or canvas (section 5; Stage 3a spec).
 
 ### Transports
 
@@ -204,26 +204,29 @@ A hidden `--raw-log` flag on `pulse sit` saves raw notification bytes for buildi
 2. **Arrival.** Show the practice and duration. Enter or Begin rings the opening bell.
 3. **Sitting.** The scene fills the screen. No clock, except a brief glance at elapsed time on `t`. The timer (if set) ends the sit with the closing bell. `q` ends early and still saves.
 4. **Closing bell.** `plain` rings one strike. `heart` rings three strikes on predicted heartbeats: Bluetooth delivers beats about a second late, so the next beats are predicted from the last few intervals. `off` rings nothing.
-5. **Reveal.** The scene plays its ending (below). Its final frame is the sit's cover.
+5. **Reveal.** The scene plays its ending (below). Whatever the scene, the sit's cover is its seal.
 6. **Note.** "A word about this sit?" Enter skips. The sit is saved, and the CLI mentions `pulse open`.
 
 ### Scenes
 
-Each scene takes the analysis stream, time, and palette, and draws into a pixel surface. Every scene must also work without breath data, falling back to a gentle default motion.
+Each scene takes the analysis stream and time and produces a drawing. Every scene must also work without breath data, falling back to a gentle default motion.
+
+**The seal.** Every sit has a seal: concentric rings in the spirit of the pilgrim-podcast episode seals, where every mark is a measurement. One ring per five minutes, outside in; one dash per breath; ring weight from heart rate; bold where heart and breath were in step; a line at the settling point; a dot per movement; rotated so the rings start where the hour hand was when the sit began; colored by practice. The full rules are in `docs/superpowers/specs/2026-12-17-pulse-stage-3a-seal-and-corona-design.md`.
 
 | Scene | During the sit | Reveal and cover |
 |---|---|---|
-| **Wet paper** (default) | Blank washi in the season's color. Each heartbeat drops a faint bead of ink. The breath moves the water so the ink drifts in slow tides. A movement event makes a ripple. | The paper dries: ink darkens to full contrast over about 15 s, and the sit's ensō is brushed around it in one stroke. |
-| **Darkroom** | Blank paper, optionally one faint dot beating with the heart. | The sit's ensō develops out of the paper, like a print in a tray. |
+| **Corona** (default until Wet paper exists) | The opening bell's ripple draws the seal's boundary. Around the seal, 96 lines, one per recent heartbeat, carry the wave of the heart speeding and slowing with the breath; each beat pops the corona outward a little and the circle swells with each in-breath. Inside, the seal writes itself one breath at a time. Nothing in it changes to signal a "good" state. | The closing bell's ripples, then the seal is stamped: the settling line appears and the seal grows to full size. |
+| **Wet paper** | Blank washi in the season's color. Each heartbeat drops a faint bead of ink. The breath moves the water so the ink drifts in slow tides. A movement event makes a ripple. | The paper dries: ink darkens to full contrast over about 15 s, and the sit's seal is stamped onto it. |
+| **Darkroom** | Blank paper, optionally one faint dot beating with the heart. | The sit's seal develops out of the paper, like a print in a tray. |
 | **Lantern** | One paper lantern in the dark. Its glow swells with each breath and flickers faintly with each heartbeat. | A long-exposure image of the lantern's glow across the whole sit, drawn as rings of light. |
 | **Night sky** | Each heartbeat lights a faint star. The moon shows its real phase for the date. pulse does not collect location. | The stars settle into the sit's Poincaré cloud as a constellation. |
 
-Build order: Darkroom, Wet paper, Lantern, Night sky.
+Build order: Darkroom, Corona, Wet paper, Lantern, Night sky. The reveals of Lantern and Night sky play before the seal appears as the cover.
 
 ### Rendering and sound
 
 - **Terminal:** kitty, Ghostty, WezTerm, and iTerm2 get the full image through their graphics protocols. Other terminals get braille-dot rendering (2×4 dots per cell). Terminal capability detection follows meditate-cli.
-- **Web:** the pixel surface is read from WASM memory into a canvas `ImageData`. During the sit the page goes fullscreen and holds a Screen Wake Lock.
+- **Web:** drawings from WASM are drawn as SVG (the seal) or canvas (live scenes). During the sit the page goes fullscreen and holds a Screen Wake Lock.
 - **Palette:** paper and ink colors follow season and time of day, in the spirit of meditate-cli's palette.
 - **Sound:** the CLI uses cpal and symphonia behind an `audio` feature, as meditate-cli does. The web uses Web Audio. The bell sample must be CC0 or owned by the author.
 - **Unsupported browsers:** a plain note says recording needs Chrome or Edge, and that viewing and importing work anywhere. Connecting on the web uses the browser's device picker, which requires a click.
@@ -234,21 +237,22 @@ The website and `pulse open` serve the same two pages.
 
 ### Sit page
 
-1. **Cover.** The scene's final frame at full width. Below it: date, time of day, practice, duration, and the note in italics.
+1. **Cover.** The sit's seal at full width, with the note set around its rim as an inscription. Below it: date, time of day, practice, duration, and the note in italics.
 2. **Replay.** Play the scene at 60× from the recorded data, so a 20-minute sit plays in 20 seconds.
 3. **Visuals,** each with one plain sentence saying what it shows:
-   - **Ensō:** time runs around the circle and heart rate sets the radius.
+   - **The seal, read closely:** hover a dash to see that breath ("in 3.4 s · out 4.7 s"); click a ring to replay that stretch of the sit.
    - **Ink scroll:** heart rate as one brushstroke across the sit, breath as a faint wash beneath it, small marks at movement events, a small seal mark at the settling point.
    - **Braid:** heart and breath woven together, with in-step stretches highlighted. Scrollable across the sit.
    - **Poincaré cloud:** each beat interval plotted against the next.
 4. **Details (collapsed).** The section 4 summary, each value with a one-line plain explanation, including corrected-beat percentage and low-signal stretches.
-5. **Actions.** Download the cover as PNG, with or without text. Download the session file. Delete the sit.
+5. **Actions.** Download the seal as PNG (with or without text), as plotter-ready SVG line art, or as a one-color vermilion hanko. Download the session file. Delete the sit.
 
 ### History page
 
-1. **Ensō wall.** One small ensō per sit, laid out by date, with paper tinted by season. Hover shows date, practice, and duration. Click opens the sit.
+1. **Seal wall.** One small seal per sit, laid out by date, with paper tinted by season. Hover shows date, practice, and duration. Click opens the sit.
 2. **Over the weeks.** Gentle lines for settling time, breath rate, and RMSSD, with numbers on hover and a practice filter. No best markers, no streaks.
 3. **Practice portraits.** For each practice, the typical heart-rate curve over the first 20 minutes, overlaid for comparison.
+4. **Practice seals.** For each practice, one composite seal of your typical sit, ring by ring. Descriptive only, with no averages to beat.
 
 ### Look and feel
 
@@ -298,7 +302,7 @@ pulse-core is built test-first.
   - Exponential heart-rate decay to a plateau; settling time within tolerance.
 - **Chunk invariance.** The pipeline gives identical output for any chunking of the same input.
 - **Session format.** Write/read round trip. Newer versions refused. Version-1 fixture files kept permanently.
-- **Scenes.** The same input renders identical pixels twice. Each scene's final frame for a fixture sit matches a committed reference image within a small tolerance.
+- **Scenes and the seal.** The same input renders identical pixels twice. Seals and scene frames for fixture sits match committed reference images within a small tolerance.
 - **CLI.** A fake transport replays captured bytes, so `pulse sit` runs end to end in tests without hardware.
 - **Web.** Vitest for storage, import/export, and dashboard data shaping, with a fake Bluetooth device replaying the same fixtures.
 - **Cross-compatibility.** A CLI-recorded file opens in the web app, and the reverse.
@@ -320,7 +324,7 @@ Each stage leaves something usable. Recording comes first so the author's real s
 
 1. **Record.** pulse-core decoding and session format. `pulse devices` and `pulse sit` with the Darkroom scene, plain bells, crash-safe journal, and `--raw-log`. Sits are saved to the folder from day one.
 2. **Analysis.** The streaming pipeline and summaries, verified on synthetic signals and the author's recorded sits.
-3. **Dashboard.** pulse-wasm, the sit and history pages, `pulse open`, export and import.
+3. **Seal, dashboard, export.** 3a: the seal, the Corona scene, the Darkroom reveal, live analysis in the sit, terminal images, `pulse wall`. 3b: pulse-wasm, the sit and history pages, `pulse open`. 3c: export and import.
 4. **Web recording.** Web Bluetooth, IndexedDB storage and crash safety, unsupported-browser handling. pulse.pilgrimapp.org goes live.
-5. **Scenes.** Wet paper, Lantern, and Night sky in terminal and web, the heart bell, and replay.
+5. **Scenes.** Wet paper, Lantern, and Night sky in terminal and web, the heart bell, and replay, including a music-box replay where each breath-dash plucks a soft note whose pitch follows heart rate.
 6. **Release.** Homebrew, crates.io, release binaries, install scripts, sample sits.

@@ -2,7 +2,7 @@
 
 Spec: `docs/superpowers/specs/2026-12-16-pilgrim-pulse-design.md`
 
-The spec's six delivery stages are merged into five here: release work joins the scenes stage. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
+The spec's six delivery stages are merged into five here: release work joins the scenes stage. Stage 3 is split into 3a, 3b, and 3c, each with its own spec and plan. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
 
 ## Stage 1: Record
 **Goal**: `pulse devices` remembers a strap. `pulse sit` records a real H10 sit (heartbeats, ECG, accelerometer, events) to a `.pulse.json` file, using the Darkroom screen (a dot beating with your heart), plain bells, crash recovery, and `--raw-log` capture.
@@ -19,10 +19,23 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Status**: Complete
 **Plan**: `docs/superpowers/plans/2026-12-16-pulse-stage-2-analysis.md`
 
-## Stage 3: Dashboard
-**Goal**: The pixel-surface scene engine with the Darkroom reveal (the sit's ensō), shown in the terminal at the closing bell (kitty, Ghostty, WezTerm, iTerm2 graphics, braille fallback). Plus pulse-wasm, the web dashboard (sit page and history page, PNG cover export), `pulse open` with token and Host checks, and export/import in CLI and web.
-**Success Criteria**: `pulse open` shows every recorded sit with its cover, visuals, and details. Export from the CLI imports cleanly in the browser and back.
-**Tests**: Scene determinism and reference images; `pulse open` rejects a missing token and foreign Host headers; zip import skips duplicates and invalid files and never uses entry paths; dashboard data shaping in Vitest.
+## Stage 3a: The seal and the corona
+**Goal**: Every sit gets a seal (rings, one dash per breath, heart-rate weight, settling line, movement dots, rotated to the time of day, colored by practice), drawn by a pure shape model and rasterizer in pulse-core. The Corona scene (new default) runs on live analysis during the sit; Darkroom's reveal develops the seal. Terminal images via kitty, iTerm2, or braille. `pulse wall`, and the seal atop `pulse summary`.
+**Success Criteria**: A simulated sit with `--scene corona` shows the corona alive with heart and breath, then the seal at the closing bell before the note. `pulse wall` shows recent sits' seals. The same session always gives the same seal.
+**Tests**: Seal model rules; rasterizer determinism and reference images (PPM); corona frame properties (never evaluative, reduced motion, lost signal); terminal encoders and capability detection; sit flow with the reveal; `Output::Gap`.
+**Status**: In Progress
+**Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3a-seal-and-corona-design.md`
+
+## Stage 3b: Dashboard
+**Goal**: pulse-wasm, the web dashboard (sit page with the seal as cover and its note inscription, hover-a-dash and click-a-ring, ink scroll, braid, Poincaré; history page with the seal wall, over-the-weeks lines, practice portraits and practice seals), downloads (PNG, plotter SVG, hanko), and `pulse open` with token and Host checks.
+**Success Criteria**: `pulse open` shows every recorded sit with its seal, visuals, and details.
+**Tests**: `pulse open` rejects a missing token and foreign Host headers; seal SVG matches the core drawing; dashboard data shaping in Vitest.
+**Status**: Not Started
+
+## Stage 3c: Export and import
+**Goal**: `pulse export` and `pulse import` in the CLI, export and import in the web app.
+**Success Criteria**: Export from the CLI imports cleanly in the browser and back.
+**Tests**: Zip import skips duplicates and invalid files and never uses entry paths; round trips CLI → web → CLI.
 **Status**: Not Started
 
 ## Stage 4: Web recording and launch
@@ -32,7 +45,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Status**: Not Started
 
 ## Stage 5: Scenes and release
-**Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×; sample sits; release pipeline (Homebrew tap, crates.io, binaries, install scripts); README with the not-a-medical-device statement.
-**Success Criteria**: All four scenes selectable in both front ends; `brew install walktalkmeditate/tap/pulse` installs a working `pulse`.
+**Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits; release pipeline (Homebrew tap, crates.io, binaries, install scripts); README with the not-a-medical-device statement.
+**Success Criteria**: All five scenes selectable in both front ends; `brew install walktalkmeditate/tap/pulse` installs a working `pulse`.
 **Tests**: Scene determinism and reference images for each scene; scenes run without breath data; heart-bell beat prediction.
 **Status**: Not Started
