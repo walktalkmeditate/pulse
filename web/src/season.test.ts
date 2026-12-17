@@ -37,6 +37,9 @@ describe('seasons', () => {
     expect(guessHemisphere('America/Argentina/Buenos_Aires')).toBe('south');
     expect(guessHemisphere('Pacific/Auckland')).toBe('south');
     expect(guessHemisphere('America/Sao_Paulo')).toBe('south');
+    for (const zone of ['America/Buenos_Aires', 'America/Cordoba', 'America/Mendoza', 'America/Recife', 'America/Manaus', 'Asia/Jakarta', 'Indian/Antananarivo', 'Pacific/Port_Moresby']) {
+      expect(guessHemisphere(zone), zone).toBe('south');
+    }
     expect(guessHemisphere('Asia/Tokyo')).toBe('north');
     expect(guessHemisphere('Europe/London')).toBe('north');
     expect(guessHemisphere('')).toBe('north');

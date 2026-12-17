@@ -91,7 +91,7 @@ Each `index.json` entry gains `seal`: the sit's `Seal`, built once from the sess
   | Summer | `#F5EFE0` | `#1E1C15` |
   | Autumn | `#F3E9DE` | `#201914` |
 
-- **Hemisphere.** Guessed in the browser from `Intl.DateTimeFormat().resolvedOptions().timeZone`: southern when the zone starts with `Australia/`, `Antarctica/`, `America/Argentina/`, or is one of `America/Santiago`, `America/Sao_Paulo`, `America/Montevideo`, `America/Asuncion`, `America/La_Paz`, `America/Lima`, `Africa/Johannesburg`, `Africa/Maputo`, `Africa/Windhoek`, `Africa/Harare`, `Africa/Lusaka`, `Indian/Mauritius`, `Indian/Reunion`, `Pacific/Auckland`, `Pacific/Chatham`, `Pacific/Fiji`, `Pacific/Tongatapu`; northern otherwise. The guess is never stored or sent. A toggle in the page footer flips it and is remembered in `localStorage`.
+- **Hemisphere.** Guessed in the browser from `Intl.DateTimeFormat().resolvedOptions().timeZone`: southern when the zone starts with `Australia/`, `Antarctica/` or `America/Argentina/`, or is one of the southern zones listed in `web/src/season.ts`, which include the older names browsers still report (Chrome says `America/Buenos_Aires`, not `America/Argentina/Buenos_Aires`); northern otherwise. The guess is never stored or sent. A toggle in the page footer flips it and is remembered in a cookie: each launch has its own port and so its own `localStorage`, but cookies belong to the host and outlive the port.
 - Files that couldn't be read are listed quietly at the foot of the wall with their reasons. With no sits, the wall says "No sits yet. Record one with `pulse sit`."
 
 ### The sit page (`#/sit/<file>`)
@@ -125,7 +125,7 @@ PNGs are drawn by loading the SVG as an image from a `blob:` URL into a canvas.
 ### Look
 
 - Cormorant Garamond and Lato from `@fontsource/cormorant-garamond` and `@fontsource/lato`, bundled, so nothing loads from a font CDN.
-- Paper `#F3F1EB` (light) and `#12161D` (dark), ink by practice from the core palette. Light or dark follows `prefers-color-scheme`; a ◐ toggle overrides it and is remembered in `localStorage`.
+- Paper `#F3F1EB` (light) and `#12161D` (dark), ink by practice from the core palette. Light or dark follows `prefers-color-scheme`; a ◐ toggle overrides it and is remembered in a cookie, like the hemisphere.
 - Under `prefers-reduced-motion` nothing animates (the toast and hover states change without transitions).
 - Responsive: phones get the same single-column sit page and a narrower wall.
 

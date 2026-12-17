@@ -7,6 +7,7 @@ import './style.css';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
+import { prefCookie, readPref } from './prefs';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
 import { legendText, metaLine, sitPage } from './sit';
@@ -31,10 +32,10 @@ async function boot(): Promise<void> {
   const { token, route } = captureToken(location.hash, localStorage);
   if (location.hash !== route) history.replaceState(null, '', route);
   const system = matchMedia('(prefers-color-scheme: dark)');
-  const saved = localStorage.getItem(HEMISPHERE_KEY);
+  const saved = readPref(document.cookie, HEMISPHERE_KEY);
   const page: Page = {
     store: new FolderStore(token),
-    theme: chosenTheme(localStorage.getItem(THEME_KEY), system.matches),
+    theme: chosenTheme(readPref(document.cookie, THEME_KEY), system.matches),
     hemisphere:
       saved === 'north' || saved === 'south'
         ? saved
@@ -43,7 +44,7 @@ async function boot(): Promise<void> {
   await loadCore();
   addEventListener('hashchange', () => void render(page));
   system.addEventListener('change', () => {
-    const theme = chosenTheme(localStorage.getItem(THEME_KEY), system.matches);
+    const theme = chosenTheme(readPref(document.cookie, THEME_KEY), system.matches);
     if (theme !== page.theme) {
       page.theme = theme;
       void render(page);
@@ -161,7 +162,7 @@ function header(page: Page): HTMLElement {
   const toggle = el('button', { class: 'theme', type: 'button', 'aria-label': 'Switch light and dark' }, '◐');
   toggle.addEventListener('click', () => {
     page.theme = otherTheme(page.theme);
-    localStorage.setItem(THEME_KEY, page.theme);
+    document.cookie = prefCookie(THEME_KEY, page.theme);
     void render(page);
   });
   return el('header', {}, el('a', { class: 'word', href: '#/' }, 'pulse'), toggle);
@@ -172,7 +173,7 @@ function footer(page: Page): HTMLElement {
   const flip = el('button', { class: 'link', type: 'button' }, `use the ${other}ern seasons`);
   flip.addEventListener('click', () => {
     page.hemisphere = other;
-    localStorage.setItem(HEMISPHERE_KEY, other);
+    document.cookie = prefCookie(HEMISPHERE_KEY, other);
     void render(page);
   });
   return el('footer', {}, `Seasons follow the ${page.hemisphere}ern hemisphere · `, flip);
