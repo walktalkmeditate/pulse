@@ -11,6 +11,7 @@ import { prefCookie, readPref } from './prefs';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
 import { legendText, metaLine, sitPage } from './sit';
+import { cantStart } from './start';
 import { FolderStore, type SessionStore } from './store';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
 import { captureToken } from './token';
@@ -194,4 +195,4 @@ function footer(page: Page): HTMLElement {
   return el('footer', {}, `Seasons follow the ${page.hemisphere}ern hemisphere · `, flip);
 }
 
-void boot();
+boot().catch((err) => cantStart(document.getElementById('app')!, err));
