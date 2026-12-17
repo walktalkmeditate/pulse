@@ -1,16 +1,53 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { exposureSeals, NO_SITS, practiceHover, practicePage, practiceRow, practices, usualLength } from './practices';
-import type { Listed, Listing } from './types';
+import { PORTRAIT_LATER } from './charts';
+import {
+  exposureSeals,
+  NO_SITS,
+  type PracticeNumbers,
+  practiceHover,
+  practicePage,
+  practiceRow,
+  practices,
+  usualLength,
+} from './practices';
+import type { Band, Listed, Listing, Measure, Weeks } from './types';
 
 function sit(practice: string, day: number, durationSecs = 1200): Listed {
   const date = `2026-11-${String(day).padStart(2, '0')}`;
   return {
     file: `${date}_0640_${practice}.pulse.json`,
-    summary: { startedAt: `${date}T06:40:00+09:00`, practice, durationSecs },
+    summary: {
+      startedAt: `${date}T06:40:00+09:00`,
+      practice,
+      durationSecs,
+      settlingSecs: { measured: 300 + day },
+      breathRate: { measured: 6 },
+      rmssdMs: 'tooShort',
+    },
     seal: { practice, day },
-    curve: [],
+    curve: [day],
   } as unknown as Listed;
+}
+
+interface Asked {
+  weeks: [string, Measure][][];
+  portraits: (number | null)[][][];
+}
+
+function numbers(asked: Asked, failWeeks = false): PracticeNumbers {
+  return {
+    weeks: (points): Weeks => {
+      asked.weeks.push(points);
+      if (failWeeks) throw new Error('the weeks could not be counted');
+      return { dots: [{ startedAt: points[0]![0], value: 300 }], line: [], missing: [] };
+    },
+    portrait: (curves): (Band | null)[] => {
+      asked.portraits.push(curves);
+      return curves.length >= 3 ? [{ median: 63, low: 61, high: 65 }] : [null];
+    },
+    ink: (name) => (name === 'zazen' ? '#7a5c36' : '#3e7f78'),
+  };
 }
 
 function listing(sits: Listed[]): Listing {
@@ -122,6 +159,7 @@ const LOOK = {
   hemisphere: 'north' as const,
   draw: () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>',
   seal: () => document.createElement('canvas'),
+  numbers: numbers({ weeks: [], portraits: [] }),
 };
 
 describe('a practice page', () => {
@@ -180,5 +218,68 @@ describe('a practice page', () => {
     const { element } = practicePage(list, 'kinhin', LOOK);
     // #then
     expect(element.textContent).toBe(NO_SITS);
+  });
+
+  it('shows its first 20 minutes beside every other practice', () => {
+    // #given
+    const asked: Asked = { weeks: [], portraits: [] };
+    const list = practices(listing([sit('zazen', 9), sit('zazen', 5), sit('zazen', 2), sit('breath', 4), sit('breath', 3), sit('breath', 1)]));
+    // #when
+    const { element } = practicePage(list, 'zazen', { ...LOOK, numbers: numbers(asked) });
+    // #then
+    expect(asked.portraits).toEqual([[[9], [5], [2]], [[4], [3], [1]]]);
+    expect(element.querySelector('.portrait-part .sentence')?.textContent).toBe(
+      'Your heart rate over the first 20 minutes of a usual zazen sit, beside your other practices.',
+    );
+    expect(element.querySelectorAll('.portrait path.focus-line')).toHaveLength(1);
+    expect(element.querySelectorAll('.portrait path.other-line')).toHaveLength(1);
+  });
+
+  it('waits for three sits before drawing a portrait', () => {
+    // #given
+    const list = practices(listing([sit('zazen', 9), sit('zazen', 5)]));
+    // #when
+    const { element } = practicePage(list, 'zazen', LOOK);
+    // #then
+    expect(element.querySelector('.portrait')?.textContent).toBe(PORTRAIT_LATER);
+  });
+
+  it('charts how its sits settled, breathed and varied, week by week', () => {
+    // #given
+    const asked: Asked = { weeks: [], portraits: [] };
+    const list = practices(listing([sit('zazen', 9), sit('zazen', 5)]));
+    // #when
+    const { element } = practicePage(list, 'zazen', { ...LOOK, numbers: numbers(asked) });
+    // #then
+    expect(asked.weeks).toEqual([
+      [
+        ['2026-11-09T06:40:00+09:00', { measured: 309 }],
+        ['2026-11-05T06:40:00+09:00', { measured: 305 }],
+      ],
+      [
+        ['2026-11-09T06:40:00+09:00', { measured: 6 }],
+        ['2026-11-05T06:40:00+09:00', { measured: 6 }],
+      ],
+      [
+        ['2026-11-09T06:40:00+09:00', 'tooShort'],
+        ['2026-11-05T06:40:00+09:00', 'tooShort'],
+      ],
+    ]);
+    expect(element.querySelector('.weeks-part .sentence')?.textContent).toBe(
+      'How your zazen sits settled, breathed and varied, week by week.',
+    );
+    expect(element.querySelectorAll('.weeks-chart')).toHaveLength(3);
+    expect(element.querySelector('.weeks-chart a.dot')?.getAttribute('href')).toBe('#/sit/2026-11-09_0640_zazen.pulse.json');
+  });
+
+  it('says why a chart could not be drawn, and draws the rest', () => {
+    // #given
+    const list = practices(listing([sit('zazen', 9), sit('zazen', 5), sit('zazen', 2)]));
+    // #when
+    const { element } = practicePage(list, 'zazen', { ...LOOK, numbers: numbers({ weeks: [], portraits: [] }, true) });
+    // #then
+    expect(element.querySelector('.weeks-part')?.textContent).toContain('the weeks could not be counted');
+    expect(element.querySelectorAll('.portrait path.focus-line')).toHaveLength(1);
+    expect(element.querySelectorAll('.wall .tile')).toHaveLength(3);
   });
 });

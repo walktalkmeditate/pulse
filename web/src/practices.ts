@@ -1,8 +1,9 @@
+import { type PortraitLine, portraitChart, WEEK_MEASURES, weeksChart } from './charts';
 import { el } from './dom';
 import { practiceHref } from './routes';
 import type { Hemisphere } from './season';
 import type { Theme } from './theme';
-import type { Listed, Listing, Seal } from './types';
+import type { Band, Listed, Listing, Measure, Seal, Weeks } from './types';
 import { lengthText, MONTHS, wallPage } from './wall';
 
 export const MOST_RECENT = 100;
@@ -79,17 +80,25 @@ export function practiceRow(
   return { element, paint };
 }
 
+/** The numbers pulse's core counts across a practice's sits, and its inks. */
+export interface PracticeNumbers {
+  weeks(points: [string, Measure][]): Weeks;
+  portrait(curves: (number | null)[][]): (Band | null)[];
+  ink(practice: string): string;
+}
+
 export interface PracticeLook {
   theme: Theme;
   hemisphere: Hemisphere;
   draw: (sit: Listed, theme: Theme) => string;
   seal: (practice: Practice) => HTMLElement;
+  numbers: PracticeNumbers;
 }
 
 /**
  * The page of the practice called `name`, one of `list`: its long exposure,
- * large, and its sits as a wall. The seal is painted by `paint`, once the page
- * is showing.
+ * large; its first 20 minutes beside the other practices; its weeks; and its
+ * sits as a wall. The seal is painted by `paint`, once the page is showing.
  */
 export function practicePage(
   list: Practice[],
@@ -120,7 +129,46 @@ export function practicePage(
       el('p', { class: 'sentence' }, sentence),
     ),
   );
-  const element = el('article', { class: 'practice-page' }, head, wallPage({ sits: practice.sits, problems: [] }, look));
+  const element = el(
+    'article',
+    { class: 'practice-page' },
+    head,
+    part(
+      'portrait-part',
+      `Your heart rate over the first 20 minutes of a usual ${name} sit, beside your other practices.`,
+      () => {
+        const line = (p: Practice): PortraitLine => ({
+          name: p.name,
+          ink: look.numbers.ink(p.name),
+          bands: look.numbers.portrait(p.sits.map((sit) => sit.curve)),
+        });
+        return portraitChart(
+          line(practice),
+          list.filter((p) => p !== practice).map(line),
+        );
+      },
+    ),
+    part('weeks-part', `How your ${name} sits settled, breathed and varied, week by week.`, () => {
+      const weeksLook = {
+        ink: look.numbers.ink(name),
+        from: practice.sits[count - 1]!.summary.startedAt.slice(0, 10),
+        to: practice.sits[0]!.summary.startedAt.slice(0, 10),
+        fileOf: (startedAt: string) => practice.sits.find((sit) => sit.summary.startedAt === startedAt)?.file,
+      };
+      return el(
+        'div',
+        {},
+        ...WEEK_MEASURES.map((measure) =>
+          weeksChart(
+            look.numbers.weeks(practice.sits.map((sit): [string, Measure] => [sit.summary.startedAt, sit.summary[measure.key]])),
+            measure,
+            weeksLook,
+          ),
+        ),
+      );
+    }),
+    wallPage({ sits: practice.sits, problems: [] }, look),
+  );
   const paint = () => {
     try {
       holder.replaceChildren(look.seal(practice));
@@ -129,6 +177,17 @@ export function practicePage(
     }
   };
   return { element, paint };
+}
+
+/** A part of the page with its sentence; if it can't be drawn, it says why. */
+function part(className: string, sentence: string, build: () => HTMLElement): HTMLElement {
+  let body: HTMLElement;
+  try {
+    body = build();
+  } catch (err) {
+    body = el('p', { class: 'notice small' }, err instanceof Error ? err.message : String(err));
+  }
+  return el('section', { class: `practice-part ${className}` }, el('p', { class: 'sentence' }, sentence), body);
 }
 
 function minutes(secs: number): string {

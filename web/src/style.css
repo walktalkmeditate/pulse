@@ -181,6 +181,104 @@ button.link {
   margin: 0 0 12px;
 }
 
+.practice-part {
+  margin: 26px 0 8px;
+}
+
+.portrait-picture,
+.weeks-picture {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.portrait-picture .grid,
+.weeks-picture .grid {
+  stroke: var(--ink);
+  stroke-opacity: 0.07;
+  stroke-width: 0.5;
+}
+
+.portrait-picture text,
+.weeks-picture text {
+  font-family: var(--ui);
+  font-size: 10px;
+  fill: var(--quiet);
+}
+
+.portrait-picture text.name {
+  font-size: 12px;
+  fill-opacity: 0.55;
+}
+
+.portrait-picture text.name.focus {
+  fill-opacity: 1;
+}
+
+.portrait-picture .band {
+  fill-opacity: 0.12;
+}
+
+.portrait-picture .focus-line,
+.portrait-picture .other-line,
+.weeks-picture .week-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.portrait-picture .focus-line {
+  stroke-width: 2.4;
+}
+
+.portrait-picture .other-line {
+  stroke-width: 1.3;
+  stroke-opacity: 0.35;
+}
+
+.chart-head {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.chart-unit {
+  color: var(--quiet);
+  font-size: 11px;
+}
+
+.weeks-picture .week-line {
+  stroke-width: 2.2;
+  stroke-opacity: 0.9;
+}
+
+.weeks-picture .dot-mark {
+  fill-opacity: 0.4;
+}
+
+.weeks-picture .dot-reach {
+  fill: transparent;
+}
+
+.weeks-picture a.dot:hover .dot-mark {
+  fill-opacity: 0.8;
+}
+
+.weeks-picture .missing {
+  fill: none;
+  stroke-width: 1.1;
+  stroke-opacity: 0.6;
+}
+
+.weeks-chart + .weeks-chart {
+  margin-top: 6px;
+}
+
+.later {
+  color: var(--quiet);
+  font-size: 13px;
+}
+
 @media (max-width: 560px) {
   .practice-head {
     grid-template-columns: 1fr;

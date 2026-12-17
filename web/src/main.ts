@@ -24,12 +24,15 @@ import {
   braidPicture,
   cloudPicture,
   hankoPicture,
+  inkOf,
   inkScrollPicture,
   loadCore,
   open,
   plotterPicture,
+  portraitOf,
   practiceSealPixels,
   sealPicture,
+  weeksOf,
 } from './wasm';
 import { wordsPng } from './words';
 
@@ -170,6 +173,7 @@ function practiceView(page: Page, listing: Listing, name: string): { element: HT
       hemisphere: page.hemisphere,
       draw: (sit, theme) => sealPicture(sit.seal, theme),
       seal: (practice) => practiceCanvas(page, practice, LARGE_SEAL_PX),
+      numbers: { weeks: weeksOf, portrait: portraitOf, ink: (practice) => inkOf(practice, page.theme) },
     },
   );
   return { element: el('div', {}, el('a', { class: 'back', href: '#/' }, '← all sits'), view.element), paint: view.paint };

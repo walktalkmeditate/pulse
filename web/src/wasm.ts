@@ -5,12 +5,15 @@ import init, {
   openSit,
   plotterSvg,
   poincareSvg,
+  practiceInk,
+  practicePortrait,
   practiceSeal,
+  practiceWeeks,
   sealSvg,
 } from './wasm/pulse_wasm.js';
 import type { Stretch } from './stretch';
 import type { Theme } from './theme';
-import type { Cloud, Opened, Picture, Seal } from './types';
+import type { Band, Cloud, Measure, Opened, Picture, Seal, Weeks } from './types';
 
 export function loadCore(): Promise<unknown> {
   return init();
@@ -48,4 +51,16 @@ export function cloudPicture(reading: string, practice: string, theme: Theme, st
 /** RGBA pixels, `size` square, of the long exposure of `seals`. */
 export function practiceSealPixels(seals: Seal[], size: number, theme: Theme): Uint8Array {
   return practiceSeal(JSON.stringify(seals), size, theme);
+}
+
+export function weeksOf(points: [string, Measure][]): Weeks {
+  return JSON.parse(practiceWeeks(JSON.stringify(points)));
+}
+
+export function portraitOf(curves: (number | null)[][]): (Band | null)[] {
+  return JSON.parse(practicePortrait(JSON.stringify(curves)));
+}
+
+export function inkOf(practice: string, theme: Theme): string {
+  return practiceInk(practice, theme);
 }
