@@ -33,6 +33,47 @@ fn kitty_ghostty_and_wezterm_get_kitty_graphics() {
 }
 
 #[test]
+fn multiplexers_and_other_terminals_ignore_inherited_kitty_variables() {
+    for env in [
+        vec![
+            ("TERM", "tmux-256color"),
+            ("TERM_PROGRAM", "tmux"),
+            ("TMUX", "/tmp/tmux-501/default,1,0"),
+            (
+                "GHOSTTY_RESOURCES_DIR",
+                "/Applications/Ghostty.app/Contents/Resources/ghostty",
+            ),
+        ],
+        vec![
+            ("TERM", "screen-256color"),
+            ("STY", "123.pts-0"),
+            ("KITTY_WINDOW_ID", "1"),
+        ],
+        vec![
+            ("TERM", "xterm-256color"),
+            ("ZELLIJ", "0"),
+            ("KITTY_WINDOW_ID", "1"),
+        ],
+        vec![
+            ("TERM", "xterm-256color"),
+            ("TERM_PROGRAM", "vscode"),
+            ("KITTY_WINDOW_ID", "1"),
+        ],
+        vec![
+            ("TERM", "xterm-256color"),
+            ("TERM_PROGRAM", "Apple_Terminal"),
+            ("GHOSTTY_RESOURCES_DIR", "/x"),
+        ],
+    ] {
+        assert_eq!(caps(&env).graphics, Graphics::Braille, "{env:?}");
+    }
+    assert_eq!(
+        caps(&[("TERM", "xterm-kitty"), ("TERM_PROGRAM", "kitty")]).graphics,
+        Graphics::Kitty
+    );
+}
+
+#[test]
 fn iterm_gets_inline_images_and_everything_else_braille() {
     assert_eq!(
         caps(&[("TERM_PROGRAM", "iTerm.app")]).graphics,

@@ -74,18 +74,25 @@ impl Caps {
 fn graphics(env: &impl Env) -> Graphics {
     let term = env.get("TERM").unwrap_or_default();
     let program = env.get("TERM_PROGRAM").unwrap_or_default();
-    if env.has("KITTY_WINDOW_ID")
-        || term == "xterm-kitty"
-        || term == "xterm-ghostty"
-        || env.has("GHOSTTY_RESOURCES_DIR")
-        || program == "ghostty"
-        || program == "WezTerm"
-    {
-        Graphics::Kitty
-    } else if program == "iTerm.app" {
-        Graphics::ITerm2
-    } else {
-        Graphics::Braille
+    let multiplexed = env.has("TMUX")
+        || env.has("STY")
+        || env.has("ZELLIJ")
+        || term.starts_with("tmux")
+        || term.starts_with("screen");
+    if multiplexed {
+        return Graphics::Braille;
+    }
+    match program.as_str() {
+        "ghostty" | "WezTerm" | "kitty" => Graphics::Kitty,
+        "iTerm.app" => Graphics::ITerm2,
+        "" if term == "xterm-kitty"
+            || term == "xterm-ghostty"
+            || env.has("KITTY_WINDOW_ID")
+            || env.has("GHOSTTY_RESOURCES_DIR") =>
+        {
+            Graphics::Kitty
+        }
+        _ => Graphics::Braille,
     }
 }
 
