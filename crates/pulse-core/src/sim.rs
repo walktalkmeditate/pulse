@@ -5,7 +5,16 @@
 use std::collections::VecDeque;
 use std::f64::consts::TAU;
 
-use crate::pmd::{ACC_RATE_HZ, ECG_RATE_HZ, MEASUREMENT_ACC, MEASUREMENT_ECG};
+use crate::frame::{self, DataFrame};
+use crate::hr;
+use crate::pmd::{
+    ACC_RANGE_G, ACC_RATE_HZ, ECG_RATE_HZ, MEASUREMENT_ACC, MEASUREMENT_ECG, start_acc_command,
+    start_ecg_command,
+};
+use crate::session::{
+    ACC_UNIT, AccFrame, AccStream, Device, ECG_UNIT, EcgFrame, EcgStream, Event, EventKind, FORMAT,
+    HeartRateSample, Session, Streams, VERSION,
+};
 
 pub mod body {
     use std::f64::consts::TAU;
@@ -38,6 +47,7 @@ pub mod body {
     }
 }
 
+pub const DEVICE_NAME: &str = "Simulated H10";
 pub const ECG_SAMPLES_PER_FRAME: usize = 73;
 pub const ACC_SAMPLES_PER_FRAME: usize = 36;
 pub const DEVICE_EPOCH_NS: u64 = 788_918_400_000_000_000;
@@ -280,6 +290,92 @@ impl Simulator {
                 + self.acc_rng.noise(ACC_NOISE_MG);
             value.round() as i32
         })
+    }
+}
+
+pub fn simulated_session(
+    seed: u64,
+    duration_secs: f64,
+    started_at: &str,
+    ended_at: &str,
+    practice: &str,
+) -> Session {
+    let mut sim = Simulator::new(seed);
+    sim.answer(&start_ecg_command());
+    sim.answer(&start_acc_command());
+    let mut heart_rate = Vec::new();
+    let mut ecg = Vec::new();
+    let mut acc = Vec::new();
+    for (at, packet) in sim.advance(duration_secs) {
+        match packet {
+            SimPacket::HeartRate(bytes) => {
+                let m = hr::decode(&bytes).expect("the simulator encodes valid heart rate packets");
+                heart_rate.push(HeartRateSample {
+                    at,
+                    bpm: m.bpm,
+                    rr_ms: m.rr_ms(),
+                    contact: Some(true),
+                });
+            }
+            SimPacket::PmdData(bytes) => {
+                match frame::decode_data(&bytes).expect("the simulator encodes valid PMD frames") {
+                    DataFrame::Ecg {
+                        device_time,
+                        samples,
+                    } => ecg.push(EcgFrame {
+                        device_time,
+                        at,
+                        samples,
+                    }),
+                    DataFrame::Acc { device_time, xyz } => acc.push(AccFrame {
+                        device_time,
+                        at,
+                        xyz,
+                    }),
+                    DataFrame::Other { .. } => {}
+                }
+            }
+        }
+    }
+    Session {
+        format: FORMAT.to_string(),
+        version: VERSION,
+        id: format!("simulated-{seed}"),
+        started_at: started_at.to_string(),
+        ended_at: ended_at.to_string(),
+        practice: practice.to_string(),
+        note: None,
+        scene: "darkroom".to_string(),
+        recorded_by: "pulse simulator".to_string(),
+        device: Device {
+            model: DEVICE_NAME.to_string(),
+            id: String::new(),
+            firmware: Some("simulated".to_string()),
+        },
+        streams: Streams {
+            heart_rate,
+            ecg: Some(EcgStream {
+                rate_hz: u32::from(ECG_RATE_HZ),
+                unit: ECG_UNIT.to_string(),
+                frames: ecg,
+            }),
+            accelerometer: Some(AccStream {
+                rate_hz: u32::from(ACC_RATE_HZ),
+                range_g: u32::from(ACC_RANGE_G),
+                unit: ACC_UNIT.to_string(),
+                frames: acc,
+            }),
+        },
+        events: vec![
+            Event {
+                at: 0.0,
+                kind: EventKind::Bell,
+            },
+            Event {
+                at: duration_secs,
+                kind: EventKind::ClosingBell,
+            },
+        ],
     }
 }
 
