@@ -10,6 +10,7 @@ pub mod darkroom;
 pub mod device;
 pub mod diagnostics;
 pub mod help;
+pub mod index;
 pub mod journal;
 pub mod keys;
 pub mod note;
@@ -23,5 +24,6 @@ pub async fn run(cli: cli::Cli) -> anyhow::Result<()> {
     match cli.command {
         cli::Command::Sit(args) => commands::sit(args).await,
         cli::Command::Devices => commands::devices().await,
+        cli::Command::Summary(args) => commands::summary(args),
     }
 }

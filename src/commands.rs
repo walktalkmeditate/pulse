@@ -4,19 +4,24 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
 use chrono::SecondsFormat;
+use pulse_core::analysis::summary::Summary;
+use pulse_core::analysis::{analyze, session_duration};
+use pulse_core::session::Session;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
 use crate::bell::{Bell, SilentBell};
 use crate::ble;
-use crate::cli::{BellMode, SitArgs};
+use crate::cli::{BellMode, SitArgs, SummaryArgs};
 use crate::config::{load_config, load_state, resolve_sit, save_state};
 use crate::darkroom::{DarkroomView, TerminalGuard};
 use crate::diagnostics::Diagnostics;
 use crate::help;
+use crate::index;
 use crate::journal;
 use crate::keys;
 use crate::paths::Layout;
+use crate::report;
 use crate::simulated;
 use crate::sit::{SitOutcome, SitSetup, run_sit};
 use crate::store;
@@ -108,7 +113,44 @@ pub async fn sit(args: SitArgs) -> Result<()> {
                 save_state(&layout.state_file, &state)?;
             }
             println!("saved {}", saved.display());
+            if let Err(err) = index::refresh(&layout.sits) {
+                eprintln!("pulse: saved the sit but couldn't update the summary index: {err:#}");
+            }
         }
+    }
+    Ok(())
+}
+
+pub fn summary(args: SummaryArgs) -> Result<()> {
+    let layout = if args.simulated {
+        Layout::system()?.simulated()
+    } else {
+        Layout::system()?
+    };
+    let listing = index::refresh(&layout.sits)?;
+    for problem in &listing.problems {
+        eprintln!("pulse: couldn't read {problem}");
+    }
+    let Some(which) = args.sit.as_deref() else {
+        if listing.entries.is_empty() {
+            println!("no sits yet. record one with `pulse sit`.");
+        }
+        for entry in &listing.entries {
+            println!("{}", report::list_line(&entry.summary));
+        }
+        return Ok(());
+    };
+    let path = index::find_sit(which, &layout.sits, &listing)?;
+    let bytes = fs::read(&path).with_context(|| format!("couldn't read {}", path.display()))?;
+    let session =
+        Session::from_json(&bytes).with_context(|| format!("couldn't read {}", path.display()))?;
+    let analysis = analyze(&session);
+    let summary = Summary::new(&session, analysis.measures, session_duration(&session));
+    for line in report::details(&session, &summary) {
+        println!("{line}");
+    }
+    if analysis.skipped > 0 {
+        println!("{} malformed records were skipped.", analysis.skipped);
     }
     Ok(())
 }

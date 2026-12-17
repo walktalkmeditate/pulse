@@ -1,0 +1,140 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use pulse::index::{INDEX_FILE, Index, find_sit, refresh};
+use pulse::store;
+use pulse_core::sim::simulated_session;
+use tempfile::tempdir;
+
+fn save_sit(dir: &Path, seed: u64, started_at: &str) -> PathBuf {
+    store::save(
+        dir,
+        &simulated_session(seed, 120.0, started_at, started_at, "breath"),
+    )
+    .unwrap()
+}
+
+fn read_index(dir: &Path) -> Index {
+    serde_json::from_slice(&fs::read(dir.join(INDEX_FILE)).unwrap()).unwrap()
+}
+
+fn write_index(dir: &Path, index: &Index) {
+    fs::write(dir.join(INDEX_FILE), serde_json::to_vec(index).unwrap()).unwrap();
+}
+
+#[test]
+fn a_missing_folder_lists_nothing_and_writes_nothing() {
+    let dir = tempdir().unwrap();
+    let sits = dir.path().join("sits");
+    let listing = refresh(&sits).unwrap();
+    assert!(listing.entries.is_empty());
+    assert!(!sits.exists());
+}
+
+#[test]
+fn new_sits_are_analyzed_and_listed_newest_first() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-15T07:30:00-08:00");
+    save_sit(dir.path(), 2, "2026-12-16T07:30:00-08:00");
+    let listing = refresh(dir.path()).unwrap();
+    let files: Vec<&str> = listing.entries.iter().map(|e| e.file.as_str()).collect();
+    assert_eq!(
+        files,
+        vec![
+            "2026-12-16_0730_breath.pulse.json",
+            "2026-12-15_0730_breath.pulse.json"
+        ]
+    );
+    assert_eq!(read_index(dir.path()).sits.len(), 2);
+}
+
+#[test]
+fn unchanged_sits_come_from_the_index() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    refresh(dir.path()).unwrap();
+    let mut index = read_index(dir.path());
+    index.sits[0].summary.practice = "from the cache".into();
+    write_index(dir.path(), &index);
+    let listing = refresh(dir.path()).unwrap();
+    assert_eq!(listing.entries[0].summary.practice, "from the cache");
+}
+
+#[test]
+fn a_changed_file_is_analyzed_again() {
+    let dir = tempdir().unwrap();
+    let path = save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    refresh(dir.path()).unwrap();
+    let mut index = read_index(dir.path());
+    index.sits[0].summary.practice = "stale".into();
+    write_index(dir.path(), &index);
+    let longer = simulated_session(1, 180.0, "2026-12-16T07:30:00-08:00", "x", "breath");
+    fs::write(&path, longer.to_json().unwrap()).unwrap();
+    let listing = refresh(dir.path()).unwrap();
+    assert_eq!(listing.entries[0].summary.practice, "breath");
+    assert_eq!(listing.entries[0].summary.duration_secs, 180.0);
+}
+
+#[test]
+fn an_index_from_another_analysis_version_is_rebuilt() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    refresh(dir.path()).unwrap();
+    let mut index = read_index(dir.path());
+    index.analysis_version = 0;
+    index.sits[0].summary.practice = "old analysis".into();
+    write_index(dir.path(), &index);
+    let listing = refresh(dir.path()).unwrap();
+    assert_eq!(listing.entries[0].summary.practice, "breath");
+}
+
+#[test]
+fn deleted_sits_leave_the_index() {
+    let dir = tempdir().unwrap();
+    let path = save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    refresh(dir.path()).unwrap();
+    fs::remove_file(path).unwrap();
+    assert!(refresh(dir.path()).unwrap().entries.is_empty());
+    assert!(read_index(dir.path()).sits.is_empty());
+}
+
+#[test]
+fn an_unreadable_sit_is_reported_and_the_rest_still_list() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    fs::write(
+        dir.path().join("2026-12-17_0730_broken.pulse.json"),
+        "not json",
+    )
+    .unwrap();
+    let listing = refresh(dir.path()).unwrap();
+    assert_eq!(listing.entries.len(), 1);
+    assert_eq!(listing.problems.len(), 1);
+    assert!(listing.problems[0].starts_with("2026-12-17_0730_broken.pulse.json: "));
+}
+
+#[test]
+fn sits_can_be_found_by_last_name_or_path() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-15T07:30:00-08:00");
+    let newest = save_sit(dir.path(), 2, "2026-12-16T07:30:00-08:00");
+    let listing = refresh(dir.path()).unwrap();
+    assert_eq!(find_sit("last", dir.path(), &listing).unwrap(), newest);
+    assert_eq!(
+        find_sit("2026-12-16_0730_breath", dir.path(), &listing).unwrap(),
+        newest
+    );
+    assert_eq!(
+        find_sit(newest.to_str().unwrap(), dir.path(), &listing).unwrap(),
+        newest
+    );
+    assert!(find_sit("nope", dir.path(), &listing).is_err());
+}
+
+#[test]
+fn last_with_no_sits_says_so() {
+    let dir = tempdir().unwrap();
+    let listing = refresh(dir.path()).unwrap();
+    let err = find_sit("last", dir.path(), &listing).unwrap_err();
+    assert!(err.to_string().contains("no sits yet"));
+}

@@ -18,6 +18,17 @@ pub enum Command {
     Sit(SitArgs),
     /// Find your heart rate strap and remember it.
     Devices,
+    /// Show what your sits found: a list, or one sit in detail.
+    Summary(SummaryArgs),
+}
+
+#[derive(Debug, Default, Args)]
+pub struct SummaryArgs {
+    /// `last`, a file name, or a path. Leave it out to list every sit.
+    pub sit: Option<String>,
+    /// Read simulated sits instead of real ones.
+    #[arg(long)]
+    pub simulated: bool,
 }
 
 #[derive(Debug, Default, Args)]

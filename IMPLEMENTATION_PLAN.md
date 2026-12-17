@@ -16,7 +16,8 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Goal**: The streaming pipeline in pulse-core: beat correction, heart rate series, rolling RMSSD and SDNN, breath from the accelerometer, movement events, heart–breath swing and in-step stretches, settling time, per-sit summaries with an analysis version, and the CLI's rebuildable `index.json`.
 **Success Criteria**: Synthetic signals give their known answers. Feeding data in any chunk size gives identical output. Summaries of the author's recorded sits look plausible next to the raw data.
 **Tests**: Injected missed/extra beats; 6 breaths/min RSA with a 10 bpm swing; 0.1 Hz accelerometer sine on a random axis with noise; exponential settling curve; chunk invariance; index rebuild on version change.
-**Status**: Not Started
+**Status**: Complete
+**Plan**: `docs/superpowers/plans/2026-12-16-pulse-stage-2-analysis.md`
 
 ## Stage 3: Dashboard
 **Goal**: The pixel-surface scene engine with the Darkroom reveal (the sit's ensō), shown in the terminal at the closing bell (kitty, Ghostty, WezTerm, iTerm2 graphics, braille fallback). Plus pulse-wasm, the web dashboard (sit page and history page, PNG cover export), `pulse open` with token and Host checks, and export/import in CLI and web.
