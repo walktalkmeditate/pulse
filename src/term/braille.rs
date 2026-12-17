@@ -72,10 +72,10 @@ fn distance(a: Rgb, b: Rgb) -> u8 {
         .max(a.2.abs_diff(b.2))
 }
 
-fn foreground(c: Rgb, color: ColorDepth) -> String {
+pub fn foreground(c: Rgb, color: ColorDepth) -> String {
     match color {
         ColorDepth::Truecolor => format!("\x1b[38;2;{};{};{}m", c.0, c.1, c.2),
-        ColorDepth::Ansi256 => format!("\x1b[38;5;{}m", cube(c)),
+        ColorDepth::Ansi256 => format!("\x1b[38;5;{}m", xterm256(c)),
         ColorDepth::Ansi16 => format!(
             "\x1b[{}m",
             if luminance(c) > 160 {
@@ -90,18 +90,37 @@ fn foreground(c: Rgb, color: ColorDepth) -> String {
     }
 }
 
-fn background(c: Rgb, color: ColorDepth) -> String {
+pub fn background(c: Rgb, color: ColorDepth) -> String {
     match color {
         ColorDepth::Truecolor => format!("\x1b[48;2;{};{};{}m", c.0, c.1, c.2),
-        ColorDepth::Ansi256 => format!("\x1b[48;5;{}m", cube(c)),
+        ColorDepth::Ansi256 => format!("\x1b[48;5;{}m", xterm256(c)),
         ColorDepth::Ansi16 => "\x1b[40m".to_string(),
         ColorDepth::None => String::new(),
     }
 }
 
-fn cube(c: Rgb) -> u8 {
-    let level = |v: u8| ((u16::from(v) * 5 + 127) / 255) as u8;
-    16 + 36 * level(c.0) + 6 * level(c.1) + level(c.2)
+fn xterm256(c: Rgb) -> u8 {
+    const LEVELS: [u8; 6] = [0, 95, 135, 175, 215, 255];
+    let nearest = |v: u8| (0..6).min_by_key(|&i| LEVELS[i].abs_diff(v)).unwrap_or(0);
+    let (r, g, b) = (nearest(c.0), nearest(c.1), nearest(c.2));
+    let cube = (
+        16 + 36 * r as u8 + 6 * g as u8 + b as u8,
+        Rgb(LEVELS[r], LEVELS[g], LEVELS[b]),
+    );
+    let gray = (0..24u8)
+        .map(|i| (232 + i, Rgb(8 + 10 * i, 8 + 10 * i, 8 + 10 * i)))
+        .min_by_key(|&(_, g)| squared(c, g))
+        .unwrap_or(cube);
+    if squared(c, gray.1) < squared(c, cube.1) {
+        gray.0
+    } else {
+        cube.0
+    }
+}
+
+fn squared(a: Rgb, b: Rgb) -> u32 {
+    let d = |x: u8, y: u8| u32::from(x.abs_diff(y)).pow(2);
+    d(a.0, b.0) + d(a.1, b.1) + d(a.2, b.2)
 }
 
 fn luminance(c: Rgb) -> u32 {

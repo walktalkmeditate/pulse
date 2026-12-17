@@ -297,3 +297,10 @@ fn a_braille_picture_in_place_moves_to_each_row() {
     );
     assert_eq!(inline, "\u{2801}\r\n\u{2801}\r\n");
 }
+
+#[test]
+fn the_256_color_palette_keeps_the_paper_dark_and_the_ink_warm() {
+    let lines = braille::lines(&surface(2, 4, &[(0, 0)]), PAPER, ColorDepth::Ansi256);
+    assert!(lines[0].starts_with("\x1b[48;5;233m"), "{:?}", lines[0]);
+    assert!(lines[0].contains("\x1b[38;5;180m"), "{:?}", lines[0]);
+}

@@ -184,3 +184,17 @@ fn the_corona_is_a_scene_you_can_choose() {
     };
     assert_eq!(args.scene, Some(Scene::Corona));
 }
+
+#[test]
+fn a_256_color_screen_is_painted_with_the_paper() {
+    let caps = Caps {
+        graphics: Graphics::Braille,
+        color: ColorDepth::Ansi256,
+        reduce_motion: false,
+    };
+    let mut canvas = Canvas::new(caps, PAPER);
+    let drawing = ring();
+    let out = canvas.compose(&picture(&drawing), (40, 24), &["hello".to_string()]);
+    assert!(out.starts_with("\x1b[48;5;233m"), "{out:?}");
+    assert!(!out.contains("\x1b[48;5;17m"), "no navy");
+}

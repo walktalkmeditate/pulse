@@ -11,6 +11,7 @@ use pulse_core::scene::{Motion, Reveal, SceneState};
 use pulse_core::seal::Seal;
 
 use crate::report;
+use crate::term::braille::{background, foreground};
 use crate::term::caps::{Caps, ColorDepth, Graphics};
 use crate::term::{LIVE_EDGE, Placement, STILL_EDGE, ink, kitty, move_to, picture, square};
 
@@ -201,10 +202,7 @@ pub fn compose(
 
 fn caption_colors(depth: ColorDepth, paper: Rgb) -> String {
     match depth {
-        ColorDepth::Truecolor => format!(
-            "\x1b[48;2;{};{};{}m\x1b[38;2;{};{};{}m",
-            paper.0, paper.1, paper.2, CAPTION.0, CAPTION.1, CAPTION.2
-        ),
-        _ => "\x1b[0m".to_string(),
+        ColorDepth::None => "\x1b[0m".to_string(),
+        _ => format!("{}{}", background(paper, depth), foreground(CAPTION, depth)),
     }
 }
