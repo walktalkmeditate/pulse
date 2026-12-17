@@ -16,7 +16,7 @@ function listed(practice: string): Listed {
 }
 
 const LOOK = { theme: 'dark' as const, draw: () => SVG, measure: (text: string) => text.length * 0.01 };
-const ACTIONS = { download: () => {}, downloadSession: () => {}, remove: () => {} };
+const ACTIONS = { download: () => {}, downloadSession: () => {}, remove: async () => {} };
 
 function opened(note: string | null): Opened {
   return {
@@ -56,5 +56,40 @@ describe('a sit without a note', () => {
     expect(page.querySelector('.cover text')).toBeNull();
     expect(page.querySelector('.note')).toBeNull();
     expect(page.querySelector('.meta')).not.toBeNull();
+  });
+});
+
+describe('deleting from the sit page', () => {
+  const deleteButton = (page: HTMLElement) =>
+    [...page.querySelectorAll('button')].find((node) => node.textContent === 'delete this sit…')!;
+
+  it('sends one delete however fast the button is clicked', () => {
+    // #given
+    let removals = 0;
+    const remove = () => {
+      removals += 1;
+      return new Promise<void>(() => {});
+    };
+    const button = deleteButton(sitPage(opened(null), LOOK, { ...ACTIONS, remove }));
+    // #when
+    button.click();
+    button.click();
+    // #then
+    expect(removals).toBe(1);
+  });
+
+  it('can be clicked again once a delete has finished without leaving the page', async () => {
+    // #given
+    let removals = 0;
+    const remove = async () => {
+      removals += 1;
+    };
+    const button = deleteButton(sitPage(opened(null), LOOK, { ...ACTIONS, remove }));
+    // #when
+    button.click();
+    await new Promise((settled) => setTimeout(settled, 0));
+    button.click();
+    // #then
+    expect(removals).toBe(2);
   });
 });

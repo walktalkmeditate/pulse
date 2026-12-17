@@ -39,7 +39,8 @@ export interface SitLook {
 export interface SitActions {
   download(kind: Kind): void;
   downloadSession(): void;
-  remove(): void;
+  /** Settles once the sit is in the trash or the page has said why it isn't. */
+  remove(): Promise<void>;
 }
 
 /** The note as it runs around this sit's cover. */
@@ -107,6 +108,18 @@ function keep(actions: SitActions): HTMLElement {
     node.addEventListener('click', run);
     return node;
   };
+  const remove = button(
+    'delete this sit…',
+    async () => {
+      remove.disabled = true;
+      try {
+        await actions.remove();
+      } finally {
+        remove.disabled = false;
+      }
+    },
+    'link quiet',
+  );
   return el(
     'section',
     { class: 'keep' },
@@ -120,6 +133,6 @@ function keep(actions: SitActions): HTMLElement {
       button('hanko', () => actions.download('hanko')),
       button('session file', () => actions.downloadSession()),
     ),
-    el('p', {}, button('delete this sit…', () => actions.remove(), 'link quiet')),
+    el('p', {}, remove),
   );
 }

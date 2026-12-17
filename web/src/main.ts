@@ -95,7 +95,7 @@ async function render(page: Page): Promise<void> {
           {
             download: (kind) => void download(kind, opened, page.theme, measure).catch(failed),
             downloadSession: () => saveFile(new Blob([session], { type: 'application/json' }), route.file),
-            remove: () => void trashWithUndo(page.store, route.file, feedback(page)),
+            remove: () => trashWithUndo(page.store, route.file, feedback(page)),
           },
         ),
       );
