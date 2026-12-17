@@ -29,6 +29,12 @@ pub const MIN_BEAT_SECS: f64 = 60.0;
 pub const MIN_BREATH_CYCLES: usize = 3;
 pub const MIN_SWINGS: usize = 3;
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum GapKind {
+    Heart,
+    Motion,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Output {
     Beat {
@@ -72,6 +78,7 @@ pub enum Output {
     Gap {
         start: f64,
         end: f64,
+        kind: GapKind,
     },
 }
 
@@ -178,8 +185,10 @@ impl Analyzer {
     pub fn finish(mut self, duration: f64) -> Analysis {
         let mut out = Vec::new();
         let unrecovered = self.gap_open_at;
+        let closed_before = self.gaps.len();
         let events = self.beats.end();
         self.handle_beats(events, &mut out);
+        let recovered = self.gaps.len() > closed_before;
         for event in self.hrv.finish(duration) {
             out.push(hrv_output(event));
         }
@@ -194,10 +203,21 @@ impl Analyzer {
         for output in self.coupling.finish(context) {
             out.push(coupling_output(output));
         }
-        if let Some(start) = unrecovered.filter(|&start| duration > start) {
+        if let Some(start) = unrecovered.filter(|&start| duration > start && !recovered) {
             out.push(Output::Gap {
                 start,
                 end: duration,
+                kind: GapKind::Heart,
+            });
+        }
+        if let Some(last) = self
+            .last_acc_at
+            .filter(|&last| duration - last > ACC_GAP_SECS)
+        {
+            out.push(Output::Gap {
+                start: last,
+                end: duration,
+                kind: GapKind::Motion,
             });
         }
         self.outputs.extend(out);
@@ -225,6 +245,7 @@ impl Analyzer {
                 out.push(Output::Gap {
                     start: last,
                     end: at,
+                    kind: GapKind::Motion,
                 });
             }
         }
@@ -253,6 +274,7 @@ impl Analyzer {
                         out.push(Output::Gap {
                             start,
                             end: beat.at,
+                            kind: GapKind::Heart,
                         });
                     }
                     out.push(Output::Beat {

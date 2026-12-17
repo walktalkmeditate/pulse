@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 use std::sync::OnceLock;
 
 use pulse_core::analysis::summary::{Measure, Measures, Summary, median, settling_time};
-use pulse_core::analysis::{Analysis, BreathKind, Output, analyze};
+use pulse_core::analysis::{Analysis, BreathKind, GapKind, Output, analyze};
 use pulse_core::session::{AccFrame, Session};
 use pulse_core::sim::body::{
     MOVEMENT_AT, MOVEMENT_SECS, breath_phase, breath_rate, heart_rate, rsa_amplitude,
@@ -345,7 +345,7 @@ fn gaps(outputs: &[Output]) -> Vec<(f64, f64)> {
     outputs
         .iter()
         .filter_map(|o| match *o {
-            Output::Gap { start, end } => Some((start, end)),
+            Output::Gap { start, end, .. } => Some((start, end)),
             _ => None,
         })
         .collect()
@@ -371,6 +371,61 @@ fn with_disconnect(gap_start: f64, gap_end: Option<f64>) -> Session {
     }
     session.events.sort_by(|a, b| a.at.total_cmp(&b.at));
     session
+}
+
+fn gaps_of(outputs: &[Output], wanted: GapKind) -> Vec<(f64, f64)> {
+    outputs
+        .iter()
+        .filter_map(|o| match *o {
+            Output::Gap { start, end, kind } if kind == wanted => Some((start, end)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn without_heart(from: f64, to: f64) -> Session {
+    let mut session = twenty_minutes().0.clone();
+    session
+        .streams
+        .heart_rate
+        .retain(|s| s.at < from || s.at > to);
+    session
+}
+
+#[test]
+fn lost_contact_is_a_heart_gap_while_the_chest_keeps_moving() {
+    let analysis = analyze(&without_heart(600.0, 660.0));
+    let heart = gaps_of(&analysis.outputs, GapKind::Heart);
+    assert!(
+        heart.iter().any(|&(start, end)| (595.0..=600.0).contains(&start) && (660.0..=665.0).contains(&end)),
+        "heart gaps: {heart:?}"
+    );
+    assert_eq!(gaps_of(&analysis.outputs, GapKind::Motion), vec![]);
+}
+
+#[test]
+fn a_heart_that_returns_near_the_end_leaves_no_gap_to_the_end() {
+    let analysis = analyze(&without_heart(1150.0, 1180.0));
+    let found = gaps(&analysis.outputs);
+    assert!(
+        found.iter().all(|&(_, end)| end < DURATION),
+        "gaps: {found:?}"
+    );
+    assert_eq!(found.len(), 1, "gaps: {found:?}");
+}
+
+#[test]
+fn a_disconnect_is_a_motion_gap_too() {
+    let analysis = analyze(&with_disconnect(500.0, Some(560.0)));
+    assert_eq!(gaps_of(&analysis.outputs, GapKind::Motion).len(), 1);
+    assert_eq!(gaps_of(&analysis.outputs, GapKind::Heart).len(), 1);
+    let never = analyze(&with_disconnect(1100.0, None));
+    assert!(
+        gaps_of(&never.outputs, GapKind::Motion)
+            .iter()
+            .any(|&(_, end)| end == DURATION),
+        "the chest's silence runs to the end too"
+    );
 }
 
 #[test]

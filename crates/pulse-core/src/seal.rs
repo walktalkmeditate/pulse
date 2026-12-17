@@ -4,7 +4,7 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use crate::analysis::{Analysis, BreathKind, Output, session_duration};
+use crate::analysis::{Analysis, BreathKind, GapKind, Output, session_duration};
 use crate::draw::{Drawing, Shape, Wobble, point_at};
 use crate::session::Session;
 
@@ -32,6 +32,7 @@ pub struct SealInput {
     pub in_step: Vec<(f64, f64)>,
     pub low_signal: Vec<(f64, f64)>,
     pub gaps: Vec<(f64, f64)>,
+    pub heart_gaps: Vec<(f64, f64)>,
     pub movements: Vec<(f64, f64)>,
     pub settling: Option<f64>,
     pub open_at: Option<f64>,
@@ -108,7 +109,16 @@ impl SealInput {
             Output::BreathEvent { at, kind } => self.breaths.push((at, kind)),
             Output::InStep { start, end } => self.in_step.push((start, end)),
             Output::LowSignal { start, end } => self.low_signal.push((start, end)),
-            Output::Gap { start, end } => self.gaps.push((start, end)),
+            Output::Gap {
+                start,
+                end,
+                kind: GapKind::Motion,
+            } => self.gaps.push((start, end)),
+            Output::Gap {
+                start,
+                end,
+                kind: GapKind::Heart,
+            } => self.heart_gaps.push((start, end)),
             Output::Movement { start, end } => self.movements.push((start, end)),
             Output::Beat { .. }
             | Output::Rmssd { .. }
@@ -128,7 +138,7 @@ impl Seal {
         let guide_spans = if breath_mode {
             data.clone()
         } else {
-            subtract(&data, &input.low_signal)
+            subtract(&subtract(&data, &input.low_signal), &input.heart_gaps)
         };
         let guides = split_by_ring(&guide_spans, ring_secs, rings);
         let marks = if breath_mode {
@@ -303,7 +313,12 @@ fn weights(input: &SealInput, ring_secs: f64, rings: usize) -> Vec<f64> {
             let values: Vec<f64> = input
                 .heart_rate
                 .iter()
-                .filter(|&&(t, _)| t >= from && t < to && !within(&input.low_signal, t))
+                .filter(|&&(t, _)| {
+                    t >= from
+                        && t < to
+                        && !within(&input.low_signal, t)
+                        && !within(&input.heart_gaps, t)
+                })
                 .map(|&(_, bpm)| bpm)
                 .collect();
             (!values.is_empty()).then(|| values.iter().sum::<f64>() / values.len() as f64)

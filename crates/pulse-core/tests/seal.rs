@@ -94,6 +94,55 @@ fn a_breath_across_a_gap_is_dropped_and_the_gap_is_blank() {
 }
 
 #[test]
+fn a_heart_gap_keeps_breath_dashes_and_guide_rings() {
+    let mut sit = input(600.0);
+    breathe(&mut sit, &[(100.0, 104.0)]);
+    sit.heart_gaps.push((90.0, 110.0));
+    let seal = Seal::build(&sit);
+    assert_eq!(seal.marks.len(), 1);
+    assert!(
+        seal.guides
+            .iter()
+            .any(|g| g.start <= 100.0 && g.end >= 110.0)
+    );
+}
+
+#[test]
+fn a_heart_gap_breaks_heart_only_arcs() {
+    let mut sit = input(300.0);
+    heart(&mut sit, 0.0, 300.0, 60.0);
+    sit.heart_gaps.push((100.0, 150.0));
+    let seal = Seal::build(&sit);
+    let spans: Vec<(f64, f64)> = seal.marks.iter().map(|m| (m.start, m.end)).collect();
+    assert_eq!(spans, vec![(0.0, 100.0), (150.0, 300.0)]);
+}
+
+#[test]
+fn breaths_recorded_while_contact_was_lost_stay_on_the_seal() {
+    let mut session = simulated_session(
+        7,
+        1200.0,
+        "2026-12-17T06:40:00+09:00",
+        "2026-12-17T07:00:00+09:00",
+        "zazen",
+    );
+    session
+        .streams
+        .heart_rate
+        .retain(|s| s.at < 600.0 || s.at > 660.0);
+    let seal = Seal::build(&SealInput::from_analysis(&session, &analyze(&session)));
+    assert!(
+        seal.marks.iter().any(|m| m.start > 605.0 && m.end < 655.0),
+        "no dashes while contact was lost"
+    );
+    assert!(
+        seal.guides
+            .iter()
+            .any(|g| g.start <= 605.0 && g.end >= 655.0)
+    );
+}
+
+#[test]
 fn low_signal_keeps_breath_dashes_and_guide_rings() {
     let mut sit = input(600.0);
     breathe(&mut sit, &[(100.0, 104.0)]);
