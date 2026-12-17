@@ -14,6 +14,7 @@ pub mod journal;
 pub mod keys;
 pub mod note;
 pub mod paths;
+pub mod report;
 pub mod simulated;
 pub mod sit;
 pub mod store;
