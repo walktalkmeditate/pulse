@@ -114,7 +114,7 @@ describe('the practice row', () => {
     expect(link.querySelector('.practice-about')?.textContent).toBe('2 sits · usually 20 min');
   });
 
-  it('paints each practice seal once the row is on the page', () => {
+  it('paints each practice seal once the row is on the page', async () => {
     // #given
     const painted: string[] = [];
     const row = practiceRow(practices(listing([sit('zazen', 1), sit('breath', 2)])), (practice) => {
@@ -123,11 +123,27 @@ describe('the practice row', () => {
     });
     // #when
     const before = [...painted];
-    row.paint();
+    await row.paint();
     // #then
     expect(before).toEqual([]);
     expect(painted).toEqual(['breath', 'zazen']);
     expect(row.element.querySelectorAll('.practice-seal canvas')).toHaveLength(2);
+  });
+
+  it('paints one seal at a time, so the page can answer in between', async () => {
+    // #given
+    const painted: string[] = [];
+    const row = practiceRow(practices(listing([sit('zazen', 1), sit('breath', 2), sit('metta', 3)])), (practice) => {
+      painted.push(practice.name);
+      return document.createElement('canvas');
+    });
+    // #when
+    const painting = row.paint();
+    const first = [...painted];
+    await painting;
+    // #then
+    expect(first).toEqual(['breath']);
+    expect(painted).toEqual(['breath', 'metta', 'zazen']);
   });
 
   it('keeps the name as the link when a seal cannot be drawn, and says why', () => {

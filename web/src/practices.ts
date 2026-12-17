@@ -47,12 +47,13 @@ export function exposureSeals(practice: Practice): Seal[] {
 
 /**
  * The row of practice seals above the wall. The seals are painted by `paint`,
- * once the row is on the page, so the wall never waits for them.
+ * once the row is on the page and one at a time, so neither the wall nor the
+ * page's scrolling waits for them.
  */
 export function practiceRow(
   list: Practice[],
   draw: (practice: Practice) => HTMLElement,
-): { element: HTMLElement; paint: () => void } {
+): { element: HTMLElement; paint: () => Promise<void> } {
   const element = el('nav', { class: 'practices', 'aria-label': 'Practices' });
   const holders: [Practice, HTMLElement][] = [];
   for (const practice of list) {
@@ -68,13 +69,14 @@ export function practiceRow(
       ),
     );
   }
-  const paint = () => {
+  const paint = async () => {
     for (const [practice, holder] of holders) {
       try {
         holder.replaceChildren(draw(practice));
       } catch (err) {
         holder.setAttribute('title', err instanceof Error ? err.message : String(err));
       }
+      await new Promise((resolve) => setTimeout(resolve, 0));
     }
   };
   return { element, paint };

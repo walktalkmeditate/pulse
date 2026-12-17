@@ -115,7 +115,7 @@ async function render(page: Page): Promise<void> {
       main.append(shown);
       page.showing = { element: shown, look };
       scrollTo(0, kept?.scrollY ?? 0);
-      if (built) setTimeout(built.paint, 0);
+      if (built) setTimeout(() => void built.paint(), 0);
     } else {
       if (page.sit?.file !== route.file) scrollTo(0, 0);
       const sit = await openedSit(page, route.file);
