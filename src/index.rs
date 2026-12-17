@@ -1,5 +1,6 @@
-//! The summary cache in the sits folder. It's rebuilt from the session files
-//! whenever it's missing, stale, or from an older analysis version.
+//! The summary cache in the sits folder: each sit's summary and seal, so lists
+//! and the seal wall never reopen session files. It's rebuilt from the session
+//! files whenever it's missing, stale, or from an older analysis version.
 
 use std::fs;
 use std::io;
@@ -7,8 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
 use anyhow::{Context, Result, bail};
-use pulse_core::analysis::summarize;
 use pulse_core::analysis::summary::{ANALYSIS_VERSION, Summary};
+use pulse_core::analysis::{analyze, session_duration};
+use pulse_core::seal::{Seal, SealInput};
 use pulse_core::session::Session;
 use serde::{Deserialize, Serialize};
 
@@ -29,6 +31,7 @@ pub struct Entry {
     pub size: u64,
     pub modified_secs: u64,
     pub summary: Summary,
+    pub seal: Seal,
 }
 
 #[derive(Debug, Default)]
@@ -54,11 +57,12 @@ pub fn refresh(sits_dir: &Path) -> Result<Listing> {
             continue;
         }
         match summarize_file(&sits_dir.join(&file)) {
-            Ok(summary) => listing.entries.push(Entry {
+            Ok((summary, seal)) => listing.entries.push(Entry {
                 file,
                 size,
                 modified_secs,
                 summary,
+                seal,
             }),
             Err(err) => listing.problems.push(format!("{file}: {err:#}")),
         }
@@ -96,10 +100,13 @@ pub fn find_sit(which: &str, sits_dir: &Path, listing: &Listing) -> Result<PathB
     }
 }
 
-fn summarize_file(path: &Path) -> Result<Summary> {
+fn summarize_file(path: &Path) -> Result<(Summary, Seal)> {
     let bytes = fs::read(path).with_context(|| format!("couldn't read {}", path.display()))?;
     let session = Session::from_json(&bytes)?;
-    Ok(summarize(&session))
+    let analysis = analyze(&session);
+    let seal = Seal::build(&SealInput::from_analysis(&session, &analysis));
+    let summary = Summary::new(&session, analysis.measures, session_duration(&session));
+    Ok((summary, seal))
 }
 
 fn session_files(dir: &Path) -> Result<Option<Vec<(String, u64, u64)>>> {

@@ -3,6 +3,9 @@ use std::path::{Path, PathBuf};
 
 use pulse::index::{INDEX_FILE, Index, find_sit, refresh};
 use pulse::store;
+use pulse_core::analysis::analyze;
+use pulse_core::seal::{Seal, SealInput};
+use pulse_core::session::Session;
 use pulse_core::sim::simulated_session;
 use tempfile::tempdir;
 
@@ -137,4 +140,32 @@ fn last_with_no_sits_says_so() {
     let listing = refresh(dir.path()).unwrap();
     let err = find_sit("last", dir.path(), &listing).unwrap_err();
     assert!(err.to_string().contains("no sits yet"));
+}
+
+#[test]
+fn every_entry_carries_the_seal_its_session_draws() {
+    let dir = tempdir().unwrap();
+    let path = save_sit(dir.path(), 3, "2026-12-16T07:30:00-08:00");
+    let listing = refresh(dir.path()).unwrap();
+    let session = Session::from_json(&fs::read(path).unwrap()).unwrap();
+    let drawn = Seal::build(&SealInput::from_analysis(&session, &analyze(&session)));
+    assert_eq!(listing.entries[0].seal, drawn);
+    assert_eq!(read_index(dir.path()).sits[0].seal, drawn);
+}
+
+#[test]
+fn an_index_from_before_seals_is_rebuilt_with_them() {
+    let dir = tempdir().unwrap();
+    save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    refresh(dir.path()).unwrap();
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.path().join(INDEX_FILE)).unwrap()).unwrap();
+    old["analysisVersion"] = 1.into();
+    for sit in old["sits"].as_array_mut().unwrap() {
+        sit.as_object_mut().unwrap().remove("seal");
+    }
+    fs::write(dir.path().join(INDEX_FILE), old.to_string()).unwrap();
+    let listing = refresh(dir.path()).unwrap();
+    assert!(!listing.entries[0].seal.marks.is_empty());
+    assert_eq!(read_index(dir.path()).analysis_version, 2);
 }

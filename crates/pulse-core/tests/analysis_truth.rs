@@ -287,7 +287,7 @@ fn the_summary_carries_the_version_and_the_sit() {
     let (session, analysis) = twenty_minutes();
     let summary = Summary::new(session, analysis.measures.clone(), DURATION);
     let json = serde_json::to_value(&summary).unwrap();
-    assert_eq!(json["analysisVersion"], 1);
+    assert_eq!(json["analysisVersion"], 2);
     assert_eq!(json["practice"], "breath");
     assert_eq!(json["durationSecs"], 1200.0);
     assert!(json["settlingSecs"]["measured"].is_number());

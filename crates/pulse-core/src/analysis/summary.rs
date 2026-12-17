@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::session::Session;
 
-pub const ANALYSIS_VERSION: u32 = 1;
+pub const ANALYSIS_VERSION: u32 = 2;
 pub const SETTLING_MIN_SIT_SECS: f64 = 300.0;
 pub const SETTLING_AVERAGE_SECS: f64 = 60.0;
 pub const SETTLING_HOLD_SECS: f64 = 120.0;
