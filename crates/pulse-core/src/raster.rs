@@ -3,9 +3,7 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
-use crate::draw::{CENTER, Drawing, Rgb, Shape, Wobble, point_at};
-
-const NOISE_FREQUENCY: f64 = 12.0;
+use crate::draw::{CENTER, Drawing, Rgb, Shape, point_at, smoothstep};
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct InkMap {
@@ -138,7 +136,7 @@ pub fn ink_map(drawing: &Drawing, width: usize, height: usize) -> InkMap {
                     (py as f64 + 0.5 - origin.1) / scale,
                 );
                 if let Some(wobble) = drawing.wobble {
-                    let (dx, dy) = displacement(wobble, u);
+                    let (dx, dy) = wobble.displacement(u);
                     u = (u.0 + dx, u.1 + dy);
                 }
                 let s = coverage(shape, u, pixel) as f32;
@@ -253,39 +251,4 @@ fn enclose(points: &[(f64, f64)]) -> ((f64, f64), (f64, f64)) {
 
 fn grow(((x0, y0), (x1, y1)): ((f64, f64), (f64, f64)), by: f64) -> ((f64, f64), (f64, f64)) {
     ((x0 - by, y0 - by), (x1 + by, y1 + by))
-}
-
-fn smoothstep(x: f64) -> f64 {
-    let x = x.clamp(0.0, 1.0);
-    x * x * (3.0 - 2.0 * x)
-}
-
-fn displacement(wobble: Wobble, u: (f64, f64)) -> (f64, f64) {
-    let x = u.0 * NOISE_FREQUENCY;
-    let y = u.1 * NOISE_FREQUENCY;
-    (
-        wobble.amount * value_noise(wobble.seed, x, y),
-        wobble.amount * value_noise(wobble.seed ^ 0x9E37_79B9_7F4A_7C15, x, y),
-    )
-}
-
-fn value_noise(seed: u64, x: f64, y: f64) -> f64 {
-    let (xi, yi) = (x.floor(), y.floor());
-    let (fx, fy) = (smoothstep(x - xi), smoothstep(y - yi));
-    let corner = |dx: f64, dy: f64| lattice(seed, (xi + dx) as i64, (yi + dy) as i64);
-    let top = corner(0.0, 0.0) + (corner(1.0, 0.0) - corner(0.0, 0.0)) * fx;
-    let bottom = corner(0.0, 1.0) + (corner(1.0, 1.0) - corner(0.0, 1.0)) * fx;
-    top + (bottom - top) * fy
-}
-
-fn lattice(seed: u64, x: i64, y: i64) -> f64 {
-    let mut h = seed
-        ^ (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
-    h ^= h >> 33;
-    h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
-    h ^= h >> 33;
-    h = h.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
-    h ^= h >> 33;
-    (h >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
 }

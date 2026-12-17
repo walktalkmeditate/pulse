@@ -5,9 +5,15 @@
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 
+const NOISE_FREQUENCY: f64 = 12.0;
+
 impl Rgb {
     pub const fn hex(value: u32) -> Rgb {
         Rgb((value >> 16) as u8, (value >> 8) as u8, value as u8)
+    }
+
+    pub fn css(&self) -> String {
+        format!("#{:02x}{:02x}{:02x}", self.0, self.1, self.2)
     }
 }
 
@@ -15,6 +21,27 @@ impl Rgb {
 pub struct Wobble {
     pub seed: u64,
     pub amount: f64,
+}
+
+impl Wobble {
+    /// The rasterizer gives the pixel at `point` the ink found at
+    /// `point + displacement(point)`.
+    pub fn displacement(&self, point: (f64, f64)) -> (f64, f64) {
+        let x = point.0 * NOISE_FREQUENCY;
+        let y = point.1 * NOISE_FREQUENCY;
+        (
+            self.amount * value_noise(self.seed, x, y),
+            self.amount * value_noise(self.seed ^ 0x9E37_79B9_7F4A_7C15, x, y),
+        )
+    }
+
+    /// Where a shape point appears once wobbled: the `u` with
+    /// `u + displacement(u) = point`, found in two fixed-point steps.
+    pub fn shown_at(&self, point: (f64, f64)) -> (f64, f64) {
+        let d = self.displacement(point);
+        let d = self.displacement((point.0 - d.0, point.1 - d.1));
+        (point.0 - d.0, point.1 - d.1)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -176,4 +203,30 @@ impl Shape {
             },
         }
     }
+}
+
+pub(crate) fn smoothstep(x: f64) -> f64 {
+    let x = x.clamp(0.0, 1.0);
+    x * x * (3.0 - 2.0 * x)
+}
+
+fn value_noise(seed: u64, x: f64, y: f64) -> f64 {
+    let (xi, yi) = (x.floor(), y.floor());
+    let (fx, fy) = (smoothstep(x - xi), smoothstep(y - yi));
+    let corner = |dx: f64, dy: f64| lattice(seed, (xi + dx) as i64, (yi + dy) as i64);
+    let top = corner(0.0, 0.0) + (corner(1.0, 0.0) - corner(0.0, 0.0)) * fx;
+    let bottom = corner(0.0, 1.0) + (corner(1.0, 1.0) - corner(0.0, 1.0)) * fx;
+    top + (bottom - top) * fy
+}
+
+fn lattice(seed: u64, x: i64, y: i64) -> f64 {
+    let mut h = seed
+        ^ (x as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+        ^ (y as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F);
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xFF51_AFD7_ED55_8CCD);
+    h ^= h >> 33;
+    h = h.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
+    h ^= h >> 33;
+    (h >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
 }

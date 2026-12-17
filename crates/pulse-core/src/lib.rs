@@ -15,3 +15,4 @@ pub mod seal;
 pub mod session;
 pub mod sim;
 pub mod sit;
+pub mod svg;
