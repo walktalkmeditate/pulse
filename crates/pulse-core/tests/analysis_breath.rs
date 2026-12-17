@@ -221,6 +221,33 @@ fn a_still_chest_with_noise_and_slow_drift_produces_no_breaths() {
             .iter()
             .filter(|o| matches!(o, BreathOutput::Event { .. }))
             .count();
-        assert_eq!(events, 0, "{events} phantom breath events with {wander_hz} Hz drift");
+        assert_eq!(
+            events, 0,
+            "{events} phantom breath events with {wander_hz} Hz drift"
+        );
     }
+}
+
+#[test]
+fn heartbeat_vibration_on_another_axis_does_not_take_over_the_breath() {
+    let mut stage = BreathStage::new();
+    let mut out = Vec::new();
+    for n in 0..(240.0 * HZ) as usize {
+        let at = n as f64 / HZ;
+        let breath = 6.0 * (TAU * BREATH_HZ * at).sin();
+        let since_beat = at % 0.9;
+        let thump = if since_beat < 0.1 {
+            40.0 * (TAU * 8.0 * since_beat).sin()
+        } else {
+            0.0
+        };
+        out.extend(stage.push_sample(at, [20.0, -990.0 + breath, 130.0 + thump], false));
+    }
+    let inhales = events(&out, BreathKind::Inhale, 60.0);
+    assert_on_true_inhales(&inhales);
+    assert!(
+        (17..=19).contains(&inhales.len()),
+        "{} inhales in 180 s",
+        inhales.len()
+    );
 }

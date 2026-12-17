@@ -118,8 +118,8 @@ pub struct BreathStage {
     direction: Option<[f64; 3]>,
     next_axis_at: f64,
     sign: f64,
-    smooth: VecDeque<f64>,
-    smooth_sum: f64,
+    smooth: VecDeque<[f64; 3]>,
+    smooth_sum: [f64; 3],
     squares: VecDeque<(f64, f64)>,
     squares_sum: f64,
     tracking: Option<Tracking>,
@@ -148,7 +148,7 @@ impl BreathStage {
             next_axis_at: f64::NEG_INFINITY,
             sign: 1.0,
             smooth: VecDeque::new(),
-            smooth_sum: 0.0,
+            smooth_sum: [0.0; 3],
             squares: VecDeque::new(),
             squares_sum: 0.0,
             tracking: None,
@@ -167,8 +167,9 @@ impl BreathStage {
         self.last_sample_at = at;
         self.vote_ready(at);
         let detrended = self.detrend(at, xyz);
+        let steady = self.smooth(detrended);
         if !moving {
-            self.axis.add(at, detrended);
+            self.axis.add(at, steady);
         }
         self.axis.drop_before(at - AXIS_SECS);
         if at >= self.next_axis_at && self.axis.span() >= WARMUP_SECS {
@@ -179,8 +180,7 @@ impl BreathStage {
         let Some(direction) = self.direction.filter(|_| warmed) else {
             return out;
         };
-        let projected = self.sign * dot(detrended, direction);
-        let smoothed = self.smooth(projected);
+        let smoothed = self.sign * dot(steady, direction);
         if !moving {
             self.squares.push_back((at, smoothed * smoothed));
             self.squares_sum += smoothed * smoothed;
@@ -329,15 +329,20 @@ impl BreathStage {
         self.direction = Some(v);
     }
 
-    fn smooth(&mut self, value: f64) -> f64 {
+    fn smooth(&mut self, value: [f64; 3]) -> [f64; 3] {
         self.smooth.push_back(value);
-        self.smooth_sum += value;
+        for (sum, v) in self.smooth_sum.iter_mut().zip(value) {
+            *sum += v;
+        }
         if self.smooth.len() > SMOOTH_SAMPLES
             && let Some(old) = self.smooth.pop_front()
         {
-            self.smooth_sum -= old;
+            for (sum, v) in self.smooth_sum.iter_mut().zip(old) {
+                *sum -= v;
+            }
         }
-        self.smooth_sum / self.smooth.len() as f64
+        let n = self.smooth.len() as f64;
+        self.smooth_sum.map(|sum| sum / n)
     }
 
     fn track(&mut self, at: f64, value: f64, threshold: f64) -> Option<BreathOutput> {
@@ -438,10 +443,6 @@ impl BreathStage {
         for (_, breath, _) in self.pairs.iter_mut() {
             *breath = -*breath;
         }
-        for v in self.smooth.iter_mut() {
-            *v = -*v;
-        }
-        self.smooth_sum = -self.smooth_sum;
         self.tracking = self.tracking.map(|t| match t {
             Tracking::Start {
                 min,
