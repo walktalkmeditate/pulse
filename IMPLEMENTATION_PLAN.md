@@ -25,6 +25,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Tests**: Seal model rules; rasterizer determinism and reference images (PPM); corona frame properties (never evaluative, reduced motion, lost signal); terminal encoders and capability detection; sit flow with the reveal; `Output::Gap`.
 **Status**: In Progress
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3a-seal-and-corona-design.md`
+**Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3a-seal-and-corona.md`
 
 ## Stage 3b: Dashboard
 **Goal**: pulse-wasm, the web dashboard (sit page with the seal as cover and its note inscription, hover-a-dash and click-a-ring, ink scroll, braid, Poincaré; history page with the seal wall, over-the-weeks lines, practice portraits and practice seals), downloads (PNG, plotter SVG, hanko), and `pulse open` with token and Host checks.
