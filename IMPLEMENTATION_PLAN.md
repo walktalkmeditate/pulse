@@ -36,9 +36,10 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Status**: Complete (checked on simulated sits in headless Chrome at desktop and phone widths, light and dark; a real browser and real sits still to look at)
 
 ## Stage 3b-2: Read closely
-**Goal**: The sit page's visuals (hover a dash, click a ring to focus that stretch, ink scroll, braid, Poincaré cloud) and the history page's over-the-weeks lines, practice portraits and practice seals.
-**Success Criteria**: Every visual in the main spec's section 6 appears for a recorded sit, each with its one plain sentence.
-**Tests**: Visual data shaping in Vitest; practice seals are descriptive composites with no averages to beat.
+**Goal**: The sit page read closely (hover a dash, click a ring to choose the stretch, ink scroll, braid, Poincaré cloud) and the practices: a row of practice seals (long exposures) above the wall, each opening a practice page with its portrait, its weeks and its sits.
+**Success Criteria**: Every visual in the main spec's section 6 appears for a recorded sit and every practice, each with its one plain sentence.
+**Tests**: Reading, pictures, long exposure and history numbers in Rust; pointer-to-moment, stretch choice and chart shaping in Vitest; practice seals are descriptive composites with no averages to beat.
+**Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3b2-read-closely-design.md`
 **Status**: Not Started
 
 ## Stage 3c: Export and import
