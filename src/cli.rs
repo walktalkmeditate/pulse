@@ -1,0 +1,64 @@
+use clap::{Args, Parser, Subcommand, ValueEnum};
+use serde::Deserialize;
+
+#[derive(Debug, Parser)]
+#[command(
+    name = "pulse",
+    version,
+    about = "Record a Polar H10 while you meditate."
+)]
+pub struct Cli {
+    #[command(subcommand)]
+    pub command: Command,
+}
+
+#[derive(Debug, Subcommand)]
+pub enum Command {
+    /// Record a sit.
+    Sit(SitArgs),
+    /// Find your heart rate strap and remember it.
+    Devices,
+}
+
+#[derive(Debug, Default, Args)]
+pub struct SitArgs {
+    /// What you're practicing: breath, zazen, metta, body-scan, open-awareness, or your own word.
+    #[arg(long)]
+    pub practice: Option<String>,
+    /// Ring the closing bell after this many minutes. Without it, the sit lasts until you press q.
+    #[arg(long, value_parser = clap::value_parser!(u32).range(1..=600))]
+    pub minutes: Option<u32>,
+    /// What the screen shows while you sit.
+    #[arg(long, value_enum)]
+    pub scene: Option<Scene>,
+    /// The opening and closing bell.
+    #[arg(long, value_enum)]
+    pub bell: Option<BellMode>,
+    /// Write a log file for bug reports.
+    #[arg(long)]
+    pub verbose: bool,
+    /// Save raw Bluetooth bytes for building test fixtures.
+    #[arg(long, hide = true)]
+    pub raw_log: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Scene {
+    Darkroom,
+}
+
+impl Scene {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Scene::Darkroom => "darkroom",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum BellMode {
+    Plain,
+    Off,
+}
