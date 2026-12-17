@@ -87,8 +87,9 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 
 - Each beat is compared with the median of the 11-beat window centered on it (5 on each side, within one gap-free run).
 - A beat is corrected when either holds:
-  - it is further from that median than the larger of 20% of the median and 3× the window's quartile deviation (half the spread between its 25th and 75th percentiles);
+  - it is further from that median than the larger of 20% of the median and 3× the quartile deviation (half the spread between the 25th and 75th percentiles) of up to the previous 90 beats plus the window;
   - its RR is outside 300–2000 ms.
+- The spread is measured over the long lookback so that a short cluster of faulty beats can't widen its own allowance. Each run waits until it has 30 beats before deciding any, so the spread is never estimated from a handful of beats.
 - The quartile allowance keeps genuine breathing swing from being "corrected". With strong swing during slow breathing, the longest beats of each breath can sit more than 20% above the window median. The simulator showed the plain 20% rule correcting about 3% of perfectly clean beats, exactly at the swing's peaks. A missed beat (double interval) or an extra beat (half interval) still stands far outside the allowance.
 - A corrected beat's RR becomes the mean of the nearest accepted beat on each side within the window. If there isn't one on both sides, it becomes the window median. The beat count is unchanged and the beat is flagged `corrected`.
 - Near run edges, the window uses whatever neighbors the run has, as long as there are at least 5 beats.
@@ -119,9 +120,10 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 ### Breath axis
 
 - Each axis has its trailing 20 s mean subtracted.
-- Once a second, the dominant direction of the last 30 s of detrended samples is found: the principal eigenvector of their 3×3 covariance, by power iteration.
+- Each axis is then smoothed with a 1 s moving average, which averages out the heartbeat's own chest vibration.
+- Once a second, the dominant direction of the last 30 s of smoothed samples is found: the principal eigenvector of their 3×3 covariance, by power iteration.
 - Each new direction keeps the sign that agrees with the previous one, so the signal never flips.
-- The breath signal is the detrended sample projected onto that direction.
+- The breath signal is the smoothed sample projected onto that direction.
 
 ### Which way is in
 
@@ -134,7 +136,7 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 
 ### Live breath signal
 
-- A 1 s moving average of the projected signal, about 0.5 s behind real time.
+- The projected smoothed signal, about 0.5 s behind real time.
 - Emitted every fifth sample (10 per second).
 - Divided by 1.5× the RMS of the last 30 s and clamped to −1…1.
 
@@ -142,7 +144,7 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 
 - A hysteresis turning-point detector runs on the smoothed signal.
 - A high (exhale start) is confirmed when the signal falls from its running maximum by `h`. A low (inhale start) is confirmed when it rises from its running minimum by `h`.
-- `h = max(3 mG, 0.5 × RMS of the last 30 s)`.
+- `h = max(8 mG, 0.5 × RMS of the last 30 s)`. The 8 mG floor keeps slow drift and noise on a still chest from being read as breathing.
 - The event time is the time of the extreme minus the 0.5 s smoothing delay.
 
 ### Breath cycles
@@ -155,7 +157,7 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 
 ### Movement
 
-- Deviation is the length of the vector from the trailing 20 s mean to each sample.
+- Deviation is the length of the vector from the trailing 1 s mean to each sample. A breath barely changes in a second, so deep breathing isn't movement; a fidget or a shift stands out at once.
 - A movement starts when the deviation exceeds 60 mG. It ends once the deviation has stayed below 30 mG for 1 s.
 - Spans shorter than 0.2 s are dropped. Spans less than 2 s apart merge.
 
@@ -242,7 +244,11 @@ Durations print as `m:ss` under an hour and `h:mm:ss` from an hour up.
 
 ## 7. Errors
 
-- The analysis itself can't fail on a valid `Session`. Malformed input (frames with a sample count that isn't a multiple of 3, non-finite times) is skipped and counted in `Analysis.skipped`. The CLI reports a non-zero count as a line under the summary.
+- The analysis itself can't fail on a valid `Session`. These are skipped and counted in `Analysis.skipped`:
+  - malformed input (frames with a sample count that isn't a multiple of 3, non-finite times);
+  - heartbeat samples or accelerometer samples that aren't later than the one before (duplicates, reordering);
+  - times outside −60 s to 24 h (corrupt files).
+- The sit's length is clamped to 24 h. The CLI reports a non-zero count as a line under the summary.
 - File, index, and JSON errors in the CLI carry the path and use `anyhow` context, as in Stage 1.
 
 ## 8. Testing
