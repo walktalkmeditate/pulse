@@ -41,7 +41,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Tests**: Reading, pictures, long exposure and history numbers in Rust; pointer-to-moment, stretch choice and chart shaping in Vitest; practice seals are descriptive composites with no averages to beat.
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3b2-read-closely-design.md`
 **Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3b2-read-closely.md`
-**Status**: Not Started
+**Status**: Complete (checked on simulated sits in headless Chrome at desktop and phone widths, light and dark; a real browser and real sits still to look at)
 
 ## Stage 3c: Export and import
 **Goal**: `pulse export` and `pulse import` in the CLI, export and import in the web app.
