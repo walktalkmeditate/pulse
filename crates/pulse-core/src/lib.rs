@@ -1,0 +1,5 @@
+//! The pure core of pulse. Nothing here touches files, clocks, the environment,
+//! or Bluetooth, so it compiles for both the native CLI and wasm32.
+
+pub mod error;
+pub mod hr;
