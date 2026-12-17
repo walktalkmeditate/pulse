@@ -44,9 +44,10 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Status**: Complete (checked on simulated sits in headless Chrome at desktop and phone widths, light and dark; a real browser and real sits still to look at)
 
 ## Stage 3c: Export and import
-**Goal**: `pulse export` and `pulse import` in the CLI, export and import in the web app.
-**Success Criteria**: Export from the CLI imports cleanly in the browser and back.
-**Tests**: Zip import skips duplicates and invalid files and never uses entry paths; round trips CLI → web → CLI.
+**Goal**: `pulse export` and `pulse import` in the CLI, export and import in the web app (through `pulse open` until Stage 4's browser storage).
+**Success Criteria**: Export from the CLI imports cleanly through the dashboard and back.
+**Tests**: Zip import skips duplicates and invalid files and never uses entry paths; round trips CLI → `pulse open` → CLI.
+**Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3c-export-import-design.md`
 **Status**: Not Started
 
 ## Stage 4: Web recording and launch
