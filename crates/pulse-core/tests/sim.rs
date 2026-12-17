@@ -79,13 +79,12 @@ fn acc_samples(frames: &[DataFrame]) -> Vec<(f64, [i32; 3])> {
         .flat_map(|frame| match frame {
             DataFrame::Acc { device_time, xyz } => {
                 let last = (device_time - DEVICE_EPOCH_NS) as f64 / 1e9;
-                let count = xyz.len() / 3;
-                xyz.chunks_exact(3)
+                let (triples, _) = xyz.as_chunks::<3>();
+                let count = triples.len();
+                triples
+                    .iter()
                     .enumerate()
-                    .map(|(i, axes)| {
-                        let at = last - (count - 1 - i) as f64 / ACC_HZ;
-                        (at, [axes[0], axes[1], axes[2]])
-                    })
+                    .map(|(i, &axes)| (last - (count - 1 - i) as f64 / ACC_HZ, axes))
                     .collect::<Vec<_>>()
             }
             _ => Vec::new(),
