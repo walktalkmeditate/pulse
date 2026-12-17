@@ -10,6 +10,7 @@ pub mod journal;
 pub mod palette;
 pub mod pmd;
 pub mod raster;
+pub mod scene;
 pub mod seal;
 pub mod session;
 pub mod sim;
