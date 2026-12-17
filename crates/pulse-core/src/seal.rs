@@ -4,6 +4,8 @@
 
 use std::f64::consts::{FRAC_PI_2, TAU};
 
+use serde::{Deserialize, Serialize};
+
 use crate::analysis::{Analysis, BreathKind, GapKind, Output, session_duration};
 use crate::draw::{Drawing, Shape, Wobble, point_at};
 use crate::session::Session;
@@ -21,6 +23,7 @@ const MIN_HEART_SPAN: f64 = 8.0;
 const NO_HEART_WEIGHT: f64 = 0.08;
 const WOBBLE: f64 = 0.004;
 const SETTLING_REACH: f64 = 0.485;
+const LEGEND_RADIUS: f64 = 0.494;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct SealInput {
@@ -41,14 +44,15 @@ pub struct SealInput {
     pub planned: Option<f64>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub enum Stroke {
     Breath,
     InStep,
     Heart,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Mark {
     pub ring: usize,
     pub start: f64,
@@ -56,14 +60,15 @@ pub struct Mark {
     pub stroke: Stroke,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Span {
     pub ring: usize,
     pub start: f64,
     pub end: f64,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Caption {
     pub minutes: u32,
     pub practice: String,
@@ -71,7 +76,8 @@ pub struct Caption {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Seal {
     pub practice: String,
     pub caption: Caption,
@@ -83,6 +89,13 @@ pub struct Seal {
     pub settling: Option<f64>,
     pub movements: Vec<f64>,
     pub wobble: Wobble,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Serialize)]
+pub struct Legend {
+    pub radius: f64,
+    pub start: f64,
+    pub sweep: f64,
 }
 
 impl SealInput {
@@ -184,6 +197,14 @@ impl Seal {
                 seed: fnv1a(input.id.as_bytes()),
                 amount: WOBBLE,
             },
+        }
+    }
+
+    pub fn legend(&self) -> Legend {
+        Legend {
+            radius: LEGEND_RADIUS,
+            start: self.start_angle + START_GAP,
+            sweep: TAU - 2.0 * START_GAP,
         }
     }
 

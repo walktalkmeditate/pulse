@@ -2,6 +2,8 @@
 //! shown. Coordinates are in a unit square with its center at (0.5, 0.5).
 //! Angles are radians measured clockwise from the right, so the top is −π/2.
 
+use serde::{Deserialize, Serialize};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 
@@ -17,8 +19,9 @@ impl Rgb {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Wobble {
+    #[serde(with = "decimal")]
     pub seed: u64,
     pub amount: f64,
 }
@@ -229,4 +232,19 @@ fn lattice(seed: u64, x: i64, y: i64) -> f64 {
     h = h.wrapping_mul(0xC4CE_B9FE_1A85_EC53);
     h ^= h >> 33;
     (h >> 11) as f64 / (1u64 << 53) as f64 * 2.0 - 1.0
+}
+
+mod decimal {
+    use serde::de::Error;
+    use serde::{Deserialize, Deserializer, Serializer};
+
+    pub fn serialize<S: Serializer>(value: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(value)
+    }
+
+    pub fn deserialize<'de, D: Deserializer<'de>>(deserializer: D) -> Result<u64, D::Error> {
+        String::deserialize(deserializer)?
+            .parse()
+            .map_err(D::Error::custom)
+    }
 }

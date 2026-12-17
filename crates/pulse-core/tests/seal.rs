@@ -469,3 +469,56 @@ fn practices_take_pilgrim_inks_on_pilgrim_paper() {
     assert_eq!(paper(Theme::Dark), Rgb::hex(0x12161D));
     assert_eq!(paper(Theme::Light), Rgb::hex(0xF3F1EB));
 }
+
+fn simulated_seal() -> Seal {
+    let start = "2026-12-17T06:40:00+09:00";
+    let mut session = simulated_session(7, 1200.0, start, start, "zazen");
+    session.note = Some("rain on the roof".to_string());
+    Seal::build(&SealInput::from_analysis(&session, &analyze(&session)))
+}
+
+#[test]
+fn the_legend_runs_from_just_after_the_gap_outside_the_settling_line() {
+    let seal = simulated_seal();
+    let legend = seal.legend();
+    assert!(close(legend.start, seal.start_angle + 0.07));
+    assert!(close(legend.sweep, TAU - 0.14));
+    assert!(close(legend.radius, 0.494));
+    let reach = seal
+        .drawing()
+        .shapes
+        .iter()
+        .filter_map(|s| match *s {
+            Shape::Line { from, to, .. } => Some(
+                (from.0 - 0.5)
+                    .hypot(from.1 - 0.5)
+                    .max((to.0 - 0.5).hypot(to.1 - 0.5)),
+            ),
+            _ => None,
+        })
+        .fold(0.0, f64::max);
+    assert!(reach > 0.0, "the simulated sit has a settling line");
+    assert!(legend.radius > reach);
+}
+
+#[test]
+fn seals_round_trip_through_json() {
+    let mut seal = simulated_seal();
+    seal.wobble.seed = u64::MAX - 7;
+    let json = serde_json::to_string(&seal).unwrap();
+    assert!(
+        json.contains(r#""seed":"18446744073709551608""#),
+        "{}",
+        &json[..200]
+    );
+    assert!(json.contains(r#""ringSecs":"#) && json.contains(r#""startAngle":"#));
+    assert!(json.contains(r#""stroke":"inStep""#) || json.contains(r#""stroke":"breath""#));
+    let back: Seal = serde_json::from_str(&json).unwrap();
+    assert_eq!(back, seal);
+}
+
+#[test]
+fn the_legend_is_json_too() {
+    let json = serde_json::to_value(simulated_seal().legend()).unwrap();
+    assert!(json["radius"].is_f64() && json["start"].is_f64() && json["sweep"].is_f64());
+}
