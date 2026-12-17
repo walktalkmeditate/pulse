@@ -1,6 +1,11 @@
+pub mod beat;
+pub mod bell;
 pub mod cli;
 pub mod config;
+pub mod device;
 pub mod diagnostics;
 pub mod journal;
+pub mod note;
 pub mod paths;
+pub mod sit;
 pub mod store;
