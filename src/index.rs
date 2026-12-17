@@ -1,5 +1,6 @@
-//! The summary cache in the sits folder: each sit's summary and seal, so lists
-//! and the seal wall never reopen session files. It's rebuilt from the session
+//! The summary cache in the sits folder: each sit's summary, seal and first
+//! 20 minutes of heart rate, so lists, the seal wall and the practice pages
+//! never reopen session files. It's rebuilt from the session
 //! files whenever it's missing, stale, or from an older analysis version.
 
 use std::fs;
@@ -11,6 +12,7 @@ use std::time::UNIX_EPOCH;
 use anyhow::{Context, Result, bail};
 use pulse_core::analysis::summary::{ANALYSIS_VERSION, Summary};
 use pulse_core::analysis::{analyze, session_duration};
+use pulse_core::history::curve;
 use pulse_core::seal::{Seal, SealInput};
 use pulse_core::session::Session;
 use serde::{Deserialize, Serialize};
@@ -33,6 +35,7 @@ pub struct Entry {
     pub modified_secs: u64,
     pub summary: Summary,
     pub seal: Seal,
+    pub curve: Vec<Option<f64>>,
 }
 
 #[derive(Debug, Default)]
@@ -55,7 +58,7 @@ pub fn refresh(sits_dir: &Path) -> Result<Listing> {
             continue;
         }
         match summarize_file(&sits_dir.join(&file)) {
-            Ok((summary, seal)) => {
+            Ok((summary, seal, curve)) => {
                 analyzed += 1;
                 listing.entries.push(Entry {
                     file,
@@ -63,6 +66,7 @@ pub fn refresh(sits_dir: &Path) -> Result<Listing> {
                     modified_secs,
                     summary,
                     seal,
+                    curve,
                 });
             }
             Err(err) => listing.problems.push(format!("{file}: {err:#}")),
@@ -133,13 +137,15 @@ pub fn find_sit(which: &str, sits_dir: &Path, listing: &Listing) -> Result<PathB
     }
 }
 
-fn summarize_file(path: &Path) -> Result<(Summary, Seal)> {
+fn summarize_file(path: &Path) -> Result<(Summary, Seal, Vec<Option<f64>>)> {
     let bytes = fs::read(path).with_context(|| format!("couldn't read {}", path.display()))?;
     let session = Session::from_json(&bytes)?;
     let analysis = analyze(&session);
+    let duration = session_duration(&session);
     let seal = Seal::build(&SealInput::from_analysis(&session, &analysis));
-    let summary = Summary::new(&session, analysis.measures, session_duration(&session));
-    Ok((summary, seal))
+    let curve = curve(&analysis, duration);
+    let summary = Summary::new(&session, analysis.measures, duration);
+    Ok((summary, seal, curve))
 }
 
 fn session_files(dir: &Path) -> Result<Option<Vec<(String, u64, u64)>>> {

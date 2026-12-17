@@ -138,12 +138,13 @@ async fn requests_for_any_other_host_are_refused() {
 }
 
 #[tokio::test]
-async fn the_list_carries_each_sits_summary_and_seal() {
+async fn the_list_carries_each_sits_summary_seal_and_curve() {
     let (_dir, served) = with_sit();
     let listed = json(api(&served, "GET", "/api/sits").await).await;
     assert_eq!(listed["sits"][0]["file"], NAME);
     assert_eq!(listed["sits"][0]["summary"]["practice"], "breath");
     assert!(listed["sits"][0]["seal"]["guides"].is_array());
+    assert_eq!(listed["sits"][0]["curve"].as_array().unwrap().len(), 40);
     assert_eq!(listed["problems"], serde_json::json!([]));
 }
 

@@ -215,6 +215,7 @@ struct ListedSit<'a> {
     file: &'a str,
     summary: &'a Summary,
     seal: &'a Seal,
+    curve: &'a [Option<f64>],
 }
 
 async fn list(State(dashboard): State<Arc<Dashboard>>) -> Response {
@@ -227,6 +228,7 @@ async fn list(State(dashboard): State<Arc<Dashboard>>) -> Response {
                     file: &entry.file,
                     summary: &entry.summary,
                     seal: &entry.seal,
+                    curve: &entry.curve,
                 })
                 .collect(),
             problems: &listing.problems,
