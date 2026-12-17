@@ -11,6 +11,13 @@ pub struct Diagnostics {
     log: Option<BufWriter<File>>,
     raw: Option<BufWriter<File>>,
     failures: Vec<String>,
+    problems: Vec<Problem>,
+}
+
+struct Problem {
+    kind: String,
+    first: String,
+    count: usize,
 }
 
 #[derive(Serialize)]
@@ -26,6 +33,7 @@ impl Diagnostics {
             log: None,
             raw: None,
             failures: Vec::new(),
+            problems: Vec::new(),
         }
     }
 
@@ -42,16 +50,45 @@ impl Diagnostics {
                 None
             },
             failures: Vec::new(),
+            problems: Vec::new(),
         })
     }
 
     pub fn line(&mut self, message: &str) {
+        self.tally(message);
         if let Some(log) = self.log.as_mut()
             && let Err(err) = writeln!(log, "{message}")
         {
             self.failures
                 .push(format!("stopped writing the log file: {err}"));
             self.log = None;
+        }
+    }
+
+    pub fn summary(&self) -> Vec<String> {
+        self.problems
+            .iter()
+            .map(|problem| format!("{} × {}", problem.count, problem.first))
+            .collect()
+    }
+
+    pub fn is_logging(&self) -> bool {
+        self.log.is_some()
+    }
+
+    fn tally(&mut self, message: &str) {
+        let kind = message.split(':').next().unwrap_or(message).trim();
+        match self
+            .problems
+            .iter_mut()
+            .find(|problem| problem.kind == kind)
+        {
+            Some(problem) => problem.count += 1,
+            None => self.problems.push(Problem {
+                kind: kind.to_string(),
+                first: message.to_string(),
+                count: 1,
+            }),
         }
     }
 

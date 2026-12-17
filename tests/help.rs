@@ -1,4 +1,4 @@
-use pulse::ble::pick_index;
+use pulse::ble::{pick_index, should_log_failure};
 use pulse::help::{backend, not_found, permission_denied, terminal_app};
 
 #[test]
@@ -52,4 +52,10 @@ fn without_a_remembered_strap_prefers_an_h10() {
     );
     assert_eq!(pick_index(&["TICKR 1234"], None), Some(0));
     assert_eq!(pick_index(&[], None), None);
+}
+
+#[test]
+fn reconnect_failures_are_logged_first_then_about_once_a_minute() {
+    let logged: Vec<u32> = (1..=65).filter(|&n| should_log_failure(n)).collect();
+    assert_eq!(logged, vec![1, 30, 60]);
 }

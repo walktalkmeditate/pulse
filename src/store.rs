@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, File};
+use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
@@ -16,11 +17,28 @@ pub fn save(sits_dir: &Path, session: &Session) -> Result<PathBuf> {
         &file_name(&session.started_at, &session.practice)?,
     );
     let temp = sits_dir.join(format!(".{}.tmp", session.id));
-    fs::write(&temp, session.to_json()?)
+    write_synced(&temp, &session.to_json()?)
         .with_context(|| format!("couldn't write {}", temp.display()))?;
     fs::rename(&temp, &target)
         .with_context(|| format!("couldn't move the sit into {}", target.display()))?;
+    sync_dir(sits_dir).with_context(|| format!("couldn't save {}", sits_dir.display()))?;
     Ok(target)
+}
+
+fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    let mut file = File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+#[cfg(unix)]
+fn sync_dir(dir: &Path) -> io::Result<()> {
+    File::open(dir)?.sync_all()
+}
+
+#[cfg(not(unix))]
+fn sync_dir(_dir: &Path) -> io::Result<()> {
+    Ok(())
 }
 
 fn unique_path(dir: &Path, name: &str) -> PathBuf {

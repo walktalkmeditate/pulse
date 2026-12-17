@@ -43,3 +43,24 @@ fn the_verbose_log_is_written_only_when_asked() {
         "hello\n"
     );
 }
+
+#[test]
+fn problems_are_tallied_by_kind_even_without_a_log() {
+    let mut diag = Diagnostics::none();
+    diag.line("PMD data frame: compressed PMD frame for measurement 2 is not supported yet");
+    diag.line("heart rate packet: packet too short: needed 2 bytes, got 0");
+    diag.line("PMD data frame: compressed PMD frame for measurement 2 is not supported yet");
+    assert_eq!(
+        diag.summary(),
+        vec![
+            "2 × PMD data frame: compressed PMD frame for measurement 2 is not supported yet"
+                .to_string(),
+            "1 × heart rate packet: packet too short: needed 2 bytes, got 0".to_string(),
+        ]
+    );
+}
+
+#[test]
+fn a_quiet_sit_has_no_summary() {
+    assert!(Diagnostics::none().summary().is_empty());
+}

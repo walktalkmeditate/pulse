@@ -1,14 +1,16 @@
 use std::fmt;
+use std::pin::Pin;
 use std::time::Duration;
 
 use btleplug::api::bleuuid::uuid_from_u16;
 use btleplug::api::{
     Central, CentralEvent, CentralState, Characteristic, Manager as _, Peripheral as _, ScanFilter,
-    WriteType,
+    ValueNotification, WriteType,
 };
 use btleplug::platform::{Adapter, Manager, Peripheral};
-use futures::StreamExt;
+use futures::{Stream, StreamExt};
 use tokio::sync::mpsc;
+use tokio::time::MissedTickBehavior;
 use uuid::Uuid;
 
 use crate::device::{DeviceEvent, DeviceInfo, DeviceLink};
@@ -207,16 +209,66 @@ pub async fn connect(wanted: Option<&str>) -> Result<DeviceLink, BleError> {
     })
 }
 
+const LOG_FAILURE_EVERY: u32 = 30;
+
+pub fn should_log_failure(attempt: u32) -> bool {
+    attempt == 1 || attempt.is_multiple_of(LOG_FAILURE_EVERY)
+}
+
+type Notifications = Pin<Box<dyn Stream<Item = ValueNotification> + Send>>;
+
+struct Live {
+    peripheral: Peripheral,
+    chars: Chars,
+    notifications: Notifications,
+}
+
+async fn reconnect(adapter: &Adapter, name: &str) -> Result<Live, String> {
+    let mut candidates = straps(adapter).await.map_err(|e| e.to_string())?;
+    let names: Vec<&str> = candidates.iter().map(|s| s.name.as_str()).collect();
+    let index =
+        pick_index(&names, Some(name)).ok_or_else(|| format!("{name} isn't advertising yet"))?;
+    let peripheral = candidates.swap_remove(index).peripheral;
+    peripheral.connect().await.map_err(|e| e.to_string())?;
+    let chars = subscribe(&peripheral, name)
+        .await
+        .map_err(|e| e.to_string())?;
+    let notifications = peripheral
+        .notifications()
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(Live {
+        peripheral,
+        chars,
+        notifications,
+    })
+}
+
+fn route(notification: ValueNotification) -> Option<DeviceEvent> {
+    if notification.uuid == HEART_RATE_MEASUREMENT {
+        Some(DeviceEvent::HeartRate(notification.value))
+    } else if notification.uuid == PMD_CONTROL {
+        Some(DeviceEvent::PmdControl(notification.value))
+    } else if notification.uuid == PMD_DATA {
+        Some(DeviceEvent::PmdData(notification.value))
+    } else {
+        None
+    }
+}
+
 async fn pump(
     adapter: Adapter,
     strap: Strap,
-    mut chars: Chars,
+    chars: Chars,
     events: mpsc::Sender<DeviceEvent>,
     mut commands: mpsc::Receiver<Vec<u8>>,
 ) {
-    let peripheral = strap.peripheral;
-    let streams = (peripheral.notifications().await, adapter.events().await);
-    let (Ok(mut notifications), Ok(mut central_events)) = streams else {
+    let name = strap.name;
+    let streams = (
+        strap.peripheral.notifications().await,
+        adapter.events().await,
+    );
+    let (Ok(notifications), Ok(mut central_events)) = streams else {
         let _ = events
             .send(DeviceEvent::Problem(
                 "couldn't listen to the strap".to_string(),
@@ -225,59 +277,78 @@ async fn pump(
         let _ = events.send(DeviceEvent::Disconnected).await;
         return;
     };
-    let id = peripheral.id();
+    let mut live = Live {
+        peripheral: strap.peripheral,
+        chars,
+        notifications,
+    };
     let mut connected = true;
+    let mut failures = 0u32;
     let mut retry = tokio::time::interval(RECONNECT_EVERY);
+    retry.set_missed_tick_behavior(MissedTickBehavior::Delay);
 
     loop {
-        tokio::select! {
-            Some(notification) = notifications.next() => {
-                let event = if notification.uuid == HEART_RATE_MEASUREMENT {
-                    DeviceEvent::HeartRate(notification.value)
-                } else if notification.uuid == PMD_CONTROL {
-                    DeviceEvent::PmdControl(notification.value)
-                } else if notification.uuid == PMD_DATA {
-                    DeviceEvent::PmdData(notification.value)
-                } else {
-                    continue;
-                };
+        let problem = tokio::select! {
+            Some(notification) = live.notifications.next() => {
+                let Some(event) = route(notification) else { continue };
                 if events.send(event).await.is_err() {
                     break;
                 }
+                None
             }
             command = commands.recv() => {
                 let Some(bytes) = command else { break };
-                let Some(control) = chars.pmd_control.as_ref() else { continue };
-                if let Err(err) = peripheral.write(control, &bytes, WriteType::WithResponse).await {
-                    let problem = DeviceEvent::Problem(format!("couldn't write to the strap: {err}"));
-                    if events.send(problem).await.is_err() {
-                        break;
-                    }
+                match live.chars.pmd_control.as_ref() {
+                    Some(control) => live
+                        .peripheral
+                        .write(control, &bytes, WriteType::WithResponse)
+                        .await
+                        .err()
+                        .map(|err| format!("couldn't write to the strap: {err}")),
+                    None => None,
                 }
             }
-            Some(event) = central_events.next() => {
-                if let CentralEvent::DeviceDisconnected(gone) = event
-                    && gone == id
-                    && connected
-                {
+            Some(event) = central_events.next() => match event {
+                CentralEvent::DeviceDisconnected(gone) if connected && gone == live.peripheral.id() => {
                     connected = false;
+                    failures = 0;
+                    retry.reset();
                     if events.send(DeviceEvent::Disconnected).await.is_err() {
                         break;
                     }
+                    adapter
+                        .start_scan(ScanFilter { services: vec![HEART_RATE_SERVICE] })
+                        .await
+                        .err()
+                        .map(|err| format!("couldn't scan for the strap after it dropped: {err}"))
                 }
-            }
-            _ = retry.tick(), if !connected => {
-                if peripheral.connect().await.is_ok()
-                    && let Ok(fresh) = subscribe(&peripheral, &strap.name).await
-                {
-                    chars = fresh;
+                _ => None,
+            },
+            _ = retry.tick(), if !connected => match reconnect(&adapter, &name).await {
+                Ok(fresh) => {
+                    live = fresh;
                     connected = true;
                     if events.send(DeviceEvent::Reconnected).await.is_err() {
                         break;
                     }
+                    adapter
+                        .stop_scan()
+                        .await
+                        .err()
+                        .map(|err| format!("couldn't stop scanning after reconnecting: {err}"))
                 }
-            }
+                Err(err) => {
+                    failures += 1;
+                    should_log_failure(failures)
+                        .then(|| format!("reconnect attempt {failures} failed: {err}"))
+                }
+            },
+        };
+        if let Some(problem) = problem
+            && events.send(DeviceEvent::Problem(problem)).await.is_err()
+        {
+            break;
         }
     }
-    let _ = peripheral.disconnect().await;
+    let _ = live.peripheral.disconnect().await;
 }

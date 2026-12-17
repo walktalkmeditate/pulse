@@ -1,7 +1,8 @@
+use std::cell::RefCell;
 use std::time::Duration;
 
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use pulse::bell::SilentBell;
+use pulse::bell::{Bell, SilentBell};
 use pulse::cli::{BellMode, Scene};
 use pulse::config::SitSettings;
 use pulse::device::{DeviceEvent, DeviceInfo, DeviceLink};
@@ -217,4 +218,61 @@ async fn quitting_before_the_bell_saves_nothing() {
     drop(strap.await.unwrap());
     assert_eq!(outcome, SitOutcome::Quit);
     assert!(!dir.path().join("journal").exists());
+}
+
+struct TroubledBell {
+    problem: RefCell<Option<String>>,
+}
+
+impl Bell for TroubledBell {
+    fn ring(&self) {}
+
+    fn take_problem(&self) -> Option<String> {
+        self.problem.borrow_mut().take()
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn bell_problems_are_noted_for_after_the_sit_not_printed() {
+    let dir = tempdir().unwrap();
+    let (strap_tx, strap_rx) = mpsc::channel(64);
+    let (command_tx, _command_rx) = mpsc::channel(8);
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let link = DeviceLink {
+        info: DeviceInfo {
+            name: "TICKR".into(),
+            has_pmd: false,
+            firmware: None,
+        },
+        events: strap_rx,
+        commands: command_tx,
+    };
+    let setup = SitSetup {
+        id: "bell".into(),
+        settings: settings(None),
+        journal_dir: dir.path().join("journal"),
+        clock: fixed_clock,
+    };
+    let bell = TroubledBell {
+        problem: RefCell::new(Some("the audio device went away".into())),
+    };
+    let strap = tokio::spawn(async move {
+        strap_tx
+            .send(DeviceEvent::HeartRate(hr_packet()))
+            .await
+            .unwrap();
+        sleep(Duration::from_secs(1)).await;
+        key_tx.send(press(KeyCode::Char('q'))).await.unwrap();
+        strap_tx
+    });
+
+    let mut diag = Diagnostics::none();
+    run_sit(&setup, link, key_rx, &mut NullView, &bell, &mut diag)
+        .await
+        .unwrap();
+    drop(strap.await.unwrap());
+    assert_eq!(
+        diag.summary(),
+        vec!["1 × bell: the audio device went away".to_string()]
+    );
 }

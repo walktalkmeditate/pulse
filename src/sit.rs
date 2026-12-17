@@ -186,6 +186,10 @@ pub async fn run_sit(
             }
         }
 
+        if let Some(problem) = bell.take_problem() {
+            diag.line(&format!("bell: {problem}"));
+        }
+
         if let Some(journal) = journal.as_mut()
             && now - last_flush >= FLUSH_EVERY_SECS
         {

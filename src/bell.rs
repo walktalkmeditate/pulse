@@ -14,6 +14,10 @@ const PARTIALS: [(f32, f32, f32); 5] = [
 
 pub trait Bell {
     fn ring(&self);
+
+    fn take_problem(&self) -> Option<String> {
+        None
+    }
 }
 
 pub struct SilentBell;

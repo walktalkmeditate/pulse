@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
@@ -5,52 +6,66 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use crate::bell::{Bell, bowl_samples};
 
 pub struct CpalBell {
-    playhead: Arc<Mutex<Option<usize>>>,
-    _stream: cpal::Stream,
+    stream: RefCell<Option<cpal::Stream>>,
+    problem: Arc<Mutex<Option<String>>>,
 }
 
 impl CpalBell {
     pub fn try_open() -> Option<CpalBell> {
-        let host = cpal::default_host();
-        let device = host.default_output_device()?;
-        let config = device.default_output_config().ok()?;
+        let device = cpal::default_host().default_output_device()?;
+        device.default_output_config().ok()?;
+        Some(CpalBell {
+            stream: RefCell::new(None),
+            problem: Arc::new(Mutex::new(None)),
+        })
+    }
+
+    fn play(&self) -> Result<cpal::Stream, String> {
+        let device = cpal::default_host()
+            .default_output_device()
+            .ok_or_else(|| "no audio output device".to_string())?;
+        let config = device.default_output_config().map_err(|e| e.to_string())?;
         let channels = usize::from(config.channels()).max(1);
-        let samples = Arc::new(bowl_samples(config.sample_rate().0));
-        let playhead = Arc::new(Mutex::new(None::<usize>));
-        let stream_playhead = Arc::clone(&playhead);
+        let samples = bowl_samples(config.sample_rate().0);
+        let mut position = 0usize;
+        let problem = Arc::clone(&self.problem);
         let stream = device
             .build_output_stream(
                 &config.into(),
                 move |data: &mut [f32], _: &cpal::OutputCallbackInfo| {
-                    let mut head = stream_playhead.lock().unwrap_or_else(|p| p.into_inner());
                     for frame in data.chunks_mut(channels) {
-                        let sample = match *head {
-                            Some(i) if i < samples.len() => {
-                                *head = Some(i + 1);
-                                samples[i]
-                            }
-                            _ => {
-                                *head = None;
-                                0.0
-                            }
-                        };
-                        frame.fill(sample);
+                        frame.fill(samples.get(position).copied().unwrap_or(0.0));
+                        position = position.saturating_add(1);
                     }
                 },
-                |err| eprintln!("pulse: audio stream error: {err}"),
+                move |err| {
+                    *problem.lock().unwrap_or_else(|p| p.into_inner()) = Some(err.to_string());
+                },
                 None,
             )
-            .ok()?;
-        stream.play().ok()?;
-        Some(CpalBell {
-            playhead,
-            _stream: stream,
-        })
+            .map_err(|e| e.to_string())?;
+        stream.play().map_err(|e| e.to_string())?;
+        Ok(stream)
     }
 }
 
 impl Bell for CpalBell {
     fn ring(&self) {
-        *self.playhead.lock().unwrap_or_else(|p| p.into_inner()) = Some(0);
+        let mut current = self.stream.borrow_mut();
+        *current = None;
+        match self.play() {
+            Ok(stream) => *current = Some(stream),
+            Err(err) => {
+                *self.problem.lock().unwrap_or_else(|p| p.into_inner()) =
+                    Some(format!("couldn't play the bell: {err}"));
+            }
+        }
+    }
+
+    fn take_problem(&self) -> Option<String> {
+        self.problem
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .take()
     }
 }

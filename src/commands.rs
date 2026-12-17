@@ -81,9 +81,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
         (outcome, key_task)
     };
     report_key_task(key_task).await;
-    for failure in diag.finish() {
-        eprintln!("pulse: {failure}");
-    }
+    report_problems(&mut diag);
 
     match outcome? {
         SitOutcome::Quit => println!("no sit recorded."),
@@ -195,6 +193,19 @@ async fn report_key_task(task: JoinHandle<io::Result<()>>) {
         Ok(Ok(())) => {}
         Ok(Err(err)) => eprintln!("pulse: keyboard input failed: {err}"),
         Err(err) => eprintln!("pulse: the keyboard reader stopped: {err}"),
+    }
+}
+
+fn report_problems(diag: &mut Diagnostics) {
+    let summary = diag.summary();
+    for line in &summary {
+        eprintln!("pulse: during the sit: {line}");
+    }
+    if !summary.is_empty() && !diag.is_logging() {
+        eprintln!("pulse: run with --verbose to log every occurrence.");
+    }
+    for failure in diag.finish() {
+        eprintln!("pulse: {failure}");
     }
 }
 
