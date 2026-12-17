@@ -51,13 +51,14 @@ fn later_beats_follow_by_adding_intervals() {
 }
 
 #[test]
-fn beats_wait_for_five_later_beats_before_they_are_final() {
+fn beats_wait_for_a_long_enough_run_and_five_later_beats() {
     let mut stage = BeatStage::new();
-    let mut emitted = 0;
-    for i in 1..=6 {
-        emitted += beats(&stage.push(&sample(f64::from(i), &[1000.0]))).len();
+    let mut emitted = Vec::new();
+    for i in 1..=35 {
+        emitted.push(beats(&stage.push(&sample(f64::from(i), &[1000.0]))).len());
     }
-    assert_eq!(emitted, 1);
+    assert_eq!(emitted[..29].iter().sum::<usize>(), 0);
+    assert_eq!(emitted.iter().sum::<usize>(), 30);
 }
 
 #[test]
@@ -148,13 +149,58 @@ fn a_short_run_is_kept_uncorrected() {
     assert!(out.iter().all(|b| !b.corrected));
 }
 
+fn swing(beats: usize, base_bpm: f64, swing_bpm: f64, beats_per_breath: f64) -> Vec<f64> {
+    (0..beats)
+        .map(|i| {
+            let phase = std::f64::consts::TAU * i as f64 / beats_per_breath;
+            60_000.0 / (base_bpm + swing_bpm * phase.sin())
+        })
+        .collect()
+}
+
+fn plain_rule_would_flag(rrs: &[f64]) -> bool {
+    (0..rrs.len()).any(|k| {
+        let lo = k.saturating_sub(5);
+        let hi = (k + 5).min(rrs.len() - 1);
+        let mut window = rrs[lo..=hi].to_vec();
+        window.sort_by(f64::total_cmp);
+        let median = window[window.len() / 2];
+        (rrs[k] - median).abs() > 0.2 * median
+    })
+}
+
 #[test]
 fn a_strong_breathing_swing_is_not_mistaken_for_artifacts() {
-    let rrs: Vec<f64> = (0..60)
-        .map(|i| 60_000.0 / (60.0 + 9.0 * (std::f64::consts::TAU * f64::from(i) / 10.0).sin()))
-        .collect();
+    let rrs = swing(140, 70.0, 15.0, 7.0);
+    assert!(plain_rule_would_flag(&rrs));
     let out = beats(&feed(&mut BeatStage::new(), &rrs));
-    assert!(out.iter().all(|b| !b.corrected));
+    assert_eq!(out.iter().filter(|b| b.corrected).count(), 0);
+}
+
+#[test]
+fn a_cluster_of_extra_detections_is_corrected() {
+    let mut rrs = vec![1000.0; 30];
+    rrs.extend([500.0; 4]);
+    rrs.extend([1000.0; 30]);
+    let out = beats(&feed(&mut BeatStage::new(), &rrs));
+    assert!(out[30..34].iter().all(|b| b.corrected));
+    assert_eq!(out.iter().filter(|b| b.corrected).count(), 4);
+}
+
+#[test]
+fn a_cluster_is_corrected_even_during_a_swing() {
+    let clean = swing(120, 60.0, 9.0, 10.0);
+    let mut rrs = clean[..60].to_vec();
+    for &rr in &clean[60..62] {
+        rrs.extend([rr / 2.0, rr / 2.0]);
+    }
+    rrs.extend(&clean[62..]);
+    let out = beats(&feed(&mut BeatStage::new(), &rrs));
+    assert!(
+        out[60..64].iter().all(|b| b.corrected),
+        "{:?}",
+        &out[58..66]
+    );
 }
 
 #[test]

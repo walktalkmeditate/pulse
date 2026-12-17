@@ -7,6 +7,8 @@ pub const WINDOW_SIDE: usize = 5;
 pub const MIN_WINDOW: usize = 5;
 pub const MAX_DEVIATION: f64 = 0.2;
 pub const SPREAD_MULTIPLE: f64 = 3.0;
+pub const SPREAD_LOOKBACK: usize = 90;
+pub const SPREAD_MIN_BEATS: usize = 30;
 pub const MIN_RR_MS: f64 = 300.0;
 pub const MAX_RR_MS: f64 = 2000.0;
 pub const REANCHOR_SECS: f64 = 2.0;
@@ -99,7 +101,7 @@ impl BeatStage {
         let len = self.raw.len();
         while self.accepted.len() < len {
             let k = self.accepted.len();
-            if !flush && k + WINDOW_SIDE >= len {
+            if !flush && (k + WINDOW_SIDE >= len || len < SPREAD_MIN_BEATS) {
                 break;
             }
             let beat = if len < MIN_WINDOW {
@@ -122,7 +124,13 @@ impl BeatStage {
         let hi = (k + WINDOW_SIDE).min(self.raw.len() - 1);
         let mut window: Vec<f64> = self.raw[lo..=hi].iter().map(|b| b.rr_ms).collect();
         let median = median_of(&mut window);
-        let spread = (quantile(&window, 0.75) - quantile(&window, 0.25)) / 2.0;
+        let spread_hi = hi.max((SPREAD_MIN_BEATS - 1).min(self.raw.len() - 1));
+        let mut long: Vec<f64> = self.raw[k.saturating_sub(SPREAD_LOOKBACK)..=spread_hi]
+            .iter()
+            .map(|b| b.rr_ms)
+            .collect();
+        long.sort_by(f64::total_cmp);
+        let spread = (quantile(&long, 0.75) - quantile(&long, 0.25)) / 2.0;
         let allowed = (MAX_DEVIATION * median).max(SPREAD_MULTIPLE * spread);
         let suspect =
             |rr: f64| !(MIN_RR_MS..=MAX_RR_MS).contains(&rr) || (rr - median).abs() > allowed;
