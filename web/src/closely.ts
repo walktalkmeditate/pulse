@@ -254,7 +254,7 @@ function braid(draw: CloselyDraw, reading: Reading, updates: ((s: Stretch) => vo
     sentence.textContent = breathed ? SENTENCES.braid : SENTENCES.noBreath;
     line.textContent = '';
     inner.replaceChildren();
-    inner.style.width = `${Math.max(100, ((stretch.to - stretch.from) / BRAID_SECS_PER_SCREEN) * 100)}%`;
+    inner.style.width = `${((stretch.to - stretch.from) / BRAID_SECS_PER_SCREEN) * 100}%`;
     holder.scrollLeft = 0;
     const drawn = attempt(() => draw.braid(stretch), inner);
     if (!drawn) return;

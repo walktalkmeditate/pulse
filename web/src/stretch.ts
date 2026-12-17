@@ -8,8 +8,11 @@ export interface Stretch {
   to: number;
 }
 
+/** A ring's seconds, never past the end of the sit; a last ring holding less
+ * than 30 seconds reaches back to make 30. */
 export function ringStretch(ring: RingSpan, duration: number): Stretch {
-  return { from: ring.from, to: Math.min(ring.to, duration) };
+  const to = Math.min(ring.to, duration);
+  return { from: Math.max(0, Math.min(ring.from, to - MIN_STRETCH_SECS)), to };
 }
 
 /**
@@ -36,9 +39,13 @@ export function dragStretch(a: number, b: number, duration: number): Stretch {
   return { from, to };
 }
 
-/** "0–5", "5–10" … for each ring, the last ending where the sit does. */
+/** "0–5", "5–10" … for each ring, the last ending where the sit does, and never
+ * ending where it starts. */
 export function stretchLabels(rings: RingSpan[], duration: number): string[] {
-  return rings.map((ring) => `${Math.round(ring.from / 60)}–${Math.round(Math.min(ring.to, duration) / 60)}`);
+  return rings.map((ring) => {
+    const start = Math.round(ring.from / 60);
+    return `${start}–${Math.max(start + 1, Math.round(Math.min(ring.to, duration) / 60))}`;
+  });
 }
 
 /** The moment at `x` in a picture's viewBox, kept inside the picture's seconds. */

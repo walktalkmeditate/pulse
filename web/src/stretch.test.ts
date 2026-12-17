@@ -14,6 +14,15 @@ describe('choosing a stretch', () => {
     expect(stretch).toEqual({ from: 900, to: 1080 });
   });
 
+  it('by ring is never shorter than 30 seconds, reaching back from the end of the sit', () => {
+    // #given
+    const sliver = { radius: 0.27, reach: 0.02, from: 600, to: 900 };
+    // #when
+    const stretch = ringStretch(sliver, 601.5);
+    // #then
+    expect(stretch).toEqual({ from: 571.5, to: 601.5 });
+  });
+
   it('by drag takes the dragged span in either direction', () => {
     // #given
     const forward: [number, number] = [100, 400];
@@ -71,6 +80,15 @@ describe('the stretch buttons', () => {
     const labels = stretchLabels(RINGS, duration);
     // #then
     expect(labels).toEqual(['0–5', '5–10', '10–15', '15–18']);
+  });
+
+  it('never label a ring that holds less than a minute as if it held none', () => {
+    // #given
+    const rings = RINGS.slice(0, 3);
+    // #when
+    const labels = stretchLabels(rings, 601.5);
+    // #then
+    expect(labels).toEqual(['0–5', '5–10', '10–11']);
   });
 });
 

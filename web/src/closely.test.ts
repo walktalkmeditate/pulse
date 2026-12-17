@@ -202,6 +202,16 @@ describe('reading a sit closely', () => {
     expect(drawn.braids.at(-1)).toEqual({ from: 300, to: 600 });
   });
 
+  it('keeps 90 seconds to a screen width for a stretch shorter than that', () => {
+    // #given
+    const short = { from: 100, to: 130 };
+    // #when
+    const { section } = build(opened(), closely(fresh(), short));
+    // #then
+    const width = parseFloat(section.querySelector<HTMLElement>('.braid-inner')!.style.width);
+    expect(width).toBeCloseTo(33.33, 1);
+  });
+
   it('says so when there was no breath in the stretch', () => {
     // #given
     const { section } = build(opened({ breaths: [] }), closely(fresh()));
