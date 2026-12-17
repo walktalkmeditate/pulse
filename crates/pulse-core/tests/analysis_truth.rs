@@ -423,3 +423,17 @@ fn duplicate_heart_rate_packets_are_skipped_not_counted_twice() {
     assert_eq!(analysis.skipped, 1);
     assert_eq!(analysis.measures, original.measures);
 }
+
+#[test]
+fn an_absurd_timestamp_is_skipped_instead_of_stalling() {
+    let (session, original) = twenty_minutes();
+    let mut corrupt = session.clone();
+    let mut wild = corrupt.streams.heart_rate[10].clone();
+    wild.at = 1e12;
+    corrupt.streams.heart_rate.push(wild);
+    let started = std::time::Instant::now();
+    let analysis = analyze(&corrupt);
+    assert!(started.elapsed().as_secs() < 30);
+    assert_eq!(analysis.skipped, 1);
+    assert_eq!(analysis.measures, original.measures);
+}

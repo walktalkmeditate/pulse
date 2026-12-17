@@ -23,6 +23,8 @@ use summary::{Measure, Measures, Summary, median, settling_time};
 pub use breath::BreathKind;
 
 pub const ACC_GAP_SECS: f64 = 1.0;
+pub const MAX_SIT_SECS: f64 = 86_400.0;
+pub const TIME_SLACK_SECS: f64 = 60.0;
 pub const MIN_BEAT_SECS: f64 = 60.0;
 pub const MIN_BREATH_CYCLES: usize = 3;
 pub const MIN_SWINGS: usize = 3;
@@ -334,16 +336,26 @@ pub fn session_duration(session: &Session) -> f64 {
         .iter()
         .find(|e| matches!(e.kind, EventKind::ClosingBell | EventKind::EndedEarly))
         .map(|e| e.at);
-    closing.unwrap_or_else(|| {
-        let heart = session.streams.heart_rate.iter().map(|s| s.at);
-        let acc = session
-            .streams
-            .accelerometer
-            .iter()
-            .flat_map(|a| a.frames.iter().map(|f| f.at));
-        let events = session.events.iter().map(|e| e.at);
-        heart.chain(acc).chain(events).fold(0.0, f64::max)
-    })
+    closing
+        .unwrap_or_else(|| {
+            let heart = session.streams.heart_rate.iter().map(|s| s.at);
+            let acc = session
+                .streams
+                .accelerometer
+                .iter()
+                .flat_map(|a| a.frames.iter().map(|f| f.at));
+            let events = session.events.iter().map(|e| e.at);
+            heart
+                .chain(acc)
+                .chain(events)
+                .filter(|&at| plausible(at))
+                .fold(0.0, f64::max)
+        })
+        .clamp(0.0, MAX_SIT_SECS)
+}
+
+fn plausible(at: f64) -> bool {
+    (-TIME_SLACK_SECS..=MAX_SIT_SECS + TIME_SLACK_SECS).contains(&at)
 }
 
 pub fn analyze(session: &Session) -> Analysis {
@@ -364,6 +376,8 @@ pub fn analyze(session: &Session) -> Analysis {
     if let Some(acc) = &session.streams.accelerometer {
         items.extend(acc.frames.iter().map(|f| (f.at, 2, Item::Acc(f))));
     }
+    let dropped = items.iter().filter(|(at, _, _)| !plausible(*at)).count();
+    items.retain(|(at, _, _)| plausible(*at));
     items.sort_by(|a, b| match a.0.total_cmp(&b.0) {
         Ordering::Equal => a.1.cmp(&b.1),
         other => other,
@@ -376,7 +390,9 @@ pub fn analyze(session: &Session) -> Analysis {
             Item::Acc(f) => analyzer.push_acc(f),
         };
     }
-    analyzer.finish(session_duration(session))
+    let mut analysis = analyzer.finish(session_duration(session));
+    analysis.skipped += dropped;
+    analysis
 }
 
 pub fn summarize(session: &Session) -> Summary {
