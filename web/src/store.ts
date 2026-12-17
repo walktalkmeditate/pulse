@@ -61,7 +61,7 @@ export class FolderStore implements SessionStore {
       throw new StoreError('key', "This page's key no longer works. Run `pulse open` again.");
     }
     if (response.status === 404) {
-      throw new StoreError('missing', 'That sit isn’t here any more.');
+      throw new StoreError('missing', 'That sit isn’t here anymore.');
     }
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));

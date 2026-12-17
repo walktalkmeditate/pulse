@@ -71,6 +71,8 @@ describe('FolderStore', () => {
     const err = await failure(new FolderStore('t', fake(500, { error: "couldn't move it" })).trash('a.pulse.json'));
     expect(err.kind).toBe('failed');
     expect(err.message).toBe("couldn't move it");
-    expect((await failure(new FolderStore('t', fake(404, { error: 'not here' })).get('a'))).kind).toBe('missing');
+    const gone = await failure(new FolderStore('t', fake(404, { error: 'not here' })).get('a'));
+    expect(gone.kind).toBe('missing');
+    expect(gone.message).toBe('That sit isn’t here anymore.');
   });
 });
