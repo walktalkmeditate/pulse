@@ -94,9 +94,21 @@ fn read_ppm(path: &PathBuf) -> Option<(usize, usize, Vec<u8>)> {
     Some((width, height, bytes[i + 1..].to_vec()))
 }
 
+fn updating(setting: Option<&str>) -> bool {
+    setting == Some("1")
+}
+
+#[test]
+fn only_one_rewrites_the_references() {
+    assert!(updating(Some("1")));
+    assert!(!updating(Some("0")));
+    assert!(!updating(Some("")));
+    assert!(!updating(None));
+}
+
 fn check(name: &str, surface: &Surface) {
     let path = reference_path(name);
-    if std::env::var_os("PULSE_UPDATE_REFERENCES").is_some() {
+    if updating(std::env::var("PULSE_UPDATE_REFERENCES").ok().as_deref()) {
         write_ppm(&path, surface);
         return;
     }
