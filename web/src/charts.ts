@@ -9,6 +9,7 @@ const PORTRAIT = { width: 860, height: 250, left: 56, right: 140, top: 10, botto
 const WEEKS_BOX = { width: 860, height: 110, left: 44, right: 10, bottom: 22 };
 const LABEL_GAP = 13;
 const NARROW = 560;
+const MONTH_ROOM = 20;
 const DOT_REACH = 8;
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MISSING_WORDS: Record<MissingKind, string> = {
@@ -175,6 +176,7 @@ export function weeksChart(weeks: Weeks, measure: WeekMeasure, look: WeeksLook):
     );
   }
   for (const [label, from, to] of monthSpans(first, first + span)) {
+    if (x(to) - x(from) < MONTH_ROOM) continue;
     svg.append(svgText(label, { x: (x(from) + x(to)) / 2, y: height - 4, class: 'tick month', 'text-anchor': 'middle' }));
   }
   const dots = weeks.dots.map((dot) => ({

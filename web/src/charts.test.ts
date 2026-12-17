@@ -175,6 +175,17 @@ describe('a practice over the weeks', () => {
     expect(chart.querySelectorAll('circle.missing')).toHaveLength(2);
   });
 
+  it('leaves out a month label with no room, so labels never touch', () => {
+    // #given
+    const year = { ...LOOK, from: '2026-01-01', to: '2026-11-02', width: 360 };
+    // #when
+    const chart = weeksChart(WEEKS, SETTLING, year);
+    // #then
+    expect([...chart.querySelectorAll('text.month')].map((t) => t.textContent)).toEqual([
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct',
+    ]);
+  });
+
   it('draws at the width it is given, for a narrow screen', () => {
     // #given
     const narrow = { ...LOOK, width: 360 };
