@@ -22,3 +22,15 @@ export function picture(svg: string, className: string): HTMLElement {
   holder.innerHTML = svg;
   return holder;
 }
+
+/** A message split into plain text and `code` spans, as pulse writes its messages. */
+export function spans(message: string): { code: boolean; text: string }[] {
+  const parts = message.split('`');
+  if (parts.length % 2 === 0) return [{ code: false, text: message }];
+  return parts.map((text, i) => ({ code: i % 2 === 1, text })).filter((part) => part.text !== '');
+}
+
+/** A message as page content, with its `code` spans set as code. */
+export function prose(message: string): Node[] {
+  return spans(message).map((part) => (part.code ? el('code', {}, part.text) : document.createTextNode(part.text)));
+}

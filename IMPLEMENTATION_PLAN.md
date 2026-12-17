@@ -32,7 +32,8 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Success Criteria**: `pulse open` shows every recorded sit with its seal and details; downloads work; a sit moves to the trash and back.
 **Tests**: `pulse open` rejects a missing or wrong token and foreign Host headers; seal SVG matches the core drawing; index entries carry seals; dashboard data shaping in Vitest.
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3b1-open-design.md`
-**Status**: Not Started
+**Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3b1-open.md`
+**Status**: Complete (checked on simulated sits in headless Chrome at desktop and phone widths, light and dark; a real browser and real sits still to look at)
 
 ## Stage 3b-2: Read closely
 **Goal**: The sit page's visuals (hover a dash, click a ring to focus that stretch, ink scroll, braid, Poincaré cloud) and the history page's over-the-weeks lines, practice portraits and practice seals.

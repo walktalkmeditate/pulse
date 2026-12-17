@@ -4,7 +4,7 @@ import '@fontsource/lato/400.css';
 import '@fontsource/lato/700.css';
 import './style.css';
 
-import { el } from './dom';
+import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { parseRoute } from './routes';
@@ -87,7 +87,8 @@ async function render(page: Page): Promise<void> {
       );
     }
   } catch (err) {
-    main.append(el('p', { class: 'notice' }, message(err)), el('a', { class: 'back', href: '#/' }, '← all sits'));
+    main.append(el('p', { class: 'notice' }, ...prose(message(err))));
+    if (route.page === 'sit') main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
   }
 }
 
@@ -135,7 +136,7 @@ function feedback(page: Page): Feedback {
 
 function toast(text: string, undo?: () => Promise<void>): void {
   document.querySelector('.toast')?.remove();
-  const note = el('div', { class: 'toast', role: 'status' }, text);
+  const note = el('div', { class: 'toast', role: 'status' }, ...prose(text));
   if (undo) {
     const button = el('button', { class: 'link', type: 'button' }, 'undo');
     button.addEventListener('click', () => {
