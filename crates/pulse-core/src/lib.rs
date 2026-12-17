@@ -7,3 +7,4 @@ pub mod hr;
 pub mod journal;
 pub mod pmd;
 pub mod session;
+pub mod sit;
