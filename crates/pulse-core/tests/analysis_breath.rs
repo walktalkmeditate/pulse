@@ -192,12 +192,35 @@ fn without_a_heart_swing_an_upside_down_strap_stays_upside_down() {
     }
 }
 
+fn noise(state: &mut u64) -> f64 {
+    *state = state
+        .wrapping_mul(6_364_136_223_846_793_005)
+        .wrapping_add(1_442_695_040_888_963_407);
+    let unit = (*state >> 11) as f64 / (1u64 << 53) as f64;
+    (unit - 0.5) * 2.0 * 3.0_f64.sqrt() * 3.0
+}
+
 #[test]
-fn a_still_chest_produces_no_breaths() {
-    let still = Chest {
-        axis: [0.0, 0.0, 1.0],
-        amplitude_mg: 0.0,
-    };
-    let out = run(&still, 120.0, 5.0, |_| false);
-    assert!(out.iter().all(|o| matches!(o, BreathOutput::Live { .. })));
+fn a_still_chest_with_noise_and_slow_drift_produces_no_breaths() {
+    for wander_hz in [0.1, 0.25] {
+        let mut stage = BreathStage::new();
+        let mut state = 7_u64;
+        let mut out = Vec::new();
+        for n in 0..(240.0 * HZ) as usize {
+            let at = n as f64 / HZ;
+            let wander = 2.0 * (TAU * wander_hz * at).sin();
+            let xyz = [
+                20.0 + noise(&mut state),
+                -990.0 + noise(&mut state),
+                130.0 + wander + noise(&mut state),
+            ];
+            out.extend(stage.push_sample(at, xyz, false));
+        }
+        assert!(out.iter().any(|o| matches!(o, BreathOutput::Live { .. })));
+        let events = out
+            .iter()
+            .filter(|o| matches!(o, BreathOutput::Event { .. }))
+            .count();
+        assert_eq!(events, 0, "{events} phantom breath events with {wander_hz} Hz drift");
+    }
 }
