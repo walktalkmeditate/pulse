@@ -60,18 +60,21 @@ pub struct SitArgs {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Scene {
+    Corona,
     Darkroom,
 }
 
 impl Scene {
     pub fn as_str(self) -> &'static str {
         match self {
+            Scene::Corona => "corona",
             Scene::Darkroom => "darkroom",
         }
     }
 
     pub fn kind(self) -> SceneKind {
         match self {
+            Scene::Corona => SceneKind::Corona,
             Scene::Darkroom => SceneKind::Darkroom,
         }
     }

@@ -5,10 +5,14 @@ use crossterm::cursor::{Hide, MoveTo, Show};
 use crossterm::style::{Color, Print, SetBackgroundColor, SetForegroundColor};
 use crossterm::terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue};
+use pulse_core::draw::Rgb;
 use pulse_core::seal::Seal;
 use pulse_core::sit::{Phase, StreamSet};
 
+use crate::canvas::Canvas;
+use crate::corona::{forget_images, show_note, show_reveal};
 use crate::sit::{Frame, RevealFrame, SitView};
+use crate::term::caps::Caps;
 
 const PAPER: (u8, u8, u8) = (20, 18, 16);
 const DOT_REST: (u8, u8, u8) = (58, 51, 44);
@@ -139,13 +143,17 @@ fn rgb((r, g, b): (u8, u8, u8)) -> Color {
 pub struct DarkroomView {
     out: Stdout,
     last: Option<(u16, u16, Vec<String>)>,
+    canvas: Canvas,
+    caps: Caps,
 }
 
 impl DarkroomView {
-    pub fn new() -> DarkroomView {
+    pub fn new(caps: Caps) -> DarkroomView {
         DarkroomView {
             out: io::stdout(),
             last: None,
+            canvas: Canvas::new(caps, Rgb(PAPER.0, PAPER.1, PAPER.2)),
+            caps,
         }
     }
 
@@ -163,9 +171,9 @@ impl DarkroomView {
     }
 }
 
-impl Default for DarkroomView {
-    fn default() -> DarkroomView {
-        DarkroomView::new()
+impl Drop for DarkroomView {
+    fn drop(&mut self) {
+        forget_images(&mut self.out, &self.caps);
     }
 }
 
@@ -196,20 +204,11 @@ impl SitView for DarkroomView {
         Ok(())
     }
 
-    fn render_reveal(&mut self, _reveal: &RevealFrame<'_>) -> Result<()> {
-        Ok(())
+    fn render_reveal(&mut self, reveal: &RevealFrame<'_>) -> Result<()> {
+        show_reveal(&mut self.canvas, &mut self.out, reveal)
     }
 
-    fn render_note(&mut self, _seal: Option<&Seal>, text: &str) -> Result<()> {
-        let (width, height) = terminal::size()?;
-        let lines = vec![
-            "a word about this sit? enter to save · esc to skip".to_string(),
-            format!("{text}▏"),
-        ];
-        let placement = place(width, height, false, &lines);
-        self.clear_with(&placement)?;
-        self.out.flush()?;
-        self.last = None;
-        Ok(())
+    fn render_note(&mut self, seal: Option<&Seal>, text: &str) -> Result<()> {
+        show_note(&mut self.canvas, &mut self.out, seal, text)
     }
 }

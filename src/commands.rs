@@ -13,8 +13,9 @@ use uuid::Uuid;
 
 use crate::bell::{Bell, SilentBell};
 use crate::ble;
-use crate::cli::{BellMode, SitArgs, SummaryArgs};
+use crate::cli::{BellMode, Scene, SitArgs, SummaryArgs};
 use crate::config::{load_config, load_state, resolve_sit, save_state};
+use crate::corona::CoronaView;
 use crate::darkroom::{DarkroomView, TerminalGuard};
 use crate::diagnostics::Diagnostics;
 use crate::help;
@@ -24,7 +25,7 @@ use crate::keys;
 use crate::paths::Layout;
 use crate::report;
 use crate::simulated;
-use crate::sit::{SitOutcome, SitSetup, run_sit};
+use crate::sit::{SitOutcome, SitSetup, SitView, run_sit};
 use crate::store;
 use crate::term::caps::{Caps, SystemEnv};
 
@@ -85,19 +86,27 @@ pub async fn sit(args: SitArgs) -> Result<()> {
         link
     };
     let bell = make_bell(settings.bell);
+    let caps = Caps::detect(&SystemEnv);
     let setup = SitSetup {
         id,
         settings,
         journal_dir: layout.journal.clone(),
         clock: now_rfc3339,
-        motion: motion(),
+        motion: if caps.reduce_motion {
+            Motion::Reduced
+        } else {
+            Motion::Full
+        },
     };
 
     let (outcome, key_task) = {
         let _terminal = TerminalGuard::enter().context("couldn't take over the terminal")?;
         let (keys, key_task) = keys::spawn();
-        let mut view = DarkroomView::new();
-        let outcome = run_sit(&setup, link, keys, &mut view, bell.as_ref(), &mut diag).await;
+        let mut view: Box<dyn SitView> = match setup.settings.scene {
+            Scene::Corona => Box::new(CoronaView::new(caps)),
+            Scene::Darkroom => Box::new(DarkroomView::new(caps)),
+        };
+        let outcome = run_sit(&setup, link, keys, view.as_mut(), bell.as_ref(), &mut diag).await;
         (outcome, key_task)
     };
     report_key_task(key_task).await;
@@ -272,14 +281,6 @@ fn seed() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos() as u64)
-}
-
-fn motion() -> Motion {
-    if Caps::detect(&SystemEnv).reduce_motion {
-        Motion::Reduced
-    } else {
-        Motion::Full
-    }
 }
 
 fn now_rfc3339() -> String {

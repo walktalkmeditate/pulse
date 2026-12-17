@@ -50,9 +50,9 @@ fn practice_falls_back_to_the_last_one_used_then_breath() {
 }
 
 #[test]
-fn defaults_to_darkroom_a_plain_bell_and_the_dot() {
+fn defaults_to_the_corona_a_plain_bell_and_the_dot() {
     let settings = resolve_sit(&SitArgs::default(), &Config::default(), &State::default()).unwrap();
-    assert_eq!(settings.scene, Scene::Darkroom);
+    assert_eq!(settings.scene, Scene::Corona);
     assert_eq!(settings.bell, BellMode::Plain);
     assert_eq!(settings.minutes, None);
     assert!(settings.dot);

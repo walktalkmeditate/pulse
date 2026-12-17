@@ -8,6 +8,7 @@ use pulse::config::SitSettings;
 use pulse::diagnostics::Diagnostics;
 use pulse::simulated;
 use pulse::sit::{Frame, RevealFrame, SitOutcome, SitSetup, SitView, run_sit, seal_from_journal};
+use pulse_core::draw::Shape;
 use pulse_core::scene::Motion;
 use pulse_core::seal::Seal;
 use pulse_core::sit::Phase;
@@ -27,6 +28,7 @@ fn fixed_clock() -> String {
 struct Recorder {
     frames: usize,
     frames_with_breaths: usize,
+    frames_with_lines: usize,
     reveals: Vec<f64>,
     notes: Vec<Option<Seal>>,
     order: Vec<&'static str>,
@@ -40,6 +42,16 @@ impl SitView for Recorder {
                 && !frame.scene.seal_so_far(frame.scene_now).marks.is_empty()
             {
                 self.frames_with_breaths += 1;
+            }
+            if self.frames.is_multiple_of(200)
+                && frame
+                    .scene
+                    .frame(frame.scene_now, frame.motion)
+                    .shapes
+                    .iter()
+                    .any(|s| matches!(s, Shape::Line { .. }))
+            {
+                self.frames_with_lines += 1;
             }
         }
         Ok(())
@@ -115,6 +127,32 @@ async fn the_scene_hears_the_sit_and_the_seal_comes_before_the_note() {
     assert_eq!(seal.caption.minutes, 2);
     assert_eq!(seal.caption.started_at, "2026-12-17T06:40:00+09:00");
     assert!(!seal.marks.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_corona_moves_with_the_heart() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(70)).await;
+        key_tx.send(press(KeyCode::Esc)).await.unwrap();
+    });
+    let mut view = Recorder::default();
+    run_sit(
+        &setup(dir.path(), Scene::Corona, 1),
+        simulated::connect(5),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+    assert!(view.frames_with_lines > 0, "the corona drew no heartbeats");
+    assert_eq!(view.reveals.last(), Some(&3.1));
 }
 
 #[tokio::test(start_paused = true)]

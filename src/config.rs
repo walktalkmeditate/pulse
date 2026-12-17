@@ -74,7 +74,7 @@ pub fn resolve_sit(args: &SitArgs, config: &Config, state: &State) -> Result<Sit
     Ok(SitSettings {
         practice,
         minutes,
-        scene: args.scene.or(config.scene).unwrap_or(Scene::Darkroom),
+        scene: args.scene.or(config.scene).unwrap_or(Scene::Corona),
         bell: args.bell.or(config.bell).unwrap_or(BellMode::Plain),
         dot: config.dot.unwrap_or(true),
     })
