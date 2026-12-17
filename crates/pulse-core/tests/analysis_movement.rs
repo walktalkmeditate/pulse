@@ -52,3 +52,21 @@ fn movements_less_than_two_seconds_apart_merge() {
 fn movements_further_apart_stay_separate() {
     assert_eq!(run(120.0, &[(60.0, 61.0), (70.0, 71.0)]).len(), 2);
 }
+
+fn breathing(seconds: f64, amplitude_mg: f64, breath_hz: f64) -> Vec<(f64, f64)> {
+    let mut stage = MovementStage::new();
+    let mut spans = Vec::new();
+    for n in 0..(seconds * HZ) as usize {
+        let at = n as f64 / HZ;
+        let chest = amplitude_mg * (TAU * breath_hz * at).sin();
+        spans.extend(stage.push(at, [20.0, -990.0, 130.0 + chest]));
+    }
+    spans.extend(stage.finish());
+    spans
+}
+
+#[test]
+fn deep_breathing_is_not_movement() {
+    assert!(breathing(300.0, 90.0, 0.1).is_empty());
+    assert!(breathing(300.0, 60.0, 0.2).is_empty());
+}

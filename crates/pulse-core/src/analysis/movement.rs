@@ -3,7 +3,7 @@
 
 use std::collections::VecDeque;
 
-pub const BASELINE_SECS: f64 = 20.0;
+pub const BASELINE_SECS: f64 = 1.0;
 pub const START_MG: f64 = 60.0;
 pub const END_MG: f64 = 30.0;
 pub const QUIET_SECS: f64 = 1.0;
