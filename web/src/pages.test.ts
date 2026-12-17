@@ -35,7 +35,7 @@ function opened(note: string | null): Opened {
     seal: { practice: 'zazen', startAngle: 0, caption: { minutes: 20, practice: 'zazen', startedAt: '', note } },
     legend: { radius: 0.494, start: 0, sweep: 6 },
     rings: [{ radius: 0.392, reach: 0.02, from: 0, to: 600 }],
-    reading: { duration: 600, ringSecs: 600, heart: [], breaths: [], settling: null },
+    reading: { duration: 600, ringSecs: 600, heart: [], breath: [], breaths: [], settling: null },
   } as unknown as Opened;
 }
 

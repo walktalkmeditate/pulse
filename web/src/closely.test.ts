@@ -25,6 +25,10 @@ function opened(reading: Partial<Reading> = {}): Opened {
       duration: 600,
       ringSecs: 300,
       heart: Array.from({ length: 600 }, (_, t) => [t, 60 + (t % 7)]),
+      breath: [
+        [1, 0.5],
+        [2, -0.4],
+      ],
       breaths: breaths(),
       settling: 337,
       ...reading,
@@ -141,7 +145,7 @@ describe('reading a sit closely', () => {
 
   it('reads the heart under the pointer when the sit has no breath', () => {
     // #given
-    const { cover, coverLine } = build(opened({ breaths: [] }), closely(fresh()));
+    const { cover, coverLine } = build(opened({ breath: [], breaths: [] }), closely(fresh()));
     const svg = sized(cover.querySelector('svg')!, 112, 112);
     const [x, y] = onCover(0.392, 0);
     // #when
@@ -227,12 +231,38 @@ describe('reading a sit closely', () => {
     // #when
     const unsettled = build(opened({ settling: null }), closely(fresh())).section.textContent ?? '';
     // #then
-    expect(settled).toContain(SENTENCES.inkScroll(true));
+    expect(settled).toContain(SENTENCES.inkScroll(true, true));
     expect(settled).toContain(SENTENCES.braid);
     expect(settled).toContain(SENTENCES.cloud);
     expect(settled).toContain(SENTENCES.stretches(300));
-    expect(unsettled).toContain(SENTENCES.inkScroll(false));
+    expect(unsettled).toContain(SENTENCES.inkScroll(false, true));
     expect(SENTENCES.stretches(600)).toBe('Each ring is ten minutes of the sit; choose one to look closer.');
+  });
+
+  it('leaves the breath out of the ink scroll\'s sentence when none was recorded', () => {
+    // #given
+    const heartOnly = opened({ breath: [], breaths: [] });
+    // #when
+    const sentence = build(heartOnly, closely(fresh())).section.querySelector('.closely-part:nth-child(2) .sentence')?.textContent;
+    // #then
+    expect(sentence).toBe('Your heart rate across the whole sit; the red mark is where you settled.');
+  });
+
+  it('spaces the ink scroll\'s minute marks so an hours-long sit\'s never crowd', () => {
+    // #given
+    const long = opened({ duration: 7200, ringSecs: 600 });
+    const c = closely(fresh());
+    c.draw.inkScroll = () => ({
+      svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200"></svg>',
+      scale: { from: 0, to: 7200, left: 10, right: 990 },
+    });
+    // #when
+    const marks = (section: HTMLElement) => [...section.querySelectorAll('.ink-scroll .ticks span')].map((s) => s.textContent);
+    const hours = marks(build(long, c).section);
+    const minutes = marks(build(opened(), closely(fresh())).section);
+    // #then
+    expect(hours).toEqual(['0 min', '20 min', '40 min', '60 min', '80 min', '100 min', '120 min']);
+    expect(minutes).toEqual(['0 min', '5 min', '10 min']);
   });
 
   it('labels the cloud with its range of intervals', () => {

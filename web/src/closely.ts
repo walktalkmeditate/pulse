@@ -6,17 +6,16 @@ import type { Cloud, Opened, Picture, Reading, RingSpan, Scale } from './types';
 const SVG = 'http://www.w3.org/2000/svg';
 const BRAID_SECS_PER_SCREEN = 90;
 const BRAID_TICK_SECS = 15;
-const SCROLL_TICK_SECS = 300;
+const SCROLL_TICK_STEPS = [300, 600, 900, 1200, 1800, 3600];
+const MAX_SCROLL_TICKS = 8;
 const DRAG_PX = 4;
 const MINUTE_WORDS: Record<number, string> = { 5: 'five', 10: 'ten', 20: 'twenty', 40: 'forty' };
 
 export const SENTENCES = {
   stretches: (ringSecs: number) =>
     `Each ring is ${MINUTE_WORDS[ringSecs / 60] ?? String(ringSecs / 60)} minutes of the sit; choose one to look closer.`,
-  inkScroll: (settled: boolean) =>
-    settled
-      ? 'Your heart rate across the whole sit, with your breath beneath it; the red mark is where you settled.'
-      : 'Your heart rate across the whole sit, with your breath beneath it.',
+  inkScroll: (settled: boolean, breathed: boolean) =>
+    `Your heart rate across the whole sit${breathed ? ', with your breath beneath it' : ''}${settled ? '; the red mark is where you settled' : ''}.`,
   braid: 'Each dash is an inhale and the gap after it the exhale; the thread is your heart, and bold dashes are in step.',
   noBreath: 'No breath was recorded here, so only your heart is drawn.',
   cloud:
@@ -154,7 +153,7 @@ function inkScroll(
   choose: (s: Stretch) => void,
   updates: ((s: Stretch) => void)[],
 ): HTMLElement {
-  const sentence = el('p', { class: 'sentence' }, SENTENCES.inkScroll(reading.settling !== null));
+  const sentence = el('p', { class: 'sentence' }, SENTENCES.inkScroll(reading.settling !== null, reading.breath.length > 0));
   const line = el('p', { class: 'picture-line' });
   const holder = el('div', { class: 'ink-scroll' });
   const drawn = attempt(() => draw.inkScroll(), holder);
@@ -166,7 +165,7 @@ function inkScroll(
   const width = viewBox(svg)[2];
   const showBand = chosenBand(svg, scale);
   updates.push(showBand);
-  holder.append(ticks(scale, width, SCROLL_TICK_SECS, (t) => `${Math.round(t / 60)} min`));
+  holder.append(ticks(scale, width, scrollTickSecs(reading.duration), (t) => `${Math.round(t / 60)} min`));
   const atPointer = (event: MouseEvent) => {
     const point = pointIn(svg, event);
     return point && timeAt(scale, point.x);
@@ -291,6 +290,14 @@ function cloud(draw: CloselyDraw, updates: ((s: Stretch) => void)[]): HTMLElemen
     { class: 'closely-part cloud-part' },
     el('div', { class: 'cloud-square' }, holder, range),
     el('p', { class: 'sentence' }, SENTENCES.cloud),
+  );
+}
+
+/** Minute marks for the ink scroll: the closest spacing that leaves at most eight. */
+function scrollTickSecs(duration: number): number {
+  return (
+    SCROLL_TICK_STEPS.find((step) => Math.floor(duration / step) + 1 <= MAX_SCROLL_TICKS) ??
+    SCROLL_TICK_STEPS[SCROLL_TICK_STEPS.length - 1]!
   );
 }
 
