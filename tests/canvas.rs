@@ -50,7 +50,7 @@ fn the_caption_sits_centered_under_the_picture() {
     let mut canvas = Canvas::new(braille(), PAPER);
     let drawing = ring();
     let out = canvas.compose(&picture(&drawing), (40, 24), &["hello".to_string()]);
-    assert!(out.contains("\x1b[23;18Hhello"), "{out:?}");
+    assert!(out.contains("\x1b[21;18Hhello"), "{out:?}");
     assert!(
         out.chars().any(|c| ('\u{2801}'..='\u{28FF}').contains(&c)),
         "the ring is drawn in braille"
@@ -58,7 +58,7 @@ fn the_caption_sits_centered_under_the_picture() {
 }
 
 #[test]
-fn the_screen_is_cleared_only_when_the_layout_changes() {
+fn the_screen_is_cleared_only_when_the_terminal_is_resized() {
     let mut canvas = Canvas::new(braille(), PAPER);
     let drawing = ring();
     let lines = ["a".to_string()];
@@ -73,14 +73,68 @@ fn the_screen_is_cleared_only_when_the_layout_changes() {
             .contains("\x1b[2J")
     );
     assert!(
-        canvas
+        !canvas
             .compose(&picture(&drawing), (40, 24), &[])
-            .contains("\x1b[2J")
+            .contains("\x1b[2J"),
+        "a caption coming or going leaves the picture alone"
     );
     assert!(
         canvas
             .compose(&picture(&drawing), (50, 24), &[])
             .contains("\x1b[2J")
+    );
+    assert!(
+        canvas
+            .text((50, 24), &["plain".to_string()])
+            .contains("\x1b[2J"),
+        "text replaces the picture"
+    );
+}
+
+#[test]
+fn a_caption_that_goes_away_is_erased() {
+    let mut canvas = Canvas::new(braille(), PAPER);
+    let drawing = ring();
+    let first = canvas.compose(&picture(&drawing), (40, 24), &["0:42".to_string()]);
+    let row = first.find("0:42").map(|at| &first[..at]).unwrap();
+    let place = &row[row.rfind("\x1b[").unwrap()..];
+    let line = place.split(';').next().unwrap();
+    let after = canvas.compose(&picture(&drawing), (40, 24), &[]);
+    assert!(after.contains(&format!("{line};1H\x1b[2K")), "{after:?}");
+}
+
+#[test]
+fn the_caption_stays_put_when_more_lines_are_added() {
+    let drawing = ring();
+    let one =
+        Canvas::new(braille(), PAPER).compose(&picture(&drawing), (40, 24), &["first".to_string()]);
+    let four: Vec<String> = ["first", "", "second", "third"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let more = Canvas::new(braille(), PAPER).compose(&picture(&drawing), (40, 24), &four);
+    let place = |out: &str| {
+        let before = &out[..out.find("first").unwrap()];
+        before[before.rfind("\x1b[").unwrap()..].to_string()
+    };
+    assert_eq!(place(&one), place(&more));
+}
+
+#[test]
+fn typing_a_note_redraws_only_the_text() {
+    let mut canvas = Canvas::new(braille(), PAPER);
+    let seal = seal();
+    let first = canvas.note(&seal, "r", (60, 30));
+    assert!(
+        first
+            .chars()
+            .any(|c| ('\u{2801}'..='\u{28FF}').contains(&c))
+    );
+    let next = canvas.note(&seal, "ra", (60, 30));
+    assert!(next.contains("ra▏"));
+    assert!(
+        !next.chars().any(|c| ('\u{2801}'..='\u{28FF}').contains(&c)),
+        "the seal was sent again for one keystroke"
     );
 }
 

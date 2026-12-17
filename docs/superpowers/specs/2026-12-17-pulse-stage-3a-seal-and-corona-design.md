@@ -226,7 +226,8 @@ All times are seconds since the sit began, on the same clock as the session.
   - **Color:** the cell's foreground is the ink scaled by the mean coverage of its lit dots, and its background is the paper. Both are reduced to the detected color depth; at 256 colors that means the nearest xterm cube color (levels 0, 95, 135, 175, 215, 255) or gray. The screen is painted with the paper at every color depth. With no color, dots only.
 
 **Layout and size**
-- A square image takes the largest square region that leaves room for the caption lines, assuming cells twice as tall as wide: `cols = min(width, 2·rows)`.
+- A square image takes the largest square region that leaves room for four caption lines and a gap row, assuming cells twice as tall as wide: `cols = min(width, 2·rows)`. Four lines is the most any sit screen shows (the note), so the picture keeps one place from the listening screen through the note, and captions come and go without moving it. Only a resize, or a switch between a picture and plain text, clears the screen.
+- A picture that is already on screen is not drawn again: typing a note rewrites only the caption rows.
 - Live frames render at most 320 pixels on a side, and stills at most 512.
 - For braille, the pixel size is exactly `2·cols × 4·rows`.
 

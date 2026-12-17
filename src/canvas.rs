@@ -1,6 +1,7 @@
 //! Puts scene frames, reveals, and the finished seal on the sit's screen, with
-//! caption lines under the picture. `compose` is pure; `Canvas` tracks the
-//! layout and skips repeated frames; views describe what to draw as `Job`s.
+//! caption lines under the picture. The picture keeps one place for the whole
+//! sit, so captions can come and go without moving it, and `Canvas` redraws
+//! only what changed. Views describe what to draw as `Job`s.
 
 use std::io::{self, Write};
 
@@ -12,16 +13,32 @@ use pulse_core::seal::Seal;
 use crate::report;
 use crate::term::braille::{background, foreground};
 use crate::term::caps::{Caps, ColorDepth, Graphics};
-use crate::term::{LIVE_EDGE, Placement, STILL_EDGE, ink, kitty, move_to, picture, square};
+use crate::term::{LIVE_EDGE, Placement, Region, STILL_EDGE, ink, kitty, move_to, picture, square};
 
 pub const NOTE_PROMPT: &str = "a word about this sit? enter to save · esc to skip";
 const CAPTION: Rgb = Rgb(150, 144, 134);
+const CAPTION_ROWS: u16 = 4;
 
 pub struct Canvas {
     caps: Caps,
     paper: Rgb,
     last: String,
-    layout: Option<((u16, u16), usize)>,
+    layout: Option<Layout>,
+    drawn: Option<Drawn>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    Picture((u16, u16)),
+    Text((u16, u16)),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+struct Drawn {
+    drawing: Drawing,
+    develop: Option<f64>,
+    ink: Rgb,
+    edge: usize,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -54,6 +71,7 @@ impl Canvas {
             paper,
             last: String::new(),
             layout: None,
+            drawn: None,
         }
     }
 
@@ -73,13 +91,23 @@ impl Canvas {
         size: (u16, u16),
         lines: &[String],
     ) -> String {
-        let mut out = self.clear_if_moved(size, lines.len());
-        out.push_str(&compose(&self.caps, self.paper, picture_, size, lines));
+        let mut out = self.clear_if_moved(Layout::Picture(size));
+        let drawn = Drawn {
+            drawing: picture_.drawing.clone(),
+            develop: picture_.develop,
+            ink: picture_.ink,
+            edge: picture_.edge,
+        };
+        if self.drawn.as_ref() != Some(&drawn) {
+            out.push_str(&draw(&self.caps, self.paper, picture_, size));
+            self.drawn = Some(drawn);
+        }
+        out.push_str(&captions(&self.caps, self.paper, size, lines));
         out
     }
 
     pub fn text(&mut self, size: (u16, u16), lines: &[String]) -> String {
-        let mut out = self.clear_if_moved(size, lines.len());
+        let mut out = self.clear_if_moved(Layout::Text(size));
         out.push_str(&caption_colors(self.caps.color, self.paper));
         let top = size.1.saturating_sub(lines.len() as u16) / 2;
         for (i, line) in lines.iter().enumerate() {
@@ -90,11 +118,12 @@ impl Canvas {
         out
     }
 
-    fn clear_if_moved(&mut self, size: (u16, u16), lines: usize) -> String {
-        if self.layout == Some((size, lines)) {
+    fn clear_if_moved(&mut self, layout: Layout) -> String {
+        if self.layout == Some(layout) {
             return String::new();
         }
-        self.layout = Some((size, lines));
+        self.layout = Some(layout);
+        self.drawn = None;
         let mut out = String::new();
         if self.caps.graphics == Graphics::Kitty {
             out.push_str(kitty::clear());
@@ -186,15 +215,12 @@ pub fn note_job(seal: &Seal, text: &str, size: (u16, u16)) -> Job {
     }
 }
 
-pub fn compose(
-    caps: &Caps,
-    paper: Rgb,
-    picture_: &Picture<'_>,
-    (width, height): (u16, u16),
-    lines: &[String],
-) -> String {
-    let reserved = lines.len() as u16 + 1;
-    let region = square(width, height, reserved);
+fn region((width, height): (u16, u16)) -> Region {
+    square(width, height, CAPTION_ROWS + 1)
+}
+
+fn draw(caps: &Caps, paper: Rgb, picture_: &Picture<'_>, size: (u16, u16)) -> String {
+    let region = region(size);
     let mut map = ink(
         picture_.drawing,
         caps,
@@ -206,20 +232,27 @@ pub fn compose(
         map = map.develop(t);
     }
     let surface = map.paint(picture_.ink, paper);
-    let mut out = picture(caps, &surface, paper, region, Placement::InPlace);
-    let first_line = region.row + region.rows + 1;
-    out.push_str(&caption_colors(caps.color, paper));
-    for (i, line) in lines.iter().enumerate() {
+    picture(caps, &surface, paper, region, Placement::InPlace)
+}
+
+fn captions(caps: &Caps, paper: Rgb, size: (u16, u16), lines: &[String]) -> String {
+    let (width, height) = size;
+    let picture_ = region(size);
+    let first_line = picture_.row + picture_.rows + 1;
+    let mut out = caption_colors(caps.color, paper);
+    for i in 0..lines.len().max(usize::from(CAPTION_ROWS)) {
         let row = first_line + i as u16;
         if row >= height {
             break;
         }
-        let text: String = line.chars().take(usize::from(width)).collect();
-        let col = width.saturating_sub(text.chars().count() as u16) / 2;
         out.push_str(&move_to(0, row));
         out.push_str("\x1b[2K");
-        out.push_str(&move_to(col, row));
-        out.push_str(&text);
+        if let Some(line) = lines.get(i) {
+            let text: String = line.chars().take(usize::from(width)).collect();
+            let col = width.saturating_sub(text.chars().count() as u16) / 2;
+            out.push_str(&move_to(col, row));
+            out.push_str(&text);
+        }
     }
     out
 }
