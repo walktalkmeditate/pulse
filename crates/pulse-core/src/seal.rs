@@ -91,6 +91,16 @@ pub struct Seal {
     pub wobble: Wobble,
 }
 
+/// Where a ring lies on the seal and which seconds of the sit it holds; a point
+/// within `reach` of `radius` is on this ring.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub struct RingSpan {
+    pub radius: f64,
+    pub reach: f64,
+    pub from: f64,
+    pub to: f64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
 pub struct Legend {
     pub radius: f64,
@@ -210,6 +220,18 @@ impl Seal {
 
     pub fn rings(&self) -> usize {
         self.weights.len()
+    }
+
+    pub fn ring_spans(&self) -> Vec<RingSpan> {
+        let reach = self.spacing() / 2.0;
+        (0..self.rings())
+            .map(|ring| RingSpan {
+                radius: self.radius(ring),
+                reach,
+                from: ring as f64 * self.ring_secs,
+                to: (ring + 1) as f64 * self.ring_secs,
+            })
+            .collect()
     }
 
     pub fn ring_of(&self, t: f64) -> usize {
@@ -360,6 +382,24 @@ fn weights(input: &SealInput, ring_secs: f64, rings: usize) -> Vec<f64> {
 }
 
 fn breath_marks(input: &SealInput, duration: f64, ring_secs: f64, rings: usize) -> Vec<Mark> {
+    split_by_ring(&breath_spans(input, duration), ring_secs, rings)
+        .into_iter()
+        .map(|span| Mark {
+            ring: span.ring,
+            start: span.start,
+            end: span.end,
+            stroke: if within(&input.in_step, (span.start + span.end) / 2.0) {
+                Stroke::InStep
+            } else {
+                Stroke::Breath
+            },
+        })
+        .collect()
+}
+
+/// Each breath as the span from its inhale to its exhale, the seal's dashes
+/// before they are split by ring. Breaths that touch a motion gap are left out.
+pub(crate) fn breath_spans(input: &SealInput, duration: f64) -> Vec<(f64, f64)> {
     let mut events = input.breaths.clone();
     events.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut breaths = Vec::new();
@@ -377,24 +417,11 @@ fn breath_marks(input: &SealInput, duration: f64, ring_secs: f64, rings: usize) 
     if let (Some(start), Some(now)) = (pending, input.open_at) {
         breaths.push((start, now));
     }
-    let breaths: Vec<(f64, f64)> = breaths
+    breaths
         .into_iter()
         .map(|(start, end)| (start.max(0.0), end.min(duration)))
         .filter(|&(start, end)| {
             end > start && !input.gaps.iter().any(|&(a, b)| a < end && b > start)
-        })
-        .collect();
-    split_by_ring(&breaths, ring_secs, rings)
-        .into_iter()
-        .map(|span| Mark {
-            ring: span.ring,
-            start: span.start,
-            end: span.end,
-            stroke: if within(&input.in_step, (span.start + span.end) / 2.0) {
-                Stroke::InStep
-            } else {
-                Stroke::Breath
-            },
         })
         .collect()
 }
@@ -445,7 +472,7 @@ fn subtract(spans: &[(f64, f64)], holes: &[(f64, f64)]) -> Vec<(f64, f64)> {
     pieces
 }
 
-fn within(spans: &[(f64, f64)], t: f64) -> bool {
+pub(crate) fn within(spans: &[(f64, f64)], t: f64) -> bool {
     spans.iter().any(|&(start, end)| t >= start && t <= end)
 }
 
