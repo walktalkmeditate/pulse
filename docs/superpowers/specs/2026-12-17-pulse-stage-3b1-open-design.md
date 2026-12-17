@@ -61,8 +61,8 @@ Each `index.json` entry gains `seal`: the sit's `Seal`, built once from the sess
 
 `crates/pulse-wasm`, a workspace member with `crate-type = ["cdylib", "rlib"]` so native tests can drive it, as in meditate-cli.
 
-- `wasm-bindgen = "=0.2.95"`, pinned to the installed CLI. `web/scripts/build-wasm.sh` checks that the CLI version matches the pin and runs `wasm-bindgen --target web` into `web/src/wasm/` (git-ignored), then `wasm-opt -Oz` when available.
-- Version 0.2.95 emits an `unexpected_cfgs` warning on edition 2024. The crate's `[lints.rust]` declares `check-cfg = ['cfg(wasm_bindgen_unstable_test_coverage)']` so `clippy -D warnings` stays clean.
+- `wasm-bindgen = "=0.2.130"`, the version the workspace lockfile already resolves through the CLI's dependencies; one lockfile can't hold an older one. The matching `wasm-bindgen-cli` is installed into `target/tools` (`cargo install wasm-bindgen-cli --version 0.2.130 --locked --root target/tools`), so other projects' global installs are untouched.
+- `web/scripts/build-wasm.sh` checks that `target/tools/bin/wasm-bindgen` matches the pin (and prints that install command if not), builds with `strip` turned off (wasm-bindgen needs the wasm's feature section; the CLI's release profile strips), runs `wasm-bindgen --target web` into `web/src/wasm/` (git-ignored), then `wasm-opt -Oz` when available.
 - Functions take and return strings, with errors as `JsError` messages:
   - `open_sit(session_json) -> String`: validate the session, analyze it, and return `{ summary, rows, seal, legend }` as JSON.
   - `seal_svg(seal_json, theme) -> String`, with `theme` `"light"` or `"dark"`.

@@ -1,0 +1,19 @@
+[package]
+name = "pulse-wasm"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+description = "wasm-bindgen façade that gives the pulse dashboard the core's analysis and seals."
+repository = "https://github.com/walktalkmeditate/pilgrim-pulse"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+pilgrim-pulse-core = { path = "../pulse-core" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Pinned: must match the wasm-bindgen CLI that web/scripts/build-wasm.sh runs.
+wasm-bindgen = "=0.2.130"

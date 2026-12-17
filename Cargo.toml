@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/pulse-core"]
+members = ["crates/pulse-core", "crates/pulse-wasm"]
 
 [package]
 name = "pilgrim-pulse"

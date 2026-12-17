@@ -3,3 +3,6 @@
 .DS_Store
 .claude/worktrees/
 .superpowers/
+web/node_modules/
+web/dist/
+web/src/wasm/
