@@ -123,10 +123,10 @@ The analysis never reads a clock and uses no randomness. Output depends only on 
 ### Which way is in
 
 - Chest motion alone can't say which direction is an inhale, and the strap may be worn either way up.
-- The heart can: it speeds up on the inhale. Every 10 s, pulse correlates the smoothed breath signal with heart-rate deviation over the last 60 s. Heart-rate deviation is the 1 Hz heart rate minus its trailing 30 s mean.
+- The heart can: it speeds up on the inhale. Every 10 s, pulse correlates the smoothed breath signal with heart-rate deviation over the last 60 s. Heart-rate deviation is each corrected beat's own heart rate (`60000 / rr_ms`, placed at the middle of its interval) minus the mean over the trailing 30 s. The breath signal is read at the same moment, allowing for its 0.5 s smoothing delay. Per-beat values are used because the 5 s smoothing of the 1 Hz series would wash out the swing at faster breathing and shift it in time.
 - If the correlation is below −0.2, the breath signal's sign is flipped from then on. Between −0.2 and 0.2 the sign is kept.
 - Before the first decision, the sign makes the direction's largest component positive.
-- The Analyzer feeds its own `HeartRate` outputs into the breath stage for this.
+- The Analyzer feeds its corrected beats into the breath stage for this.
 
 ### Live breath signal
 
