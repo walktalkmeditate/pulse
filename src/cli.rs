@@ -21,6 +21,18 @@ pub enum Command {
     Devices,
     /// Show what your sits found: a list, or one sit in detail.
     Summary(SummaryArgs),
+    /// Show the seals of your recent sits.
+    Wall(WallArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct WallArgs {
+    /// How many recent sits to show.
+    #[arg(long, default_value_t = 24)]
+    pub count: usize,
+    /// Read simulated sits instead of real ones.
+    #[arg(long)]
+    pub simulated: bool,
 }
 
 #[derive(Debug, Default, Args)]

@@ -22,11 +22,13 @@ pub mod simulated;
 pub mod sit;
 pub mod store;
 pub mod term;
+pub mod wall;
 
 pub async fn run(cli: cli::Cli) -> anyhow::Result<()> {
     match cli.command {
         cli::Command::Sit(args) => commands::sit(args).await,
         cli::Command::Devices => commands::devices().await,
         cli::Command::Summary(args) => commands::summary(args),
+        cli::Command::Wall(args) => commands::wall(args),
     }
 }

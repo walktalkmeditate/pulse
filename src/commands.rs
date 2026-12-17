@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{self, Write};
+use std::io::{self, IsTerminal, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
@@ -13,7 +13,7 @@ use uuid::Uuid;
 
 use crate::bell::{Bell, SilentBell};
 use crate::ble;
-use crate::cli::{BellMode, Scene, SitArgs, SummaryArgs};
+use crate::cli::{BellMode, Scene, SitArgs, SummaryArgs, WallArgs};
 use crate::config::{load_config, load_state, resolve_sit, save_state};
 use crate::corona::CoronaView;
 use crate::darkroom::{DarkroomView, TerminalGuard};
@@ -28,6 +28,7 @@ use crate::simulated;
 use crate::sit::{SitOutcome, SitSetup, SitView, run_sit};
 use crate::store;
 use crate::term::caps::{Caps, SystemEnv};
+use crate::wall;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recovery {
@@ -157,12 +158,49 @@ pub fn summary(args: SummaryArgs) -> Result<()> {
     let session =
         Session::from_json(&bytes).with_context(|| format!("couldn't read {}", path.display()))?;
     let analysis = analyze(&session);
+    if io::stdout().is_terminal() {
+        let tile = wall::tile(&session);
+        print!(
+            "{}",
+            wall::still(&Caps::detect(&SystemEnv), &tile.seal, wall::SUMMARY_COLS)
+        );
+        println!();
+    }
     let summary = Summary::new(&session, analysis.measures, session_duration(&session));
     for line in report::details(&session, &summary) {
         println!("{line}");
     }
     if analysis.skipped > 0 {
         println!("{} malformed records were skipped.", analysis.skipped);
+    }
+    Ok(())
+}
+
+pub fn wall(args: WallArgs) -> Result<()> {
+    let layout = if args.simulated {
+        Layout::system()?.simulated()
+    } else {
+        Layout::system()?
+    };
+    let listing = index::refresh(&layout.sits)?;
+    for problem in &listing.problems {
+        eprintln!("pulse: couldn't read {problem}");
+    }
+    if listing.entries.is_empty() {
+        println!("no sits yet. record one with `pulse sit`.");
+        return Ok(());
+    }
+    let (tiles, problems) = wall::load(&layout.sits, &listing, args.count);
+    for problem in &problems {
+        eprintln!("pulse: couldn't read {problem}");
+    }
+    if io::stdout().is_terminal() {
+        let width = crossterm::terminal::size().map_or(80, |(width, _)| width);
+        print!("{}", wall::render(&Caps::detect(&SystemEnv), &tiles, width));
+    } else {
+        for tile in &tiles {
+            println!("{}", tile.line);
+        }
     }
     Ok(())
 }
