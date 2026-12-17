@@ -1,17 +1,19 @@
+/* Until the page has chosen a theme, the colors follow the system's. */
 :root {
-  --paper: #f3f1eb;
-  --ink: #2c241e;
-  --quiet: rgba(44, 36, 30, 0.62);
+  --paper: light-dark(#f3f1eb, #12161d);
+  --ink: light-dark(#2c241e, #e8e1d5);
+  --quiet: light-dark(rgba(44, 36, 30, 0.62), rgba(232, 225, 213, 0.62));
   --line: rgba(128, 120, 110, 0.22);
   --display: 'Cormorant Garamond', Georgia, serif;
   --ui: 'Lato', 'Helvetica Neue', sans-serif;
+  color-scheme: light dark;
+}
+
+[data-theme='light'] {
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --paper: #12161d;
-  --ink: #e8e1d5;
-  --quiet: rgba(232, 225, 213, 0.62);
   color-scheme: dark;
 }
 

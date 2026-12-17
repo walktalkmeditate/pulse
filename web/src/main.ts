@@ -46,6 +46,7 @@ async function boot(): Promise<void> {
     kept: new KeptWall(),
     showing: null,
   };
+  document.documentElement.dataset.theme = page.theme;
   await loadCore();
   addEventListener('hashchange', () => void render(page));
   system.addEventListener('change', () => {
