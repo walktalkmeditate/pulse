@@ -70,6 +70,178 @@ impl Summary {
     }
 }
 
+const NO_BREATH: (&str, &str) = ("no breath data", "this sit has no chest movement recording");
+const SHORT_BREATH: (&str, &str) = ("too short to say", "needs at least 3 full breaths");
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Row {
+    pub label: String,
+    pub value: String,
+    pub explanation: String,
+}
+
+/// The sit's measures in words, each with a plain explanation and no
+/// judgment. `pulse summary` and the sit page both print these.
+pub fn rows(summary: &Summary) -> Vec<Row> {
+    let m = &summary.measures;
+    let no_breath = m.breath_rate == Measure::NoBreathData;
+    vec![
+        row(
+            "heart rate",
+            heart_rate(m.mean_heart_rate, m.plateau_heart_rate),
+        ),
+        row(
+            "settling time",
+            match m.settling_secs {
+                Measure::Measured(t) => (
+                    clock(t),
+                    "when your heart rate came within 3 bpm of where it settled",
+                ),
+                Measure::NoSettlingPoint => words((
+                    "no settling point",
+                    "your heart rate never held within 3 bpm of where it ended up",
+                )),
+                _ => words(("too short to say", "needs a sit of at least 5 minutes")),
+            },
+        ),
+        row(
+            "breathing",
+            from_breath(
+                m.breath_rate.value().map(|rate| {
+                    (
+                        format!("{rate:.1} breaths a minute"),
+                        "the middle value across the sit",
+                    )
+                }),
+                m.breath_rate,
+            ),
+        ),
+        row(
+            "heart and breath",
+            from_breath(
+                m.swing_bpm.value().map(|swing| {
+                    (
+                        format!("{swing:.0} bpm"),
+                        "how far your heart rate rose and fell within each breath",
+                    )
+                }),
+                m.swing_bpm,
+            ),
+        ),
+        row(
+            "in step",
+            if no_breath {
+                words(NO_BREATH)
+            } else if m.in_step_count == 0 {
+                words(("none", ""))
+            } else {
+                (
+                    format!(
+                        "{} {}, {} in total",
+                        m.in_step_count,
+                        if m.in_step_count == 1 {
+                            "stretch"
+                        } else {
+                            "stretches"
+                        },
+                        clock(m.in_step_secs)
+                    ),
+                    "breaths where heart and breath moved together",
+                )
+            },
+        ),
+        row(
+            "HRV (RMSSD)",
+            milliseconds(
+                m.rmssd_ms,
+                "how much the gap between beats changes from one beat to the next",
+            ),
+        ),
+        row(
+            "HRV (SDNN)",
+            milliseconds(m.sdnn_ms, "the overall spread of the gaps between beats"),
+        ),
+        row(
+            "movement",
+            if no_breath {
+                words(("no movement data", ""))
+            } else {
+                match m.movement_count {
+                    0 => words(("none", "")),
+                    1 => words(("1 moment", "")),
+                    n => (format!("{n} moments"), ""),
+                }
+            },
+        ),
+        row(
+            "signal",
+            (
+                format!(
+                    "{:.1}% of beats corrected; {}",
+                    m.corrected_percent,
+                    if m.low_signal_secs > 0.0 {
+                        format!("{} of low signal", clock(m.low_signal_secs))
+                    } else {
+                        "no low-signal stretches".to_string()
+                    }
+                ),
+                "",
+            ),
+        ),
+    ]
+}
+
+pub fn clock(secs: f64) -> String {
+    let total = secs.max(0.0).round() as u64;
+    let (hours, minutes, seconds) = (total / 3600, (total % 3600) / 60, total % 60);
+    if hours > 0 {
+        format!("{hours}:{minutes:02}:{seconds:02}")
+    } else {
+        format!("{minutes}:{seconds:02}")
+    }
+}
+
+fn from_breath(
+    measured: Option<(String, &'static str)>,
+    measure: Measure,
+) -> (String, &'static str) {
+    match (measured, measure) {
+        (Some(text), _) => text,
+        (None, Measure::NoBreathData) => words(NO_BREATH),
+        _ => words(SHORT_BREATH),
+    }
+}
+
+fn row(label: &str, (value, explanation): (String, &str)) -> Row {
+    Row {
+        label: label.to_string(),
+        value,
+        explanation: explanation.to_string(),
+    }
+}
+
+fn words((value, explanation): (&str, &'static str)) -> (String, &'static str) {
+    (value.to_string(), explanation)
+}
+
+fn heart_rate(mean: Measure, plateau: Measure) -> (String, &'static str) {
+    match (mean, plateau) {
+        (Measure::Measured(mean), Measure::Measured(plateau)) => (
+            format!("{mean:.0} bpm on average, settling to {plateau:.0}"),
+            "",
+        ),
+        (Measure::Measured(mean), _) => (format!("{mean:.0} bpm on average"), ""),
+        _ => words(("too short to say", "needs a minute of heartbeats")),
+    }
+}
+
+fn milliseconds(measure: Measure, explanation: &'static str) -> (String, &'static str) {
+    match measure {
+        Measure::Measured(ms) => (format!("{ms:.0} ms"), explanation),
+        _ => words(("too short to say", "needs a minute of clean heartbeats")),
+    }
+}
+
 pub fn median(values: &[f64]) -> Option<f64> {
     if values.is_empty() {
         return None;
