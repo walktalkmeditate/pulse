@@ -161,14 +161,11 @@ fn the_seal_caption_reads_like_the_summary() {
 }
 
 #[test]
-fn frames_are_paced_and_repeats_are_not_resent() {
+fn repeated_frames_are_not_resent() {
     let mut canvas = Canvas::new(braille(), PAPER);
-    assert!(canvas.due(Motion::Full));
     let mut out = Vec::new();
     canvas.show(&mut out, "frame".to_string()).unwrap();
     assert_eq!(out, b"frame");
-    assert!(!canvas.due(Motion::Full));
-    assert!(!canvas.due(Motion::Reduced));
     canvas.show(&mut out, "frame".to_string()).unwrap();
     assert_eq!(out, b"frame", "an identical frame is not written again");
 }

@@ -9,8 +9,8 @@ use pulse_core::draw::Rgb;
 use pulse_core::seal::Seal;
 use pulse_core::sit::{Phase, StreamSet};
 
-use crate::canvas::Canvas;
 use crate::corona::{forget_images, show_note, show_reveal};
+use crate::painter::Painter;
 use crate::sit::{Frame, RevealFrame, SitView};
 use crate::term::caps::Caps;
 
@@ -143,7 +143,7 @@ fn rgb((r, g, b): (u8, u8, u8)) -> Color {
 pub struct DarkroomView {
     out: Stdout,
     last: Option<(u16, u16, Vec<String>)>,
-    canvas: Canvas,
+    painter: Painter,
     caps: Caps,
 }
 
@@ -152,7 +152,7 @@ impl DarkroomView {
         DarkroomView {
             out: io::stdout(),
             last: None,
-            canvas: Canvas::new(caps, Rgb(PAPER.0, PAPER.1, PAPER.2)),
+            painter: Painter::spawn(caps, Rgb(PAPER.0, PAPER.1, PAPER.2), io::stdout()),
             caps,
         }
     }
@@ -173,6 +173,7 @@ impl DarkroomView {
 
 impl Drop for DarkroomView {
     fn drop(&mut self) {
+        self.painter.finish();
         forget_images(&mut self.out, &self.caps);
     }
 }
@@ -205,10 +206,10 @@ impl SitView for DarkroomView {
     }
 
     fn render_reveal(&mut self, reveal: &RevealFrame<'_>) -> Result<()> {
-        show_reveal(&mut self.canvas, &mut self.out, reveal)
+        show_reveal(&mut self.painter, reveal)
     }
 
     fn render_note(&mut self, seal: Option<&Seal>, text: &str) -> Result<()> {
-        show_note(&mut self.canvas, &mut self.out, seal, text)
+        show_note(&mut self.painter, seal, text)
     }
 }

@@ -1,9 +1,8 @@
 //! Puts scene frames, reveals, and the finished seal on the sit's screen, with
-//! caption lines under the picture. `compose` is pure; `Canvas` paces and
-//! writes.
+//! caption lines under the picture. `compose` is pure; `Canvas` tracks the
+//! layout and skips repeated frames; views describe what to draw as `Job`s.
 
 use std::io::{self, Write};
-use std::time::Instant;
 
 use pulse_core::draw::{Drawing, Rgb};
 use pulse_core::palette::{Theme, practice_ink};
@@ -22,8 +21,23 @@ pub struct Canvas {
     caps: Caps,
     paper: Rgb,
     last: String,
-    drawn_at: Option<Instant>,
     layout: Option<((u16, u16), usize)>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Job {
+    Picture {
+        drawing: Drawing,
+        develop: Option<f64>,
+        ink: Rgb,
+        edge: usize,
+        size: (u16, u16),
+        lines: Vec<String>,
+    },
+    Text {
+        size: (u16, u16),
+        lines: Vec<String>,
+    },
 }
 
 pub struct Picture<'a> {
@@ -39,23 +53,11 @@ impl Canvas {
             caps,
             paper,
             last: String::new(),
-            drawn_at: None,
             layout: None,
         }
     }
 
-    pub fn due(&self, motion: Motion) -> bool {
-        let interval = match (motion, self.caps.graphics) {
-            (Motion::Reduced, _) => 1.0,
-            (Motion::Full, Graphics::Kitty) => 0.05,
-            (Motion::Full, _) => 0.1,
-        };
-        self.drawn_at
-            .is_none_or(|at| at.elapsed().as_secs_f64() >= interval - 0.001)
-    }
-
     pub fn show(&mut self, out: &mut impl Write, escapes: String) -> io::Result<()> {
-        self.drawn_at = Some(Instant::now());
         if escapes == self.last {
             return Ok(());
         }
@@ -102,6 +104,29 @@ impl Canvas {
         out
     }
 
+    pub fn render(&mut self, job: &Job) -> String {
+        match job {
+            Job::Picture {
+                drawing,
+                develop,
+                ink,
+                edge,
+                size,
+                lines,
+            } => self.compose(
+                &Picture {
+                    drawing,
+                    develop: *develop,
+                    ink: *ink,
+                    edge: *edge,
+                },
+                *size,
+                lines,
+            ),
+            Job::Text { size, lines } => self.text(*size, lines),
+        }
+    }
+
     pub fn reveal(
         &mut self,
         scene: &SceneState,
@@ -110,55 +135,54 @@ impl Canvas {
         motion: Motion,
         size: (u16, u16),
     ) -> String {
-        let ink_color = practice_ink(&seal.practice, Theme::Dark);
-        let done = t >= scene.reveal_secs(motion);
-        let lines = if done {
-            vec![report::seal_caption(&seal.caption)]
-        } else {
-            Vec::new()
-        };
-        let edge = if done { STILL_EDGE } else { LIVE_EDGE };
-        match scene.reveal(seal, t, motion) {
-            Reveal::Drawing(drawing) => self.compose(
-                &Picture {
-                    drawing: &drawing,
-                    develop: None,
-                    ink: ink_color,
-                    edge,
-                },
-                size,
-                &lines,
-            ),
-            Reveal::Develop { seal: drawing, t } => self.compose(
-                &Picture {
-                    drawing: &drawing,
-                    develop: Some(t),
-                    ink: ink_color,
-                    edge,
-                },
-                size,
-                &lines,
-            ),
-        }
+        self.render(&reveal_job(scene, seal, t, motion, size))
     }
 
     pub fn note(&mut self, seal: &Seal, text: &str, size: (u16, u16)) -> String {
-        let lines = vec![
+        self.render(&note_job(seal, text, size))
+    }
+}
+
+pub fn reveal_job(
+    scene: &SceneState,
+    seal: &Seal,
+    t: f64,
+    motion: Motion,
+    size: (u16, u16),
+) -> Job {
+    let done = t >= scene.reveal_secs(motion);
+    let lines = if done {
+        vec![report::seal_caption(&seal.caption)]
+    } else {
+        Vec::new()
+    };
+    let (drawing, develop) = match scene.reveal(seal, t, motion) {
+        Reveal::Drawing(drawing) => (drawing, None),
+        Reveal::Develop { seal, t } => (seal, Some(t)),
+    };
+    Job::Picture {
+        drawing,
+        develop,
+        ink: practice_ink(&seal.practice, Theme::Dark),
+        edge: if done { STILL_EDGE } else { LIVE_EDGE },
+        size,
+        lines,
+    }
+}
+
+pub fn note_job(seal: &Seal, text: &str, size: (u16, u16)) -> Job {
+    Job::Picture {
+        drawing: seal.drawing(),
+        develop: None,
+        ink: practice_ink(&seal.practice, Theme::Dark),
+        edge: STILL_EDGE,
+        size,
+        lines: vec![
             report::seal_caption(&seal.caption),
             String::new(),
             NOTE_PROMPT.to_string(),
             format!("{text}▏"),
-        ];
-        self.compose(
-            &Picture {
-                drawing: &seal.drawing(),
-                develop: None,
-                ink: practice_ink(&seal.practice, Theme::Dark),
-                edge: STILL_EDGE,
-            },
-            size,
-            &lines,
-        )
+        ],
     }
 }
 

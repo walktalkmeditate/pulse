@@ -1,30 +1,29 @@
 //! The Corona scene in the terminal: lines that move with the heart around a
 //! seal that writes itself one breath at a time.
 
-use std::io::{self, Stdout, Write};
+use std::io::{self, Write};
 
 use anyhow::Result;
 use crossterm::terminal;
 use pulse_core::palette::{Theme, paper, practice_ink};
 use pulse_core::seal::Seal;
 
-use crate::canvas::{Canvas, NOTE_PROMPT, Picture};
+use crate::canvas::{Job, NOTE_PROMPT, note_job, reveal_job};
 use crate::darkroom::caption;
+use crate::painter::Painter;
 use crate::sit::{Frame, RevealFrame, SitView};
 use crate::term::caps::{Caps, Graphics};
 use crate::term::{LIVE_EDGE, kitty};
 
 pub struct CoronaView {
-    out: Stdout,
-    canvas: Canvas,
+    painter: Painter,
     caps: Caps,
 }
 
 impl CoronaView {
     pub fn new(caps: Caps) -> CoronaView {
         CoronaView {
-            out: io::stdout(),
-            canvas: Canvas::new(caps, paper(Theme::Dark)),
+            painter: Painter::spawn(caps, paper(Theme::Dark), io::stdout()),
             caps,
         }
     }
@@ -32,63 +31,63 @@ impl CoronaView {
 
 impl SitView for CoronaView {
     fn render(&mut self, frame: &Frame<'_>) -> Result<()> {
-        if !self.canvas.due(frame.motion) {
+        if !self.painter.due(frame.motion) {
             return Ok(());
         }
         let size = terminal::size()?;
-        let drawing = frame.scene.frame(frame.scene_now, frame.motion);
-        let escapes = self.canvas.compose(
-            &Picture {
-                drawing: &drawing,
-                develop: None,
-                ink: practice_ink(frame.practice, Theme::Dark),
-                edge: LIVE_EDGE,
-            },
+        self.painter.paint(Job::Picture {
+            drawing: frame.scene.frame(frame.scene_now, frame.motion),
+            develop: None,
+            ink: practice_ink(frame.practice, Theme::Dark),
+            edge: LIVE_EDGE,
             size,
-            &caption(frame),
-        );
-        self.canvas.show(&mut self.out, escapes)?;
+            lines: caption(frame),
+        })?;
         Ok(())
     }
 
     fn render_reveal(&mut self, reveal: &RevealFrame<'_>) -> Result<()> {
-        show_reveal(&mut self.canvas, &mut self.out, reveal)
+        show_reveal(&mut self.painter, reveal)
     }
 
     fn render_note(&mut self, seal: Option<&Seal>, text: &str) -> Result<()> {
-        show_note(&mut self.canvas, &mut self.out, seal, text)
+        show_note(&mut self.painter, seal, text)
     }
 }
 
 impl Drop for CoronaView {
     fn drop(&mut self) {
-        forget_images(&mut self.out, &self.caps);
+        self.painter.finish();
+        forget_images(&mut io::stdout(), &self.caps);
     }
 }
 
-pub fn show_reveal(canvas: &mut Canvas, out: &mut Stdout, reveal: &RevealFrame<'_>) -> Result<()> {
+pub fn show_reveal(painter: &mut Painter, reveal: &RevealFrame<'_>) -> Result<()> {
     let finished = reveal.t >= reveal.scene.reveal_secs(reveal.motion);
-    if !finished && !canvas.due(reveal.motion) {
+    if !finished && !painter.due(reveal.motion) {
         return Ok(());
     }
     let size = terminal::size()?;
-    let escapes = canvas.reveal(reveal.scene, reveal.seal, reveal.t, reveal.motion, size);
-    canvas.show(out, escapes)?;
+    painter.paint(reveal_job(
+        reveal.scene,
+        reveal.seal,
+        reveal.t,
+        reveal.motion,
+        size,
+    ))?;
     Ok(())
 }
 
-pub fn show_note(
-    canvas: &mut Canvas,
-    out: &mut Stdout,
-    seal: Option<&Seal>,
-    text: &str,
-) -> Result<()> {
+pub fn show_note(painter: &mut Painter, seal: Option<&Seal>, text: &str) -> Result<()> {
     let size = terminal::size()?;
-    let escapes = match seal {
-        Some(seal) => canvas.note(seal, text, size),
-        None => canvas.text(size, &[NOTE_PROMPT.to_string(), format!("{text}▏")]),
+    let job = match seal {
+        Some(seal) => note_job(seal, text, size),
+        None => Job::Text {
+            size,
+            lines: vec![NOTE_PROMPT.to_string(), format!("{text}▏")],
+        },
     };
-    canvas.show(out, escapes)?;
+    painter.paint(job)?;
     Ok(())
 }
 
