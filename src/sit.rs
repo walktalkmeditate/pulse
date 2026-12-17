@@ -128,10 +128,7 @@ pub async fn run_sit(
     let mut ended_at: Option<String> = None;
     let mut device_open = true;
     let kind = setup.settings.scene.kind();
-    let mut scene = SceneState::new(
-        kind,
-        SealInput::new(&setup.id, "", &setup.settings.practice),
-    );
+    let mut scene = SceneState::new(kind, scene_input(setup, ""));
     let mut analyzer: Option<Analyzer> = None;
     let mut began_at: Option<f64> = None;
 
@@ -197,10 +194,7 @@ pub async fn run_sit(
                             ecg: streams.ecg,
                             accelerometer: streams.acc,
                         };
-                        scene = SceneState::new(
-                            kind,
-                            SealInput::new(&setup.id, &header.started_at, &setup.settings.practice),
-                        );
+                        scene = SceneState::new(kind, scene_input(setup, &header.started_at));
                         journal = Some(JournalWriter::create(&setup.journal_dir, &header)?);
                         analyzer = Some(Analyzer::new());
                         began_at = Some(now);
@@ -297,6 +291,15 @@ pub fn seal_from_journal(path: &Path, ended_at: &str) -> Result<Seal> {
         &session,
         &analyze(&session),
     )))
+}
+
+fn scene_input(setup: &SitSetup, started_at: &str) -> SealInput {
+    let mut input = SealInput::new(&setup.id, started_at, &setup.settings.practice);
+    input.planned = setup
+        .settings
+        .minutes
+        .map(|minutes| f64::from(minutes) * 60.0);
+    input
 }
 
 fn analyze_entry(analyzer: &mut Analyzer, entry: &Entry) -> Vec<Output> {

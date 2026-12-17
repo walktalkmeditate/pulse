@@ -175,6 +175,45 @@ fn rings_are_five_minutes_up_to_an_hour() {
 }
 
 #[test]
+fn a_bell_that_rings_a_tick_late_adds_no_ring() {
+    for (duration, secs, rings) in [
+        (300.04, 300.0, 1),
+        (1200.04, 300.0, 4),
+        (3600.04, 300.0, 12),
+        (7200.04, 600.0, 12),
+    ] {
+        assert_eq!(ring_secs(duration), secs, "{duration} s");
+        assert_eq!(Seal::build(&input(duration)).rings(), rings, "{duration} s");
+    }
+}
+
+fn planned(minutes: f64, now: f64) -> Seal {
+    let mut sit = input(now);
+    sit.planned = Some(minutes * 60.0);
+    breathe(&mut sit, &[(now - 20.0, now - 16.0)]);
+    Seal::build(&sit)
+}
+
+#[test]
+fn a_timed_sit_keeps_its_rings_still_as_it_grows() {
+    let early = planned(40.0, 21.0 * 60.0);
+    let late = planned(40.0, 36.0 * 60.0);
+    assert_eq!(early.rings(), 8);
+    assert_eq!(late.rings(), 8);
+    for ring in 0..8 {
+        assert!(close(early.radius(ring), late.radius(ring)), "ring {ring}");
+    }
+    assert!(early.guides.iter().all(|guide| guide.end <= 21.0 * 60.0));
+}
+
+#[test]
+fn a_timed_sit_over_an_hour_has_ten_minute_rings_from_the_start() {
+    let seal = planned(90.0, 10.0 * 60.0);
+    assert_eq!(seal.ring_secs, 600.0);
+    assert_eq!(seal.rings(), 9);
+}
+
+#[test]
 fn rings_shrink_inward_and_stay_clear_of_the_caption() {
     let seal = Seal::build(&input(3600.0));
     assert!(seal.radius(0) < BOUNDARY_RADIUS);

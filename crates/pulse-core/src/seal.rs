@@ -14,6 +14,7 @@ const INNERMOST_RING: f64 = 0.215;
 const MAX_SPACING: f64 = 0.046;
 const MAX_RINGS: f64 = 12.0;
 const BASE_RING_SECS: f64 = 300.0;
+const RING_SPILL_SECS: f64 = 1.0;
 const START_GAP: f64 = 0.07;
 const MIN_HEART_SPAN: f64 = 8.0;
 const NO_HEART_WEIGHT: f64 = 0.08;
@@ -36,6 +37,7 @@ pub struct SealInput {
     pub movements: Vec<(f64, f64)>,
     pub settling: Option<f64>,
     pub open_at: Option<f64>,
+    pub planned: Option<f64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -131,8 +133,9 @@ impl SealInput {
 impl Seal {
     pub fn build(input: &SealInput) -> Seal {
         let duration = input.duration.max(0.0);
-        let ring_secs = ring_secs(duration);
-        let rings = ring_count(duration, ring_secs);
+        let laid_out = duration.max(input.planned.unwrap_or(0.0));
+        let ring_secs = ring_secs(laid_out);
+        let rings = ring_count(laid_out, ring_secs);
         let breath_mode = !input.breaths.is_empty();
         let data = subtract(&[(0.0, duration)], &input.gaps);
         let guide_spans = if breath_mode {
@@ -279,14 +282,14 @@ impl Seal {
 
 pub fn ring_secs(duration: f64) -> f64 {
     let mut length = BASE_RING_SECS;
-    while (duration / length).ceil() > MAX_RINGS {
+    while ring_count(duration, length) as f64 > MAX_RINGS {
         length *= 2.0;
     }
     length
 }
 
 fn ring_count(duration: f64, ring_secs: f64) -> usize {
-    ((duration / ring_secs).ceil() as usize).max(1)
+    ((duration - RING_SPILL_SECS) / ring_secs).ceil().max(1.0) as usize
 }
 
 pub fn start_angle(started_at: &str) -> f64 {

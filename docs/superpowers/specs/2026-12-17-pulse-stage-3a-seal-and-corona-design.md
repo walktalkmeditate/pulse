@@ -51,7 +51,8 @@ pub struct SealInput {
 
 ### Rings
 
-- **Ring length.** One ring per ring length, outside in. The ring length is the smallest of 5, 10, 20, 40, … minutes for which the sit needs at most 12 rings, so sits up to 60 minutes get five-minute rings. A sit that ends partway through a ring leaves that ring partial.
+- **Ring length.** One ring per ring length, outside in. The ring length is the smallest of 5, 10, 20, 40, … minutes for which the sit needs at most 12 rings, so sits up to 60 minutes get five-minute rings. A sit that ends partway through a ring leaves that ring partial. A ring is added only once more than one second spills into it, because the closing bell rings on the first tick after the planned time: a 20-minute sit is four rings, not four and a sliver.
+- **Planned length.** `SealInput.planned` carries a timed sit's planned length. The rings are laid out for the longer of it and the duration, so the live seal of a timed sit keeps its rings still from the first breath; guides and marks still stop at the duration. Untimed sits and finished seals have no planned length.
 - **Radii.** The outer boundary circle has radius 0.445. Ring *i* sits at `0.392 − i·s`, where `s = min(0.046, (0.392 − 0.215) / (rings − 1))`. The space inside 0.215 is kept clear for the caption.
 - **Start angle.** Every ring begins at the hour-hand angle of the local start time: `−π/2 + ((hour mod 12) + minute/60) / 12 · 2π`, with angles measured clockwise from the top. The hour and minute come straight from the `started_at` text, which carries the local offset. If the text can't be parsed, the start is at the top.
 - **Time on a ring.** A time *t* on ring *i* sits at `start + ((t − i·L) / L) · 2π`, where *L* is the ring length.

@@ -34,12 +34,15 @@ struct Recorder {
     reveals: Vec<f64>,
     notes: Vec<Option<Seal>>,
     order: Vec<&'static str>,
+    first_rings: Option<usize>,
 }
 
 impl SitView for Recorder {
     fn render(&mut self, frame: &Frame<'_>) -> Result<()> {
         if matches!(frame.phase, Phase::Sitting { .. }) {
             self.frames += 1;
+            self.first_rings
+                .get_or_insert_with(|| frame.scene.seal_so_far(frame.scene_now).rings());
             if let Some(beat) = frame.scene.last_beat()
                 && self.pops.last() != Some(&beat)
             {
@@ -446,4 +449,31 @@ async fn the_reveal_begins_where_the_live_corona_left_off() {
         jumps.len(),
         &jumps[..jumps.len().min(8)]
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_timed_sit_lays_out_every_ring_from_the_start() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(10)).await;
+        key_tx.send(press(KeyCode::Char('q'))).await.unwrap();
+        sleep(Duration::from_secs(20)).await;
+        key_tx.send(press(KeyCode::Esc)).await.unwrap();
+    });
+    let mut view = Recorder::default();
+    run_sit(
+        &setup(dir.path(), Scene::Corona, 30),
+        simulated::connect(7),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+    assert_eq!(view.first_rings, Some(6));
 }
