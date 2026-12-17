@@ -1,10 +1,14 @@
+#[cfg(feature = "audio")]
+pub mod audio;
 pub mod beat;
 pub mod bell;
 pub mod cli;
 pub mod config;
+pub mod darkroom;
 pub mod device;
 pub mod diagnostics;
 pub mod journal;
+pub mod keys;
 pub mod note;
 pub mod paths;
 pub mod sit;
