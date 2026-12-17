@@ -16,7 +16,7 @@ import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './t
 import { captureToken } from './token';
 import { type Feedback, trashWithUndo } from './trash';
 import type { Opened } from './types';
-import { wallPage } from './wall';
+import { KeptWall, wallPage } from './wall';
 import { hankoPicture, loadCore, open, plotterPicture, sealPicture } from './wasm';
 import { wordsPng } from './words';
 
@@ -26,6 +26,8 @@ interface Page {
   store: SessionStore;
   theme: Theme;
   hemisphere: Hemisphere;
+  kept: KeptWall;
+  showing: { element: HTMLElement; look: string } | null;
 }
 
 async function boot(): Promise<void> {
@@ -40,6 +42,8 @@ async function boot(): Promise<void> {
       saved === 'north' || saved === 'south'
         ? saved
         : guessHemisphere(Intl.DateTimeFormat().resolvedOptions().timeZone),
+    kept: new KeptWall(),
+    showing: null,
   };
   await loadCore();
   addEventListener('hashchange', () => void render(page));
@@ -54,6 +58,10 @@ async function boot(): Promise<void> {
 }
 
 async function render(page: Page): Promise<void> {
+  if (page.showing) {
+    page.kept.keep(page.showing.element, page.showing.look, scrollY);
+    page.showing = null;
+  }
   document.documentElement.dataset.theme = page.theme;
   const app = document.getElementById('app')!;
   const main = el('main', {});
@@ -61,15 +69,20 @@ async function render(page: Page): Promise<void> {
   const route = parseRoute(location.hash);
   try {
     if (route.page === 'wall') {
-      const listing = await page.store.list();
-      main.append(
-        wallPage(listing, {
+      const look = `${page.theme}|${page.hemisphere}`;
+      const kept = page.kept.take(look);
+      const wall =
+        kept?.element ??
+        wallPage(await page.store.list(), {
           theme: page.theme,
           hemisphere: page.hemisphere,
           draw: (sit, theme) => sealPicture(sit.seal, theme),
-        }),
-      );
+        });
+      main.append(wall);
+      page.showing = { element: wall, look };
+      scrollTo(0, kept?.scrollY ?? 0);
     } else {
+      scrollTo(0, 0);
       const session = await page.store.get(route.file);
       const opened = open(session);
       await document.fonts.load(`italic 100px ${LEGEND_FONT}`);
@@ -129,6 +142,8 @@ function feedback(page: Page): Feedback {
   return {
     show: toast,
     goTo: (hash) => {
+      page.kept.forget();
+      page.showing = null;
       if (location.hash === hash) void render(page);
       else location.hash = hash;
     },

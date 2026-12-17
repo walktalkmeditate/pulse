@@ -92,3 +92,26 @@ function tile(sit: Listed, look: WallLook): HTMLElement {
   link.style.background = seasonTint(sit.summary.startedAt.slice(0, 10), look.hemisphere, look.theme);
   return link;
 }
+
+/**
+ * The wall as built, kept while a sit is open: coming back is instant and
+ * lands where you left it. A wall built for another look, or before the sits
+ * changed, is never handed back.
+ */
+export class KeptWall {
+  private kept: { element: HTMLElement; look: string; scrollY: number } | null = null;
+
+  keep(element: HTMLElement, look: string, scrollY: number): void {
+    this.kept = { element, look, scrollY };
+  }
+
+  take(look: string): { element: HTMLElement; scrollY: number } | null {
+    const kept = this.kept;
+    this.kept = null;
+    return kept && kept.look === look ? { element: kept.element, scrollY: kept.scrollY } : null;
+  }
+
+  forget(): void {
+    this.kept = null;
+  }
+}

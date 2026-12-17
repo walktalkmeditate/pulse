@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { byMonth, lengthText, tileDate } from './wall';
+import { byMonth, KeptWall, lengthText, tileDate } from './wall';
 import type { Listed } from './types';
 
 function sit(file: string, startedAt: string): Listed {
@@ -30,5 +30,29 @@ describe('the seal wall', () => {
     expect(lengthText(1199.6)).toBe('20 min');
     expect(lengthText(59)).toBe('<1 min');
     expect(lengthText(90)).toBe('2 min');
+  });
+});
+
+describe('the kept wall', () => {
+  const wall = { id: 'wall' } as unknown as HTMLElement;
+
+  it('comes back as it was, at the place you left it', () => {
+    const kept = new KeptWall();
+    kept.keep(wall, 'dark|north', 6000);
+    expect(kept.take('dark|north')).toEqual({ element: wall, scrollY: 6000 });
+    expect(kept.take('dark|north')).toBeNull();
+  });
+
+  it('is built again when the look changed', () => {
+    const kept = new KeptWall();
+    kept.keep(wall, 'dark|north', 6000);
+    expect(kept.take('light|north')).toBeNull();
+  });
+
+  it('is built again after the sits changed', () => {
+    const kept = new KeptWall();
+    kept.keep(wall, 'dark|north', 6000);
+    kept.forget();
+    expect(kept.take('dark|north')).toBeNull();
   });
 });
