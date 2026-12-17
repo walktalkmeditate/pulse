@@ -39,6 +39,8 @@ import { wordsPng } from './words';
 const TOAST_MS = 8000;
 const ROW_SEAL_PX = 120;
 const LARGE_SEAL_PX = 320;
+const APP_PADDING_PX = 48;
+const CHART_PX = { least: 300, most: 860 };
 
 interface Page {
   store: SessionStore;
@@ -174,9 +176,16 @@ function practiceView(page: Page, listing: Listing, name: string): { element: HT
       draw: (sit, theme) => sealPicture(sit.seal, theme),
       seal: (practice) => practiceCanvas(page, practice, LARGE_SEAL_PX),
       numbers: { weeks: weeksOf, portrait: portraitOf, ink: (practice) => inkOf(practice, page.theme) },
+      chartWidth: chartWidth(),
     },
   );
   return { element: el('div', {}, el('a', { class: 'back', href: '#/' }, '← all sits'), view.element), paint: view.paint };
+}
+
+/** The width the page's charts are drawn at: the page's own, so their text stays readable on a phone. */
+function chartWidth(): number {
+  const room = (document.getElementById('app')?.clientWidth ?? CHART_PX.most) - APP_PADDING_PX;
+  return Math.round(Math.min(CHART_PX.most, Math.max(CHART_PX.least, room)));
 }
 
 /** A practice's long exposure, drawn at twice its size and kept for this theme until its sits change. */

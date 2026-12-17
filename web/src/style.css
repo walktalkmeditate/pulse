@@ -242,9 +242,14 @@ button.link {
   font-size: 12px;
 }
 
-.chart-unit {
+.chart-unit,
+.chart-key {
   color: var(--quiet);
   font-size: 11px;
+}
+
+.chart-key {
+  float: right;
 }
 
 .weeks-picture .week-line {

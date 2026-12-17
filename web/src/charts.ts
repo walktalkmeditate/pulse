@@ -8,6 +8,7 @@ const STEP_SECS = 30;
 const PORTRAIT = { width: 860, height: 250, left: 56, right: 140, top: 10, bottom: 26 };
 const WEEKS_BOX = { width: 860, height: 110, left: 44, right: 10, bottom: 22 };
 const LABEL_GAP = 13;
+const NARROW = 560;
 const DOT_REACH = 8;
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const MISSING_WORDS: Record<MissingKind, string> = {
@@ -56,9 +57,11 @@ export const WEEK_MEASURES: WeekMeasure[] = [
  * The first 20 minutes of a usual sit of `focus`, bold with its middle half,
  * over every other practice's median, faint, each named where it ends.
  */
-export function portraitChart(focus: PortraitLine, others: PortraitLine[]): HTMLElement {
+export function portraitChart(focus: PortraitLine, others: PortraitLine[], width = PORTRAIT.width): HTMLElement {
   if (focus.bands.every((band) => band === null)) return el('div', { class: 'portrait' }, el('p', { class: 'later' }, PORTRAIT_LATER));
-  const { width, height, left, right, top, bottom } = PORTRAIT;
+  const { height, left, top, bottom } = PORTRAIT;
+  const narrow = width < NARROW;
+  const right = narrow ? 96 : PORTRAIT.right;
   const all = [focus, ...others];
   const values = all.flatMap((line) => line.bands.flatMap((band) => (band ? [band.low, band.high] : [])));
   const low = Math.floor(Math.min(...values) - 2);
@@ -113,7 +116,7 @@ export function portraitChart(focus: PortraitLine, others: PortraitLine[]): HTML
   for (let k = 1; k < placed.length; k++) placed[k]!.y = Math.max(placed[k]!.y, placed[k - 1]!.y + LABEL_GAP);
   for (const end of ends) {
     svg.append(
-      svgText(short(end.line.name), {
+      svgText(short(end.line.name, narrow ? 12 : 18), {
         x: x(STEPS - 1) + 8,
         y: end.y,
         class: end.i === 0 ? 'name focus' : 'name',
@@ -141,6 +144,8 @@ export interface WeeksLook {
   from: string;
   to: string;
   fileOf(startedAt: string): string | undefined;
+  /** The chart's width in viewBox units, the page's width in pixels so text stays readable. */
+  width?: number;
 }
 
 /**
@@ -149,7 +154,8 @@ export interface WeeksLook {
  * measure is missing for. No best marks, no goal lines.
  */
 export function weeksChart(weeks: Weeks, measure: WeekMeasure, look: WeeksLook): HTMLElement {
-  const { width, left, right, bottom } = WEEKS_BOX;
+  const { left, right, bottom } = WEEKS_BOX;
+  const width = look.width ?? WEEKS_BOX.width;
   const top = weeks.missing.length > 0 ? 22 : 10;
   const height = WEEKS_BOX.height;
   const first = dayOf(look.from);
@@ -162,7 +168,7 @@ export function weeksChart(weeks: Weeks, measure: WeekMeasure, look: WeeksLook):
   const [low, high] = padded(values);
   const y = (v: number) => top + ((high - v) / (high - low)) * (height - top - bottom);
   const svg = svgEl('svg', { viewBox: `0 0 ${width} ${height}`, class: 'weeks-picture' });
-  for (const tick of niceTicks(low, high)) {
+  for (const tick of values.length > 0 ? niceTicks(low, high) : []) {
     svg.append(
       svgEl('line', { x1: left - 2, x2: width, y1: y(tick), y2: y(tick), class: 'grid' }),
       svgText(String(tick), { x: left - 8, y: y(tick) + 3.5, class: 'tick', 'text-anchor': 'end' }),
@@ -197,16 +203,6 @@ export function weeksChart(weeks: Weeks, measure: WeekMeasure, look: WeeksLook):
     svg.append(svgEl('circle', { class: 'missing', cx: x(dayOf(missing.startedAt)), cy: 8, r: 2.6, stroke: look.ink }));
   }
   const kinds = (Object.keys(MISSING_WORDS) as MissingKind[]).filter((kind) => weeks.missing.some((m) => m.kind === kind));
-  if (kinds.length > 0) {
-    svg.append(
-      svgText(`○ ${kinds.map((kind) => MISSING_WORDS[kind]).join(' · ')}`, {
-        x: width - 4,
-        y: 11,
-        class: 'key',
-        'text-anchor': 'end',
-      }),
-    );
-  }
   const line = el('p', { class: 'picture-line' });
   svg.addEventListener('pointermove', (event) => {
     const at = pointIn(svg, event);
@@ -228,7 +224,14 @@ export function weeksChart(weeks: Weeks, measure: WeekMeasure, look: WeeksLook):
   return el(
     'div',
     { class: 'weeks-chart' },
-    el('p', { class: 'chart-head' }, el('span', { class: 'chart-label' }, measure.label), ' ', el('span', { class: 'chart-unit' }, measure.unit)),
+    el(
+      'p',
+      { class: 'chart-head' },
+      el('span', { class: 'chart-label' }, measure.label),
+      ' ',
+      el('span', { class: 'chart-unit' }, measure.unit),
+      kinds.length > 0 ? el('span', { class: 'chart-key' }, `○ ${kinds.map((kind) => MISSING_WORDS[kind]).join(' · ')}`) : null,
+    ),
     svg,
     line,
   );
@@ -306,9 +309,9 @@ function niceTicks(low: number, high: number): number[] {
   return ticks;
 }
 
-function short(name: string): string {
+function short(name: string, most: number): string {
   const chars = Array.from(name);
-  return chars.length > 18 ? `${chars.slice(0, 17).join('')}…` : name;
+  return chars.length > most ? `${chars.slice(0, most - 1).join('')}…` : name;
 }
 
 function straightPath(points: [number, number][]): string {

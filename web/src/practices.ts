@@ -93,6 +93,8 @@ export interface PracticeLook {
   draw: (sit: Listed, theme: Theme) => string;
   seal: (practice: Practice) => HTMLElement;
   numbers: PracticeNumbers;
+  /** How wide the page's charts are drawn, in pixels. */
+  chartWidth: number;
 }
 
 /**
@@ -145,6 +147,7 @@ export function practicePage(
         return portraitChart(
           line(practice),
           list.filter((p) => p !== practice).map(line),
+          look.chartWidth,
         );
       },
     ),
@@ -154,6 +157,7 @@ export function practicePage(
         from: practice.sits[count - 1]!.summary.startedAt.slice(0, 10),
         to: practice.sits[0]!.summary.startedAt.slice(0, 10),
         fileOf: (startedAt: string) => practice.sits.find((sit) => sit.summary.startedAt === startedAt)?.file,
+        width: look.chartWidth,
       };
       return el(
         'div',

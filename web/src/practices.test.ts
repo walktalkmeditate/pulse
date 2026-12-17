@@ -160,6 +160,7 @@ const LOOK = {
   draw: () => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"></svg>',
   seal: () => document.createElement('canvas'),
   numbers: numbers({ weeks: [], portraits: [] }),
+  chartWidth: 860,
 };
 
 describe('a practice page', () => {
@@ -270,6 +271,16 @@ describe('a practice page', () => {
     );
     expect(element.querySelectorAll('.weeks-chart')).toHaveLength(3);
     expect(element.querySelector('.weeks-chart a.dot')?.getAttribute('href')).toBe('#/sit/2026-11-09_0640_zazen.pulse.json');
+  });
+
+  it('draws its charts at the width the page has', () => {
+    // #given
+    const list = practices(listing([sit('zazen', 9), sit('zazen', 5), sit('zazen', 2)]));
+    // #when
+    const { element } = practicePage(list, 'zazen', { ...LOOK, chartWidth: 360 });
+    // #then
+    const widths = [...element.querySelectorAll('.portrait svg, .weeks-chart svg')].map((svg) => svg.getAttribute('viewBox')?.split(' ')[2]);
+    expect(widths).toEqual(['360', '360', '360', '360']);
   });
 
   it('says why a chart could not be drawn, and draws the rest', () => {

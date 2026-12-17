@@ -66,6 +66,16 @@ describe('a practice portrait', () => {
     expect(Math.abs(heights[0]! - heights[1]!)).toBeGreaterThanOrEqual(13);
   });
 
+  it('draws at the width it is given, shortening long names on a narrow screen', () => {
+    // #given
+    const long = { ...BREATH, name: 'metta & <b>kindness</b>' };
+    // #when
+    const chart = portraitChart(ZAZEN, [long], 360);
+    // #then
+    expect(chart.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 360 250');
+    expect([...chart.querySelectorAll('text.name')].map((n) => n.textContent)).toEqual(['zazen', 'metta & <b>…']);
+  });
+
   it('waits for three sits', () => {
     // #given
     const young = { ...ZAZEN, bands: bands(() => null) };
@@ -151,7 +161,27 @@ describe('a practice over the weeks', () => {
     const chart = weeksChart(weeks, SETTLING, LOOK);
     // #then
     expect(chart.querySelectorAll('circle.missing')).toHaveLength(2);
-    expect(chart.querySelector('text.key')?.textContent).toBe('○ no settling point · too short to say');
+    expect(chart.querySelector('.chart-head .chart-key')?.textContent).toBe('○ no settling point · too short to say');
+    expect(chart.querySelector('svg text.key')).toBeNull();
+  });
+
+  it('leaves out the scale when no sit has the measure', () => {
+    // #given
+    const none: Weeks = { dots: [], line: [], missing: WEEKS.missing };
+    // #when
+    const chart = weeksChart(none, SETTLING, LOOK);
+    // #then
+    expect(chart.querySelectorAll('text.tick:not(.month), line.grid')).toHaveLength(0);
+    expect(chart.querySelectorAll('circle.missing')).toHaveLength(2);
+  });
+
+  it('draws at the width it is given, for a narrow screen', () => {
+    // #given
+    const narrow = { ...LOOK, width: 360 };
+    // #when
+    const chart = weeksChart(WEEKS, SETTLING, narrow);
+    // #then
+    expect(chart.querySelector('svg')?.getAttribute('viewBox')).toBe('0 0 360 110');
   });
 
   it('shows only dots before there are two weeks', () => {
@@ -162,7 +192,7 @@ describe('a practice over the weeks', () => {
     // #then
     expect(chart.querySelectorAll('path.week-line')).toHaveLength(0);
     expect(chart.querySelectorAll('a.dot')).toHaveLength(2);
-    expect(chart.querySelector('text.key')).toBeNull();
+    expect(chart.querySelector('.chart-key')).toBeNull();
   });
 
   it('reads the sit or the week under the pointer', () => {
@@ -188,7 +218,8 @@ describe('a practice over the weeks', () => {
     // #when
     const chart = weeksChart(weeks, SETTLING, LOOK);
     // #then
-    expect(chart.querySelector('.chart-head')?.textContent).toBe('settling minutes');
+    expect(chart.querySelector('.chart-head .chart-label')?.textContent).toBe('settling');
+    expect(chart.querySelector('.chart-head .chart-unit')?.textContent).toBe('minutes');
     expect(chart.querySelector('svg text.label')).toBeNull();
     expect([...chart.querySelectorAll('text.month')].map((t) => t.textContent)).toEqual(['Nov']);
   });
