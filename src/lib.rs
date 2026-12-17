@@ -2,14 +2,24 @@
 pub mod audio;
 pub mod beat;
 pub mod bell;
+pub mod ble;
 pub mod cli;
+pub mod commands;
 pub mod config;
 pub mod darkroom;
 pub mod device;
 pub mod diagnostics;
+pub mod help;
 pub mod journal;
 pub mod keys;
 pub mod note;
 pub mod paths;
 pub mod sit;
 pub mod store;
+
+pub async fn run(cli: cli::Cli) -> anyhow::Result<()> {
+    match cli.command {
+        cli::Command::Sit(args) => commands::sit(args).await,
+        cli::Command::Devices => commands::devices().await,
+    }
+}

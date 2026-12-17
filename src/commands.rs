@@ -1,0 +1,203 @@
+use std::fs;
+use std::io::{self, Write};
+
+use anyhow::{Context, Result, bail};
+use chrono::SecondsFormat;
+use tokio::task::JoinHandle;
+use uuid::Uuid;
+
+use crate::bell::{Bell, SilentBell};
+use crate::ble;
+use crate::cli::{BellMode, SitArgs};
+use crate::config::{load_config, load_state, resolve_sit, save_state};
+use crate::darkroom::{DarkroomView, TerminalGuard};
+use crate::diagnostics::Diagnostics;
+use crate::help;
+use crate::journal;
+use crate::keys;
+use crate::paths::Layout;
+use crate::sit::{SitOutcome, SitSetup, run_sit};
+use crate::store;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Recovery {
+    Recover,
+    Discard,
+    Later,
+}
+
+pub fn parse_recovery(answer: &str) -> Recovery {
+    match answer.trim().to_lowercase().as_str() {
+        "" | "y" | "yes" => Recovery::Recover,
+        "d" | "discard" => Recovery::Discard,
+        _ => Recovery::Later,
+    }
+}
+
+pub fn parse_choice(answer: &str, count: usize) -> Option<usize> {
+    let n: usize = answer.trim().parse().ok()?;
+    if (1..=count).contains(&n) {
+        Some(n - 1)
+    } else {
+        None
+    }
+}
+
+pub fn parse_yes(answer: &str) -> bool {
+    matches!(answer.trim().to_lowercase().as_str(), "" | "y" | "yes")
+}
+
+pub async fn sit(args: SitArgs) -> Result<()> {
+    let layout = Layout::system()?;
+    let config = load_config(&layout.config_file)?;
+    let mut state = load_state(&layout.state_file)?;
+    let settings = resolve_sit(&args, &config, &state)?;
+    recover_unfinished(&layout)?;
+
+    let id = Uuid::new_v4().to_string();
+    let mut diag = Diagnostics::open(&layout, &id, args.verbose, args.raw_log)?;
+    println!(
+        "looking for {}…",
+        state.device.as_deref().unwrap_or("your heart rate strap")
+    );
+    let link = ble::connect(state.device.as_deref()).await?;
+    if state.device.as_deref() != Some(link.info.name.as_str()) {
+        state.device = Some(link.info.name.clone());
+        save_state(&layout.state_file, &state)?;
+    }
+    let bell = make_bell(settings.bell);
+    let setup = SitSetup {
+        id,
+        settings,
+        journal_dir: layout.journal.clone(),
+        clock: now_rfc3339,
+    };
+
+    let (outcome, key_task) = {
+        let _terminal = TerminalGuard::enter().context("couldn't take over the terminal")?;
+        let (keys, key_task) = keys::spawn();
+        let mut view = DarkroomView::new();
+        let outcome = run_sit(&setup, link, keys, &mut view, bell.as_ref(), &mut diag).await;
+        (outcome, key_task)
+    };
+    report_key_task(key_task).await;
+    for failure in diag.finish() {
+        eprintln!("pulse: {failure}");
+    }
+
+    match outcome? {
+        SitOutcome::Quit => println!("no sit recorded."),
+        SitOutcome::Saved {
+            journal,
+            ended_at,
+            note,
+        } => {
+            let saved = store::finalize(&journal, &layout.sits, Some(ended_at), note)?;
+            state.last_practice = Some(setup.settings.practice.clone());
+            save_state(&layout.state_file, &state)?;
+            println!("saved {}", saved.display());
+        }
+    }
+    Ok(())
+}
+
+pub async fn devices() -> Result<()> {
+    let layout = Layout::system()?;
+    let mut state = load_state(&layout.state_file)?;
+    println!(
+        "scanning for heart rate straps for {} seconds. make sure yours is on and damp…",
+        ble::SCAN_TIMEOUT.as_secs()
+    );
+    let names = ble::scan(ble::SCAN_TIMEOUT).await?;
+    if names.is_empty() {
+        bail!("{}", help::not_found(None));
+    }
+    let chosen = if names.len() == 1 {
+        if !parse_yes(&ask(&format!("found {}. remember it? [Y/n]: ", names[0]))?) {
+            println!("nothing changed.");
+            return Ok(());
+        }
+        0
+    } else {
+        for (i, name) in names.iter().enumerate() {
+            println!("  {}. {name}", i + 1);
+        }
+        let answer = ask(&format!("which one? [1-{}]: ", names.len()))?;
+        parse_choice(&answer, names.len())
+            .with_context(|| format!("{:?} isn't one of the listed straps", answer.trim()))?
+    };
+    state.device = Some(names[chosen].clone());
+    save_state(&layout.state_file, &state)?;
+    println!("pulse will use {} from now on.", names[chosen]);
+    Ok(())
+}
+
+fn recover_unfinished(layout: &Layout) -> Result<()> {
+    for path in journal::unfinished(&layout.journal)? {
+        let header = match journal::read(&path) {
+            Ok((header, _)) => header,
+            Err(err) => {
+                eprintln!("pulse: skipping an unreadable unfinished sit: {err:#}");
+                continue;
+            }
+        };
+        let prompt = format!(
+            "found an unfinished {} sit from {}. recover it? [Y]es / [d]iscard / [l]ater: ",
+            header.practice, header.started_at
+        );
+        match parse_recovery(&ask(&prompt)?) {
+            Recovery::Recover => {
+                let saved = store::finalize(&path, &layout.sits, None, None)?;
+                println!("recovered {}", saved.display());
+            }
+            Recovery::Discard => fs::remove_file(&path)
+                .with_context(|| format!("couldn't remove {}", path.display()))?,
+            Recovery::Later => {}
+        }
+    }
+    Ok(())
+}
+
+fn ask(prompt: &str) -> io::Result<String> {
+    print!("{prompt}");
+    io::stdout().flush()?;
+    let mut answer = String::new();
+    io::stdin().read_line(&mut answer)?;
+    Ok(answer)
+}
+
+fn make_bell(mode: BellMode) -> Box<dyn Bell> {
+    match mode {
+        BellMode::Off => Box::new(SilentBell),
+        BellMode::Plain => open_audio_bell().unwrap_or_else(|| {
+            eprintln!("pulse: no audio output found, so the bells will be silent.");
+            Box::new(SilentBell)
+        }),
+    }
+}
+
+#[cfg(feature = "audio")]
+fn open_audio_bell() -> Option<Box<dyn Bell>> {
+    crate::audio::CpalBell::try_open().map(|bell| Box::new(bell) as Box<dyn Bell>)
+}
+
+#[cfg(not(feature = "audio"))]
+fn open_audio_bell() -> Option<Box<dyn Bell>> {
+    None
+}
+
+async fn report_key_task(task: JoinHandle<io::Result<()>>) {
+    if !task.is_finished() {
+        task.abort();
+        return;
+    }
+    match task.await {
+        Ok(Ok(())) => {}
+        Ok(Err(err)) => eprintln!("pulse: keyboard input failed: {err}"),
+        Err(err) => eprintln!("pulse: the keyboard reader stopped: {err}"),
+    }
+}
+
+fn now_rfc3339() -> String {
+    chrono::Local::now().to_rfc3339_opts(SecondsFormat::Secs, false)
+}
