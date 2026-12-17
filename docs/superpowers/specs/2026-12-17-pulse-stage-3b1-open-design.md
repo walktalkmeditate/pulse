@@ -155,7 +155,7 @@ PNGs are drawn by loading the SVG as an image from a `blob:` URL into a canvas.
 | `POST /api/sits/<file>/trash` | Moves `sits/<file>` to `trash/<file>` (the `trash` folder sits beside `sits`, created when needed). If the trash already holds that name, the moved file gets a unique name. Returns `{ trashed: <name> }`. |
 | `POST /api/trash/<name>/restore` | Moves `trash/<name>` back into `sits/`, under a unique name if one is taken. `<name>` must be a file currently in `trash/`, under the same name rules as above. Returns `{ restored: <file> }`. |
 
-**Assets.** `rust-embed` with `#[folder = "web/dist/"]` and `#[allow_missing = true]`. `/` serves `index.html`; other paths serve the matching asset with its MIME type (`.wasm` as `application/wasm`); anything else is 404. If the binary holds no assets, `pulse open` exits with "this pulse was built without its dashboard. Build it with `npm run build` in web/, then rebuild pulse."
+**Assets.** `rust-embed` with `#[folder = "web/dist/"]` and `#[allow_missing = true]`. `/` serves `index.html`; other paths serve the matching asset with its MIME type (`.wasm` as `application/wasm`); anything else is 404. Release builds embed `web/dist` at compile time, so a build script tells cargo to rerun them whenever `web/dist` changes; building the web app and then pulse picks up the new dashboard. If the binary holds no assets, `pulse open` exits with "this pulse was built without its dashboard. Build it with `npm run build` in web/, then rebuild pulse."
 
 **New dependencies:** `axum`, `rust-embed`, `webbrowser`, `getrandom`; `tower` and `http-body-util` for tests.
 
