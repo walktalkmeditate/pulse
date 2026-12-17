@@ -16,6 +16,7 @@ pub mod index;
 pub mod journal;
 pub mod keys;
 pub mod note;
+pub mod open;
 pub mod painter;
 pub mod paths;
 pub mod report;
