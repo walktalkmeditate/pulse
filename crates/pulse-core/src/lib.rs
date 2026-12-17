@@ -2,6 +2,7 @@
 //! or Bluetooth, so it compiles for both the native CLI and wasm32.
 
 pub mod analysis;
+pub mod closely;
 pub mod draw;
 pub mod error;
 pub mod frame;
