@@ -5,14 +5,21 @@ import '@fontsource/lato/700.css';
 import './style.css';
 
 import { el } from './dom';
+import { downloadName, type Kind, saveFile, sealPng } from './downloads';
+import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
-import { sitPage } from './sit';
-import { FolderStore, type SessionStore, StoreError } from './store';
-import { chosenTheme, otherTheme, type Theme, THEME_KEY } from './theme';
+import { legendText, metaLine, sitPage } from './sit';
+import { FolderStore, type SessionStore } from './store';
+import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
 import { captureToken } from './token';
+import { type Feedback, trashWithUndo } from './trash';
+import type { Opened } from './types';
 import { wallPage } from './wall';
-import { loadCore, open, sealPicture } from './wasm';
+import { hankoPicture, loadCore, open, plotterPicture, sealPicture } from './wasm';
+import { wordsPng } from './words';
+
+const TOAST_MS = 8000;
 
 interface Page {
   store: SessionStore;
@@ -23,11 +30,11 @@ interface Page {
 async function boot(): Promise<void> {
   const { token, route } = captureToken(location.hash, localStorage);
   if (location.hash !== route) history.replaceState(null, '', route);
-  const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches;
+  const system = matchMedia('(prefers-color-scheme: dark)');
   const saved = localStorage.getItem(HEMISPHERE_KEY);
   const page: Page = {
     store: new FolderStore(token),
-    theme: chosenTheme(localStorage.getItem(THEME_KEY), prefersDark),
+    theme: chosenTheme(localStorage.getItem(THEME_KEY), system.matches),
     hemisphere:
       saved === 'north' || saved === 'south'
         ? saved
@@ -35,6 +42,13 @@ async function boot(): Promise<void> {
   };
   await loadCore();
   addEventListener('hashchange', () => void render(page));
+  system.addEventListener('change', () => {
+    const theme = chosenTheme(localStorage.getItem(THEME_KEY), system.matches);
+    if (theme !== page.theme) {
+      page.theme = theme;
+      void render(page);
+    }
+  });
   await render(page);
 }
 
@@ -55,16 +69,91 @@ async function render(page: Page): Promise<void> {
         }),
       );
     } else {
-      const opened = open(await page.store.get(route.file));
+      const session = await page.store.get(route.file);
+      const opened = open(session);
+      await document.fonts.load(`italic 100px ${LEGEND_FONT}`);
+      const measure = measurer();
       main.append(
         el('a', { class: 'back', href: '#/' }, '← all sits'),
-        sitPage(opened, { theme: page.theme, draw: (o, theme) => sealPicture(o.seal, theme) }),
+        sitPage(
+          opened,
+          { theme: page.theme, draw: (o, theme) => sealPicture(o.seal, theme), measure },
+          {
+            download: (kind) => void download(kind, opened, page.theme, measure).catch(failed),
+            downloadSession: () => saveFile(new Blob([session], { type: 'application/json' }), route.file),
+            remove: () => void trashWithUndo(page.store, route.file, feedback(page)),
+          },
+        ),
       );
     }
   } catch (err) {
-    const message = err instanceof StoreError || err instanceof Error ? err.message : String(err);
-    main.append(el('p', { class: 'notice' }, message), el('a', { class: 'back', href: '#/' }, '← all sits'));
+    main.append(el('p', { class: 'notice' }, message(err)), el('a', { class: 'back', href: '#/' }, '← all sits'));
   }
+}
+
+function measurer(): (text: string) => number {
+  const context = document.createElement('canvas').getContext('2d')!;
+  context.font = `italic 100px ${LEGEND_FONT}`;
+  return (text) => (context.measureText(text).width / 100) * LEGEND_FONT_SIZE;
+}
+
+async function download(kind: Kind, opened: Opened, theme: Theme, measure: (text: string) => number): Promise<void> {
+  const { summary, seal } = opened;
+  const name = (extension: string) => downloadName(summary.startedAt, summary.practice, kind, extension);
+  if (kind === 'seal') {
+    saveFile(await sealPng(sealPicture(seal, theme), 2048, PAPER[theme]), name('png'));
+  } else if (kind === 'hanko') {
+    saveFile(await sealPng(hankoPicture(seal), 1024, null), name('png'));
+  } else if (kind === 'plotter') {
+    saveFile(new Blob([plotterPicture(seal)], { type: 'image/svg+xml' }), name('svg'));
+  } else {
+    await document.fonts.load('700 30px Lato');
+    const svg = sealPicture(seal, theme);
+    const words = await wordsPng({
+      seal: svg,
+      legend: opened.legend,
+      legendText: legendText(opened, measure),
+      meta: metaLine(summary.startedAt, summary.practice, summary.durationSecs),
+      note: seal.caption.note ?? '',
+      paper: PAPER[theme],
+      ink: svg.match(/stroke="(#[0-9a-f]{6})"/)?.[1] ?? TEXT[theme],
+      text: TEXT[theme],
+    });
+    saveFile(words, name('png'));
+  }
+}
+
+function feedback(page: Page): Feedback {
+  return {
+    show: toast,
+    goTo: (hash) => {
+      if (location.hash === hash) void render(page);
+      else location.hash = hash;
+    },
+  };
+}
+
+function toast(text: string, undo?: () => Promise<void>): void {
+  document.querySelector('.toast')?.remove();
+  const note = el('div', { class: 'toast', role: 'status' }, text);
+  if (undo) {
+    const button = el('button', { class: 'link', type: 'button' }, 'undo');
+    button.addEventListener('click', () => {
+      note.remove();
+      void undo();
+    });
+    note.append(' · ', button);
+  }
+  document.body.append(note);
+  setTimeout(() => note.remove(), TOAST_MS);
+}
+
+function failed(err: unknown): void {
+  toast(message(err));
+}
+
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
 }
 
 function header(page: Page): HTMLElement {
