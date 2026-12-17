@@ -15,7 +15,17 @@ function listed(practice: string): Listed {
   } as unknown as Listed;
 }
 
-const LOOK = { theme: 'dark' as const, draw: () => SVG, measure: (text: string) => text.length * 0.01 };
+const PICTURE = { svg: SVG, scale: { from: 0, to: 600, left: 0, right: 1 } };
+const LOOK = {
+  theme: 'dark' as const,
+  draw: () => SVG,
+  measure: (text: string) => text.length * 0.01,
+  closely: {
+    draw: { inkScroll: () => PICTURE, braid: () => PICTURE, cloud: () => ({ svg: SVG, range: null }) },
+    stretch: null,
+    chose: () => {},
+  },
+};
 const ACTIONS = { download: () => {}, downloadSession: () => {}, remove: async () => {} };
 
 function opened(note: string | null): Opened {
@@ -24,6 +34,8 @@ function opened(note: string | null): Opened {
     rows: [{ label: 'movement', value: '<i>1 moment</i>', explanation: '' }],
     seal: { practice: 'zazen', startAngle: 0, caption: { minutes: 20, practice: 'zazen', startedAt: '', note } },
     legend: { radius: 0.494, start: 0, sweep: 6 },
+    rings: [{ radius: 0.392, reach: 0.02, from: 0, to: 600 }],
+    reading: { duration: 600, ringSecs: 600, heart: [], breaths: [], settling: null },
   } as unknown as Opened;
 }
 

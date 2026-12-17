@@ -237,6 +237,138 @@ table.rows .why {
   color: var(--quiet);
 }
 
+.cover svg {
+  cursor: pointer;
+}
+
+.picture-line {
+  min-height: 1.5em;
+  margin: 2px 0 4px;
+  font-size: 12px;
+  color: var(--quiet);
+  font-variant-numeric: tabular-nums;
+}
+
+.closely {
+  text-align: left;
+  margin: 12px 0 8px;
+}
+
+.closely-part {
+  margin: 26px 0 4px;
+}
+
+.sentence {
+  font-family: var(--display);
+  font-size: 17px;
+  line-height: 1.35;
+  margin: 0 0 10px;
+}
+
+.stretch-buttons {
+  font-size: 13px;
+  margin: 0;
+}
+
+button.stretch {
+  text-decoration: none;
+  padding: 3px 7px;
+  border-radius: 4px;
+}
+
+button.stretch[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--line);
+}
+
+.stretch-buttons .unit {
+  color: var(--quiet);
+  font-size: 12px;
+  margin-left: 2px;
+}
+
+.ink-scroll {
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+
+.ink-scroll-picture svg,
+.braid-picture svg,
+.cloud-picture svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ticks {
+  position: relative;
+  height: 16px;
+  font-size: 10px;
+  color: var(--quiet);
+}
+
+.ticks span {
+  position: absolute;
+  top: 2px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.ticks span.first {
+  transform: none;
+}
+
+.ticks span.last {
+  transform: translateX(-100%);
+}
+
+.braid {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.braid-inner {
+  position: relative;
+}
+
+.cloud-part {
+  display: grid;
+  grid-template-columns: minmax(0, 280px) 1fr;
+  gap: 20px;
+  align-items: start;
+}
+
+.cloud {
+  aspect-ratio: 1;
+  border-left: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.cloud-range {
+  font-size: 11px;
+  color: var(--quiet);
+  margin: 4px 0 0;
+}
+
+.notice.small {
+  font-size: 15px;
+  margin: 8px 0;
+}
+
+@media (max-width: 560px) {
+  .cloud-part {
+    grid-template-columns: 1fr;
+  }
+
+  .cloud-part .sentence {
+    order: -1;
+  }
+
+  .cloud-square {
+    max-width: 320px;
+  }
+}
+
 .toast {
   position: fixed;
   left: 50%;

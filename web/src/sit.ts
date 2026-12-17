@@ -1,3 +1,4 @@
+import { type Closely, readClosely } from './closely';
 import { el, picture } from './dom';
 import type { Kind } from './downloads';
 import { fitLegend, LEGEND_FONT, LEGEND_FONT_SIZE, legendPath } from './legend';
@@ -34,6 +35,7 @@ export interface SitLook {
   theme: Theme;
   draw: (opened: Opened, theme: Theme) => string;
   measure: (text: string) => number;
+  closely: Closely;
 }
 
 export interface SitActions {
@@ -53,12 +55,15 @@ export function sitPage(opened: Opened, look: SitLook, actions: SitActions): HTM
   const { summary, seal } = opened;
   const cover = picture(look.draw(opened, look.theme), 'cover');
   addLegend(cover, opened.legend, legendText(opened, look.measure));
+  const { coverLine, section } = readClosely(opened, cover, look.closely);
   return el(
     'article',
     { class: 'sit-page' },
     cover,
+    coverLine,
     el('p', { class: 'meta' }, metaLine(summary.startedAt, summary.practice, summary.durationSecs)),
     seal.caption.note ? el('p', { class: 'note' }, seal.caption.note) : null,
+    section,
     details(opened.rows),
     keep(actions),
   );

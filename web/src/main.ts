@@ -12,13 +12,23 @@ import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
 import { legendText, metaLine, sitPage } from './sit';
 import { cantStart } from './start';
+import type { Stretch } from './stretch';
 import { FolderStore, type SessionStore } from './store';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
 import { captureToken } from './token';
 import { type Feedback, trashWithUndo } from './trash';
 import type { Opened } from './types';
 import { KeptWall, wallPage } from './wall';
-import { hankoPicture, loadCore, open, plotterPicture, sealPicture } from './wasm';
+import {
+  braidPicture,
+  cloudPicture,
+  hankoPicture,
+  inkScrollPicture,
+  loadCore,
+  open,
+  plotterPicture,
+  sealPicture,
+} from './wasm';
 import { wordsPng } from './words';
 
 const TOAST_MS = 8000;
@@ -29,6 +39,16 @@ interface Page {
   hemisphere: Hemisphere;
   kept: KeptWall;
   showing: { element: HTMLElement; look: string } | null;
+  sit: OpenedSit | null;
+}
+
+/** The sit on the page, kept so a new theme or stretch never analyzes it again. */
+interface OpenedSit {
+  file: string;
+  session: string;
+  opened: Opened;
+  reading: string;
+  stretch: Stretch | null;
 }
 
 async function boot(): Promise<void> {
@@ -45,6 +65,7 @@ async function boot(): Promise<void> {
         : guessHemisphere(Intl.DateTimeFormat().resolvedOptions().timeZone),
     kept: new KeptWall(),
     showing: null,
+    sit: null,
   };
   document.documentElement.dataset.theme = page.theme;
   await loadCore();
@@ -71,6 +92,7 @@ async function render(page: Page): Promise<void> {
   const route = parseRoute(location.hash);
   try {
     if (route.page === 'wall') {
+      page.sit = null;
       const look = `${page.theme}|${page.hemisphere}`;
       const kept = page.kept.take(look);
       const wall =
@@ -84,18 +106,33 @@ async function render(page: Page): Promise<void> {
       page.showing = { element: wall, look };
       scrollTo(0, kept?.scrollY ?? 0);
     } else {
-      scrollTo(0, 0);
-      const session = await page.store.get(route.file);
-      const opened = open(session);
+      if (page.sit?.file !== route.file) scrollTo(0, 0);
+      const sit = await openedSit(page, route.file);
+      const { opened, session } = sit;
+      const practice = opened.summary.practice;
+      const theme = page.theme;
       await document.fonts.load(`italic 100px ${LEGEND_FONT}`);
       const measure = measurer();
       main.append(
         el('a', { class: 'back', href: '#/' }, '← all sits'),
         sitPage(
           opened,
-          { theme: page.theme, draw: (o, theme) => sealPicture(o.seal, theme), measure },
           {
-            download: (kind) => void download(kind, opened, page.theme, measure).catch(failed),
+            theme,
+            draw: (o, t) => sealPicture(o.seal, t),
+            measure,
+            closely: {
+              draw: {
+                inkScroll: () => inkScrollPicture(sit.reading, practice, theme),
+                braid: (stretch) => braidPicture(sit.reading, practice, theme, stretch),
+                cloud: (stretch) => cloudPicture(sit.reading, practice, theme, stretch),
+              },
+              stretch: sit.stretch,
+              chose: (stretch) => (sit.stretch = stretch),
+            },
+          },
+          {
+            download: (kind) => void download(kind, opened, theme, measure).catch(failed),
             downloadSession: () => saveFile(new Blob([session], { type: 'application/json' }), route.file),
             remove: () => trashWithUndo(page.store, route.file, feedback(page)),
           },
@@ -106,6 +143,14 @@ async function render(page: Page): Promise<void> {
     main.append(el('p', { class: 'notice' }, ...prose(message(err))));
     if (route.page === 'sit') main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
   }
+}
+
+async function openedSit(page: Page, file: string): Promise<OpenedSit> {
+  if (page.sit?.file === file) return page.sit;
+  const session = await page.store.get(file);
+  const opened = open(session);
+  page.sit = { file, session, opened, reading: JSON.stringify(opened.reading), stretch: null };
+  return page.sit;
 }
 
 function measurer(): (text: string) => number {

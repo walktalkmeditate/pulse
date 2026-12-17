@@ -1,6 +1,7 @@
-import init, { hankoSvg, openSit, plotterSvg, sealSvg } from './wasm/pulse_wasm.js';
+import init, { braidSvg, hankoSvg, inkScrollSvg, openSit, plotterSvg, poincareSvg, sealSvg } from './wasm/pulse_wasm.js';
+import type { Stretch } from './stretch';
 import type { Theme } from './theme';
-import type { Opened, Seal } from './types';
+import type { Cloud, Opened, Picture, Seal } from './types';
 
 export function loadCore(): Promise<unknown> {
   return init();
@@ -20,4 +21,17 @@ export function plotterPicture(seal: Seal): string {
 
 export function hankoPicture(seal: Seal): string {
   return hankoSvg(JSON.stringify(seal));
+}
+
+/** `reading` is the opened sit's reading as JSON, kept so it isn't serialized for every picture. */
+export function inkScrollPicture(reading: string, practice: string, theme: Theme): Picture {
+  return JSON.parse(inkScrollSvg(reading, practice, theme));
+}
+
+export function braidPicture(reading: string, practice: string, theme: Theme, stretch: Stretch): Picture {
+  return JSON.parse(braidSvg(reading, practice, theme, stretch.from, stretch.to));
+}
+
+export function cloudPicture(reading: string, practice: string, theme: Theme, stretch: Stretch): Cloud {
+  return JSON.parse(poincareSvg(reading, practice, theme, stretch.from, stretch.to));
 }
