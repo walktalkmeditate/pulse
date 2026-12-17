@@ -2,7 +2,7 @@ use std::fs::{self, File};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 
-use anyhow::{Context, Result};
+use anyhow::{Context, Result, bail};
 use chrono::{DateTime, SecondsFormat, TimeDelta};
 use pulse_core::journal::{Entry, assemble, last_at};
 use pulse_core::session::{Session, file_name};
@@ -23,6 +23,64 @@ pub fn save(sits_dir: &Path, session: &Session) -> Result<PathBuf> {
         .with_context(|| format!("couldn't move the sit into {}", target.display()))?;
     sync_dir(sits_dir).with_context(|| format!("couldn't save {}", sits_dir.display()))?;
     Ok(target)
+}
+
+/// Moves a sit out of the sits folder into the trash, under a unique name.
+/// Nothing is ever erased; returns the name it has in the trash.
+pub fn trash(sits_dir: &Path, trash_dir: &Path, file: &str) -> Result<String> {
+    move_sit(sits_dir, trash_dir, file)
+}
+
+/// Moves a sit back from the trash, under a unique name; returns its new name.
+pub fn restore(trash_dir: &Path, sits_dir: &Path, name: &str) -> Result<String> {
+    move_sit(trash_dir, sits_dir, name)
+}
+
+pub fn trashed(trash_dir: &Path) -> Result<Vec<String>> {
+    let listing = match fs::read_dir(trash_dir) {
+        Ok(listing) => listing,
+        Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(err) => {
+            return Err(err).with_context(|| format!("couldn't list {}", trash_dir.display()));
+        }
+    };
+    let mut names = Vec::new();
+    for entry in listing {
+        let entry = entry.with_context(|| format!("couldn't list {}", trash_dir.display()))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if plain_session_name(&name) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+fn move_sit(from_dir: &Path, to_dir: &Path, name: &str) -> Result<String> {
+    if !plain_session_name(name) {
+        bail!("{name:?} isn't the name of a sit");
+    }
+    let from = from_dir.join(name);
+    if !from.is_file() {
+        bail!("no sit called {name} in {}", from_dir.display());
+    }
+    fs::create_dir_all(to_dir).with_context(|| format!("couldn't create {}", to_dir.display()))?;
+    let to = unique_path(to_dir, name);
+    fs::rename(&from, &to)
+        .with_context(|| format!("couldn't move {} to {}", from.display(), to.display()))?;
+    sync_dir(to_dir).with_context(|| format!("couldn't save {}", to_dir.display()))?;
+    sync_dir(from_dir).with_context(|| format!("couldn't save {}", from_dir.display()))?;
+    Ok(to
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default())
+}
+
+fn plain_session_name(name: &str) -> bool {
+    name.ends_with(".pulse.json")
+        && !name.starts_with('.')
+        && !name.contains(['/', '\\'])
+        && !name.contains("..")
 }
 
 fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
