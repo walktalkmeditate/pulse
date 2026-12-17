@@ -5895,6 +5895,7 @@ These steps need the H10 and can't run in CI. Do each one and note the result in
 6. Open the saved file: it has `heartRate` samples about once a second, `ecg.frames`, `accelerometer.frames`, and `bell` / `closing-bell` events. If `accelerometer.frames` is empty and the log in `~/.local/share/pulse/logs/` says "compressed PMD frame for measurement 2", stop and report: the H10 sends compressed accelerometer frames, and a task to decode Polar's delta frames (online measurement doc §4.3.2) must come before Task 12.
 7. Start `cargo run -- sit`, press Enter, then close the terminal window. Open a new one and run `cargo run -- sit`: it offers to recover the sit; answer `y` and check the recovered file.
 8. Take the strap off mid-sit for 20 seconds and put it back: the saved file has `contact-lost` and `contact-restored` events and the screen never showed a message.
+9. Mid-sit, turn the Mac's Bluetooth off for 10 seconds (or walk out of range) and back on: the saved file has `disconnected` then `reconnected` events, `heartRate` samples continue after `reconnected`, and with `--verbose` the log shows any failed reconnect attempts.
 
 - [ ] **Step 6: Commit**
 

@@ -8,7 +8,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Goal**: `pulse devices` remembers a strap. `pulse sit` records a real H10 sit (heartbeats, ECG, accelerometer, events) to a `.pulse.json` file, using the Darkroom screen (a dot beating with your heart), plain bells, crash recovery, and `--raw-log` capture.
 **Success Criteria**: A 20-minute sit with the real strap produces a valid session file with all three streams and both bells. Killing the terminal mid-sit and running `pulse sit` again offers recovery. CI is green on Linux, macOS, and the wasm build of the core.
 **Tests**: Decoder tests (heart rate, PMD control, PMD frames). Session and journal round trips. Sit engine phase tests. End-to-end fake-strap test. Real-H10 fixture test.
-**Status**: Not Started
+**Status**: In Progress (Tasks 1–11 built on branch `stage-1-record`; real-strap checks and the Task 12 fixture are pending)
 **Plan**: `docs/superpowers/plans/2026-12-16-pulse-stage-1-record.md`
 
 ## Stage 2: Analysis
