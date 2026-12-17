@@ -64,6 +64,8 @@ pub struct SceneState {
     opened_at: Option<f64>,
     closed_at: Option<f64>,
     disconnected_at: Option<f64>,
+    settled_drift: f64,
+    recovery: Option<(f64, f64)>,
 }
 
 impl SceneState {
@@ -78,6 +80,8 @@ impl SceneState {
             opened_at: None,
             closed_at: None,
             disconnected_at: None,
+            settled_drift: 0.0,
+            recovery: None,
         }
     }
 
@@ -104,6 +108,19 @@ impl SceneState {
     }
 
     pub fn raw_beat(&mut self, at: f64) {
+        let Some(last) = self.last_raw_beat else {
+            self.disconnected_at = None;
+            self.last_raw_beat = Some(at);
+            return;
+        };
+        if at <= last {
+            return;
+        }
+        if let Some(since) = self.lost_since(at) {
+            self.settled_drift += drift(since, at);
+            self.recovery = Some((at, relaxation(since, at)));
+        }
+        self.disconnected_at = None;
         self.last_raw_beat = Some(at);
     }
 
@@ -118,8 +135,8 @@ impl SceneState {
         }
     }
 
-    pub fn signal(&mut self, at: f64, live: bool) {
-        self.disconnected_at = if live { None } else { Some(at) };
+    pub fn disconnected(&mut self, at: f64) {
+        self.disconnected_at.get_or_insert(at);
     }
 
     pub fn seal_so_far(&self, now: f64) -> Seal {
@@ -229,14 +246,21 @@ impl SceneState {
         let full = motion == Motion::Full;
         let swell = self.swell(motion);
         let lost_since = self.lost_since(now);
-        let relax = lost_since.map_or(0.0, |since| ((now - since) / RELAX_SECS).clamp(0.0, 1.0));
+        let relax = match (lost_since, self.recovery) {
+            (Some(since), _) => relaxation(since, now),
+            (None, Some((at, level))) => {
+                level * (1.0 - ease(((now - at) / RELAX_SECS).clamp(0.0, 1.0)))
+            }
+            (None, None) => 0.0,
+        };
         let pop = match (full, self.last_raw_beat, lost_since) {
             (true, Some(beat), None) if now >= beat => (-(now - beat) / POP_SECS).exp(),
             _ => 0.0,
         };
-        let drift = match (full, lost_since) {
-            (true, Some(since)) => (now - since).max(0.0) * DRIFT_PER_SEC,
-            _ => 0.0,
+        let drift = if full {
+            self.settled_drift + lost_since.map_or(0.0, |since| drift(since, now))
+        } else {
+            0.0
         };
         let base = self.base(swell);
         let mut shapes = vec![Shape::Band {
@@ -282,12 +306,13 @@ impl SceneState {
     }
 
     fn lost_since(&self, now: f64) -> Option<f64> {
-        if let Some(at) = self.disconnected_at {
-            return Some(at);
-        }
         let quiet_from =
             self.last_raw_beat.unwrap_or(self.opened_at.unwrap_or(0.0)) + QUIET_AFTER_SECS;
-        (now > quiet_from).then_some(quiet_from)
+        let quiet = (now > quiet_from).then_some(quiet_from);
+        match (self.disconnected_at, quiet) {
+            (Some(at), Some(from)) => Some(at.min(from)),
+            (at, from) => at.or(from),
+        }
     }
 }
 
@@ -299,6 +324,14 @@ fn faint_circle() -> Shape {
         width: 1.0 / 400.0,
         alpha: 0.25,
     }
+}
+
+fn relaxation(since: f64, now: f64) -> f64 {
+    ((now - since) / RELAX_SECS).clamp(0.0, 1.0)
+}
+
+fn drift(since: f64, now: f64) -> f64 {
+    (now - since).max(0.0) * DRIFT_PER_SEC
 }
 
 fn handover(live: &Drawing, finished: &Drawing, fade: f64) -> Drawing {

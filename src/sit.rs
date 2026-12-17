@@ -215,12 +215,10 @@ pub async fn run_sit(
                             let outputs = analyze_entry(analyzer, &entry);
                             scene.push(scene_now, &outputs);
                         }
-                        if let Entry::Event(event) = &entry {
-                            match event.kind {
-                                EventKind::Disconnected => scene.signal(scene_now, false),
-                                EventKind::Reconnected => scene.signal(scene_now, true),
-                                _ => {}
-                            }
+                        if let Entry::Event(event) = &entry
+                            && event.kind == EventKind::Disconnected
+                        {
+                            scene.disconnected(scene_now);
                         }
                     }
                     Action::Beats(rr_ms) => beats.push(now, &rr_ms),

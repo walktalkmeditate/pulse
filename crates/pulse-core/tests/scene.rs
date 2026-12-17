@@ -231,10 +231,82 @@ fn when_the_signal_is_lost_the_lines_relax_and_drift() {
     assert_ne!(quiet[0].0, later[0].0, "the corona drifts on its own");
     let mut disconnected = corona();
     let end = beats(&mut disconnected, 3.0, &[900.0, 1100.0, 900.0, 1100.0]);
-    disconnected.signal(end + 0.1, false);
+    disconnected.disconnected(end + 0.1);
     let relaxed = lines(&disconnected.frame(end + 2.2, Motion::Full));
     assert!(
         relaxed
+            .iter()
+            .all(|line| (length(line) - 0.012).abs() < 1e-9)
+    );
+}
+
+fn starts(drawing: &Drawing) -> Vec<(f64, f64)> {
+    lines(drawing).iter().map(|line| line.0).collect()
+}
+
+fn farthest(a: &[(f64, f64)], b: &[(f64, f64)]) -> f64 {
+    assert_eq!(a.len(), b.len());
+    a.iter()
+        .zip(b)
+        .map(|(p, q)| (p.0 - q.0).hypot(p.1 - q.1))
+        .fold(0.0, f64::max)
+}
+
+fn lost_for_five_seconds() -> (SceneState, f64) {
+    let mut scene = corona();
+    let end = beats(
+        &mut scene,
+        3.0,
+        &[900.0, 1100.0, 900.0, 1100.0, 900.0, 1100.0],
+    );
+    (scene, end + 3.0 + 5.0)
+}
+
+#[test]
+fn when_the_heart_returns_the_lines_grow_back_gently() {
+    let (mut scene, back) = lost_for_five_seconds();
+    scene.raw_beat(back);
+    let just_after = lines(&scene.frame(back + 0.05, Motion::Reduced));
+    assert!(
+        just_after.iter().all(|line| length(line) < 0.012 + 0.003),
+        "the lines sprang back in one frame"
+    );
+    let settled = lines(&scene.frame(back + 2.5, Motion::Reduced));
+    assert!(settled.iter().any(|line| length(line) > 0.03));
+}
+
+#[test]
+fn when_the_heart_returns_the_corona_stays_where_it_drifted() {
+    let (mut scene, back) = lost_for_five_seconds();
+    let drifted = starts(&scene.frame(back - 0.01, Motion::Full));
+    scene.raw_beat(back);
+    let returned = starts(&scene.frame(back + 0.05, Motion::Full));
+    assert!(farthest(&drifted, &returned) < 0.002);
+}
+
+#[test]
+fn a_disconnect_lasts_until_the_heart_returns() {
+    let mut scene = corona();
+    let end = beats(&mut scene, 3.0, &[900.0, 1100.0, 900.0, 1100.0]);
+    scene.disconnected(end + 0.1);
+    let back = end + 9.0;
+    let drifted = starts(&scene.frame(back - 0.01, Motion::Full));
+    scene.raw_beat(back);
+    let returned = starts(&scene.frame(back + 0.05, Motion::Full));
+    assert!(farthest(&drifted, &returned) < 0.002);
+    let settled = lines(&scene.frame(back + 2.5, Motion::Reduced));
+    assert!(settled.iter().any(|line| length(line) > 0.03));
+}
+
+#[test]
+fn a_disconnect_during_a_quiet_spell_continues_it() {
+    let (mut scene, later) = lost_for_five_seconds();
+    let quiet = scene.frame(later, Motion::Full);
+    scene.disconnected(later);
+    let disconnected = scene.frame(later + 0.05, Motion::Full);
+    assert!(farthest(&starts(&quiet), &starts(&disconnected)) < 0.002);
+    assert!(
+        lines(&disconnected)
             .iter()
             .all(|line| (length(line) - 0.012).abs() < 1e-9)
     );
