@@ -12,6 +12,7 @@ use pulse_core::seal::{Seal, SealInput};
 use pulse_core::session::Session;
 
 use crate::index::Listing;
+use crate::report::sit_length;
 use crate::term::caps::Caps;
 use crate::term::{Placement, Region, picture, pixel_size};
 
@@ -19,7 +20,7 @@ pub const TILE_COLS: u16 = 18;
 const TILE_ROWS: u16 = TILE_COLS / 2;
 const GAP: u16 = 2;
 const WALL_EDGE: usize = 4096;
-pub const SUMMARY_COLS: u16 = 24;
+const SUMMARY_COLS: u16 = 24;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Tile {
@@ -48,8 +49,9 @@ pub fn tile(session: &Session) -> Tile {
     let seal = Seal::build(&SealInput::from_analysis(session, &analyze(session)));
     let date = short_date(&session.started_at);
     let line = format!(
-        "{date}  {}  {} min",
-        seal.caption.practice, seal.caption.minutes
+        "{date}  {}  {}",
+        seal.caption.practice,
+        sit_length(seal.caption.minutes)
     );
     Tile { seal, date, line }
 }
@@ -104,6 +106,10 @@ pub fn render(caps: &Caps, tiles: &[Tile], width: u16) -> String {
         out.push_str("\r\n\r\n");
     }
     out
+}
+
+pub fn summary_cols(width: u16) -> u16 {
+    (SUMMARY_COLS.min(width) / 2 * 2).max(2)
 }
 
 pub fn still(caps: &Caps, seal: &Seal, cols: u16) -> String {

@@ -159,17 +159,20 @@ pub fn details(session: &Session, summary: &Summary) -> Vec<String> {
 }
 
 pub fn seal_caption(caption: &Caption) -> String {
-    let length = if caption.minutes == 0 {
-        "<1 min".to_string()
-    } else {
-        format!("{} min", caption.minutes)
-    };
     format!(
         "{} · {} · {}",
         caption.practice,
         long_date(&caption.started_at),
-        length
+        sit_length(caption.minutes)
     )
+}
+
+pub fn sit_length(minutes: u32) -> String {
+    if minutes == 0 {
+        "<1 min".to_string()
+    } else {
+        format!("{minutes} min")
+    }
 }
 
 fn minutes(secs: f64) -> String {

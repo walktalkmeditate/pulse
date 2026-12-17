@@ -160,9 +160,14 @@ pub fn summary(args: SummaryArgs) -> Result<()> {
     let analysis = analyze(&session);
     if io::stdout().is_terminal() {
         let tile = wall::tile(&session);
+        let width = crossterm::terminal::size().map_or(80, |(width, _)| width);
         print!(
             "{}",
-            wall::still(&Caps::detect(&SystemEnv), &tile.seal, wall::SUMMARY_COLS)
+            wall::still(
+                &Caps::detect(&SystemEnv),
+                &tile.seal,
+                wall::summary_cols(width)
+            )
         );
         println!();
     }

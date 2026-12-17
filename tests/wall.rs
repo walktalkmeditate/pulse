@@ -1,7 +1,7 @@
 use pulse::index;
 use pulse::store;
 use pulse::term::caps::{Caps, ColorDepth, Graphics};
-use pulse::wall::{self, TILE_COLS, columns, render, short_date, still};
+use pulse::wall::{self, TILE_COLS, columns, render, short_date, still, summary_cols};
 use pulse_core::sim::simulated_session;
 use tempfile::tempdir;
 
@@ -105,6 +105,29 @@ fn the_summary_seal_is_a_small_still() {
     let lines: Vec<&str> = out.trim_end_matches("\r\n").split("\r\n").collect();
     assert_eq!(lines.len(), 12);
     assert!(lines.iter().all(|l| l.chars().count() == 24));
+}
+
+#[test]
+fn the_summary_seal_fits_a_narrow_terminal() {
+    assert_eq!(summary_cols(80), 24);
+    assert_eq!(summary_cols(20), 20);
+    assert_eq!(summary_cols(19), 18);
+    assert_eq!(summary_cols(1), 2);
+}
+
+#[test]
+fn a_sit_under_a_minute_reads_as_under_a_minute() {
+    let session = simulated_session(
+        4,
+        25.0,
+        "2026-12-17T06:40:00+09:00",
+        "2026-12-17T06:40:25+09:00",
+        "zazen",
+    );
+    assert_eq!(
+        wall::tile(&session).line,
+        "Thu 17 Dec · 6:40 am  zazen  <1 min"
+    );
 }
 
 #[test]
