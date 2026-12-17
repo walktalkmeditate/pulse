@@ -28,3 +28,15 @@ fn a_backlog_of_beats_is_trimmed_to_stay_current() {
     assert_eq!(pulse.glow(0.0), 0.0);
     assert_eq!(pulse.glow(0.6), 1.0);
 }
+
+#[test]
+fn each_beat_in_a_packet_lands_at_its_own_time() {
+    let mut pulse = BeatPulse::default();
+    pulse.push(10.0, &[800.0, 800.0]);
+    pulse.glow(10.0);
+    assert_eq!(pulse.last_beat(), Some(10.0));
+    pulse.glow(10.5);
+    assert_eq!(pulse.last_beat(), Some(10.0));
+    pulse.glow(10.85);
+    assert_eq!(pulse.last_beat(), Some(10.8));
+}

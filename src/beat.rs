@@ -23,6 +23,10 @@ impl BeatPulse {
         }
     }
 
+    pub fn last_beat(&self) -> Option<f64> {
+        self.last_beat
+    }
+
     pub fn glow(&mut self, now: f64) -> f32 {
         while let Some(&next) = self.upcoming.front() {
             if next > now {

@@ -107,6 +107,10 @@ impl SceneState {
         self.last_raw_beat = Some(at);
     }
 
+    pub fn last_beat(&self) -> Option<f64> {
+        self.last_raw_beat
+    }
+
     pub fn bell(&mut self, at: f64, strike: BellStrike) {
         match strike {
             BellStrike::Opening => self.opened_at = Some(at),

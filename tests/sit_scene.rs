@@ -29,6 +29,7 @@ struct Recorder {
     frames: usize,
     frames_with_breaths: usize,
     frames_with_lines: usize,
+    pops: Vec<f64>,
     reveals: Vec<f64>,
     notes: Vec<Option<Seal>>,
     order: Vec<&'static str>,
@@ -38,6 +39,11 @@ impl SitView for Recorder {
     fn render(&mut self, frame: &Frame<'_>) -> Result<()> {
         if matches!(frame.phase, Phase::Sitting { .. }) {
             self.frames += 1;
+            if let Some(beat) = frame.scene.last_beat()
+                && self.pops.last() != Some(&beat)
+            {
+                self.pops.push(beat);
+            }
             if self.frames.is_multiple_of(200)
                 && !frame.scene.seal_so_far(frame.scene_now).marks.is_empty()
             {
@@ -153,6 +159,57 @@ async fn the_corona_moves_with_the_heart() {
     keys.await.unwrap();
     assert!(view.frames_with_lines > 0, "the corona drew no heartbeats");
     assert_eq!(view.reveals.last(), Some(&3.1));
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_corona_pops_once_per_heartbeat_not_once_per_packet() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(70)).await;
+        key_tx.send(press(KeyCode::Esc)).await.unwrap();
+    });
+    let mut view = Recorder::default();
+    let outcome = run_sit(
+        &setup(dir.path(), Scene::Corona, 1),
+        simulated::connect(5),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+    let SitOutcome::Saved {
+        journal, ended_at, ..
+    } = outcome
+    else {
+        panic!("expected a saved sit");
+    };
+    let (_, entries) = pulse::journal::read(&journal).unwrap();
+    let packets = entries
+        .iter()
+        .filter(|e| matches!(e, pulse_core::journal::Entry::HeartRate(_)))
+        .count();
+    let beats: usize = entries
+        .iter()
+        .map(|e| match e {
+            pulse_core::journal::Entry::HeartRate(sample) => sample.rr_ms.len(),
+            _ => 0,
+        })
+        .sum();
+    assert!(
+        beats > packets,
+        "the simulated heart beats faster than one packet a second"
+    );
+    assert!(
+        view.pops.len() + 2 >= beats,
+        "{} pops for {beats} beats in {packets} packets ({ended_at})",
+        view.pops.len()
+    );
 }
 
 #[tokio::test(start_paused = true)]

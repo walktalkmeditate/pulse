@@ -223,10 +223,7 @@ pub async fn run_sit(
                             }
                         }
                     }
-                    Action::Beats(rr_ms) => {
-                        beats.push(now, &rr_ms);
-                        scene.raw_beat(scene_now);
-                    }
+                    Action::Beats(rr_ms) => beats.push(now, &rr_ms),
                     Action::OpeningBell => {
                         bell.ring();
                         scene.bell(0.0, BellStrike::Opening);
@@ -253,13 +250,17 @@ pub async fn run_sit(
             last_flush = now;
         }
 
+        let glow = beats.glow(now);
+        if let (Some(beat), Some(began)) = (beats.last_beat(), began_at) {
+            scene.raw_beat(beat - began);
+        }
         view.render(&Frame {
             phase: engine.phase(),
             practice: &setup.settings.practice,
             minutes: setup.settings.minutes,
             elapsed: engine.elapsed(now),
             show_time: now < peek_until,
-            glow: beats.glow(now),
+            glow,
             dot: setup.settings.dot,
             scene: &scene,
             scene_now: began_at.map_or(0.0, |began| now - began),
