@@ -1,6 +1,7 @@
 //! The pure core of pulse. Nothing here touches files, clocks, the environment,
 //! or Bluetooth, so it compiles for both the native CLI and wasm32.
 
+pub mod analysis;
 pub mod error;
 pub mod frame;
 pub mod hr;
