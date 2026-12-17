@@ -142,7 +142,7 @@ Rules:
 
 ### Summary index
 
-Per-sit summaries (section 4, item 8) are cached for fast listing: an IndexedDB object store on the web, `index.json` in the CLI folder. Each summary records the analysis version that produced it. The cache is rebuilt from the session files when it is missing or when the analysis version changes.
+Per-sit summaries (section 4, item 8) and seals are cached for fast listing: an IndexedDB object store on the web, `index.json` in the CLI folder. Each summary records the analysis version that produced it. The cache is rebuilt from the session files when it is missing or when the analysis version changes.
 
 ### Where sits live
 
@@ -237,7 +237,7 @@ The website and `pulse open` serve the same two pages.
 
 ### Sit page
 
-1. **Cover.** The sit's seal at full width, with the note set around its rim as an inscription. Below it: date, time of day, practice, duration, and the note in italics.
+1. **Cover.** The sit's seal at full width, with the note set around its rim as a legend: it runs clockwise from the hour-hand gap, just outside the settling line, at one size, for up to one full turn. Below it: date, time of day, practice, duration, and the note in italics. Details in the Stage 3b-1 spec.
 2. **Replay.** Play the scene at 60× from the recorded data, so a 20-minute sit plays in 20 seconds.
 3. **Visuals,** each with one plain sentence saying what it shows:
    - **The seal, read closely:** hover a dash to see that breath ("in 3.4 s · out 4.7 s"); click a ring to replay that stretch of the sit.
@@ -245,11 +245,11 @@ The website and `pulse open` serve the same two pages.
    - **Braid:** heart and breath woven together, with in-step stretches highlighted. Scrollable across the sit.
    - **Poincaré cloud:** each beat interval plotted against the next.
 4. **Details (collapsed).** The section 4 summary, each value with a one-line plain explanation, including corrected-beat percentage and low-signal stretches.
-5. **Actions.** Download the seal as PNG (with or without text), as plotter-ready SVG line art, or as a one-color vermilion hanko. Download the session file. Delete the sit.
+5. **Actions.** Download the seal as PNG (with or without text), as plotter-ready SVG line art (weight kept as extra pen passes, guide rings on their own layer), or as a one-color vermilion hanko (red marks with a light grain). Download the session file. Delete the sit, which moves it to a trash folder with an undo; nothing is erased automatically.
 
 ### History page
 
-1. **Seal wall.** One small seal per sit, laid out by date, with paper tinted by season. Hover shows date, practice, and duration. Click opens the sit.
+1. **Seal wall.** One small seal per sit, grouped by month, newest first, with paper tinted by season (hemisphere guessed in the browser from its time zone, with a toggle). Hover shows practice and duration. Click opens the sit.
 2. **Over the weeks.** Gentle lines for settling time, breath rate, and RMSSD, with numbers on hover and a practice filter. No best markers, no streaks.
 3. **Practice portraits.** For each practice, the typical heart-rate curve over the first 20 minutes, overlaid for comparison.
 4. **Practice seals.** For each practice, one composite seal of your typical sit, ring by ring. Descriptive only, with no averages to beat.

@@ -27,10 +27,17 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3a-seal-and-corona-design.md`
 **Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3a-seal-and-corona.md`
 
-## Stage 3b: Dashboard
-**Goal**: pulse-wasm, the web dashboard (sit page with the seal as cover and its note inscription, hover-a-dash and click-a-ring, ink scroll, braid, Poincaré; history page with the seal wall, over-the-weeks lines, practice portraits and practice seals), downloads (PNG, plotter SVG, hanko), and `pulse open` with token and Host checks.
-**Success Criteria**: `pulse open` shows every recorded sit with its seal, visuals, and details.
-**Tests**: `pulse open` rejects a missing token and foreign Host headers; seal SVG matches the core drawing; dashboard data shaping in Vitest.
+## Stage 3b-1: Open
+**Goal**: pulse-wasm, the web app's foundation, `pulse open` with token and Host checks, the sit page's cover with the note as a legend, details, downloads (PNG, PNG with words, plotter SVG, hanko, session file), delete to trash with undo, and the season-tinted seal wall.
+**Success Criteria**: `pulse open` shows every recorded sit with its seal and details; downloads work; a sit moves to the trash and back.
+**Tests**: `pulse open` rejects a missing or wrong token and foreign Host headers; seal SVG matches the core drawing; index entries carry seals; dashboard data shaping in Vitest.
+**Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3b1-open-design.md`
+**Status**: Not Started
+
+## Stage 3b-2: Read closely
+**Goal**: The sit page's visuals (hover a dash, click a ring to focus that stretch, ink scroll, braid, Poincaré cloud) and the history page's over-the-weeks lines, practice portraits and practice seals.
+**Success Criteria**: Every visual in the main spec's section 6 appears for a recorded sit, each with its one plain sentence.
+**Tests**: Visual data shaping in Vitest; practice seals are descriptive composites with no averages to beat.
 **Status**: Not Started
 
 ## Stage 3c: Export and import
