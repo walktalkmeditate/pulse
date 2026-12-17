@@ -7,6 +7,7 @@ pub mod draw;
 pub mod error;
 pub mod exposure;
 pub mod frame;
+pub mod history;
 pub mod hr;
 pub mod journal;
 pub mod palette;
