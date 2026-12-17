@@ -1,0 +1,182 @@
+:root {
+  --paper: #f3f1eb;
+  --ink: #2c241e;
+  --quiet: rgba(44, 36, 30, 0.62);
+  --line: rgba(128, 120, 110, 0.22);
+  --display: 'Cormorant Garamond', Georgia, serif;
+  --ui: 'Lato', 'Helvetica Neue', sans-serif;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --paper: #12161d;
+  --ink: #e8e1d5;
+  --quiet: rgba(232, 225, 213, 0.62);
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--ui);
+}
+
+a {
+  color: inherit;
+}
+
+#app {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 16px 24px 32px;
+}
+
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.word {
+  font-family: var(--display);
+  font-size: 28px;
+  text-decoration: none;
+}
+
+button.theme,
+button.link {
+  background: none;
+  border: none;
+  color: var(--quiet);
+  cursor: pointer;
+  font: inherit;
+  padding: 4px;
+}
+
+button.theme {
+  font-size: 18px;
+}
+
+button.link {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.month {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 24px;
+  margin: 24px 0 10px;
+}
+
+.wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+  gap: 12px;
+}
+
+.tile {
+  position: relative;
+  display: block;
+  border-radius: 6px;
+  padding: 8px 8px 6px;
+  text-decoration: none;
+  text-align: center;
+}
+
+.tile-seal svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.tile-date {
+  font-size: 11px;
+  color: var(--quiet);
+}
+
+.tile-about {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s;
+}
+
+.tile:hover .tile-about,
+.tile:focus-visible .tile-about {
+  opacity: 1;
+}
+
+.empty,
+.notice {
+  font-family: var(--display);
+  font-size: 21px;
+  margin: 48px 0 16px;
+}
+
+.problems-title,
+.problems {
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+footer {
+  margin-top: 40px;
+  color: var(--quiet);
+  font-size: 12px;
+}
+
+.back {
+  display: inline-block;
+  margin: 12px 0;
+  font-size: 13px;
+  color: var(--quiet);
+}
+
+.sit-page {
+  max-width: 640px;
+  margin: 0 auto;
+  text-align: center;
+}
+
+.cover svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.meta {
+  font-size: 11px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--quiet);
+  margin: 6px 0 4px;
+}
+
+.note {
+  font-family: var(--display);
+  font-style: italic;
+  font-size: 22px;
+  margin: 4px 0 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -74,7 +74,7 @@ Each `index.json` entry gains `seal`: the sit's `Seal`, built once from the sess
 
 ### Token and routes
 
-- `pulse open` opens `http://127.0.0.1:<port>/#token=<token>`. On boot the app moves the token into `sessionStorage`, replaces the hash with `#/`, and sends it as `X-Pulse-Token` on every API call.
+- `pulse open` opens `http://127.0.0.1:<port>/#token=<token>`. On boot the app moves the token into `localStorage`, replaces the hash with `#/`, and sends it as `X-Pulse-Token` on every API call. `localStorage` rather than `sessionStorage`, because a tile opened in a new tab starts with empty session storage; each launch has its own random port and so its own origin, so a stored token never outlives its launch's origin.
 - Routes are in the hash: `#/` is the seal wall, `#/sit/<file>` a sit page.
 - One `SessionStore` interface: `list()`, `get(file)`, `trash(file)`, `restore(name)`. 3b-1 implements `FolderStore` over the API; Stage 4 adds `BrowserStore`.
 
