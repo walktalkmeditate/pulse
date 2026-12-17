@@ -84,6 +84,7 @@ pub struct Analyzer {
     coupling: CouplingStage,
     acc_base: Option<(i128, f64)>,
     last_acc_at: Option<f64>,
+    last_heart_at: Option<f64>,
     saw_acc: bool,
     gaps: Vec<(f64, f64)>,
     gap_open_at: Option<f64>,
@@ -108,6 +109,7 @@ impl Analyzer {
             coupling: CouplingStage::new(),
             acc_base: None,
             last_acc_at: None,
+            last_heart_at: None,
             saw_acc: false,
             gaps: Vec::new(),
             gap_open_at: None,
@@ -121,10 +123,12 @@ impl Analyzer {
         let mut out = Vec::new();
         let valid =
             sample.at.is_finite() && sample.rr_ms.iter().all(|rr| rr.is_finite() && *rr > 0.0);
-        if !valid {
+        let in_order = self.last_heart_at.is_none_or(|last| sample.at > last);
+        if !valid || !in_order {
             self.skipped += 1;
             return out;
         }
+        self.last_heart_at = Some(sample.at);
         let events = self.beats.push(sample);
         self.handle_beats(events, &mut out);
         self.advance_coupling(&mut out);

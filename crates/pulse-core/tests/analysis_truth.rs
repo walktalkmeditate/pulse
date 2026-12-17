@@ -412,3 +412,14 @@ fn swing_and_in_step_never_overlap_low_signal() {
         }
     }
 }
+
+#[test]
+fn duplicate_heart_rate_packets_are_skipped_not_counted_twice() {
+    let (session, original) = twenty_minutes();
+    let mut doubled = session.clone();
+    let copy = doubled.streams.heart_rate[300].clone();
+    doubled.streams.heart_rate.insert(301, copy);
+    let analysis = analyze(&doubled);
+    assert_eq!(analysis.skipped, 1);
+    assert_eq!(analysis.measures, original.measures);
+}
