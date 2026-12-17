@@ -8,6 +8,8 @@ pub enum Theme {
     Light,
 }
 
+pub const HANKO: Rgb = Rgb::hex(0xC8372D);
+
 pub fn paper(theme: Theme) -> Rgb {
     match theme {
         Theme::Dark => Rgb::hex(0x12161D),

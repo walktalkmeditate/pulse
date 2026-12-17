@@ -9,6 +9,7 @@ use crate::draw::{Drawing, Shape, Wobble, point_at};
 use crate::session::Session;
 
 pub const BOUNDARY_RADIUS: f64 = 0.445;
+pub const GUIDE_ALPHA: f64 = 0.13;
 const FIRST_RING: f64 = 0.392;
 const INNERMOST_RING: f64 = 0.215;
 const MAX_SPACING: f64 = 0.046;
@@ -237,7 +238,7 @@ impl Seal {
                 start: self.angle(guide.ring, guide.start),
                 end: self.angle(guide.ring, guide.end),
                 width: 0.5 / 300.0,
-                alpha: 0.13,
+                alpha: GUIDE_ALPHA,
             });
         }
         for mark in &self.marks {

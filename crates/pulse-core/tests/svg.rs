@@ -2,9 +2,9 @@ use std::f64::consts::{PI, TAU};
 
 use pulse_core::analysis::analyze;
 use pulse_core::draw::{Drawing, Rgb, Shape, Wobble};
-use pulse_core::palette::{Theme, practice_ink};
+use pulse_core::palette::{HANKO, Theme, practice_ink};
 use pulse_core::raster::ink_map;
-use pulse_core::seal::{Seal, SealInput};
+use pulse_core::seal::{GUIDE_ALPHA, Seal, SealInput};
 use pulse_core::sim::simulated_session;
 use pulse_core::svg;
 
@@ -208,4 +208,122 @@ fn the_page_seal_is_drawn_in_the_practice_ink_with_room_for_the_legend() {
 fn colors_are_written_as_css_hex() {
     assert_eq!(Rgb(200, 168, 122).css(), "#c8a87a");
     assert_eq!(Rgb(0, 10, 255).css(), "#000aff");
+}
+
+fn layer<'a>(svg: &'a str, label: &str) -> &'a str {
+    let open = format!(r#"inkscape:label="{label}""#);
+    let start = svg
+        .find(&open)
+        .unwrap_or_else(|| panic!("no {label} layer"));
+    let end = svg[start..].find("</g>").unwrap() + start;
+    &svg[start..end]
+}
+
+fn guide(radius: f64) -> Shape {
+    Shape::Arc {
+        radius,
+        start: 0.0,
+        end: 1.0,
+        width: 0.5 / 300.0,
+        alpha: GUIDE_ALPHA,
+    }
+}
+
+#[test]
+fn the_plotter_draws_heavier_marks_with_more_passes_of_the_pen() {
+    let drawing = Drawing {
+        shapes: vec![
+            Shape::Arc {
+                radius: 0.4,
+                start: 0.0,
+                end: 1.0,
+                width: 0.01,
+                alpha: 0.72,
+            },
+            guide(0.35),
+            Shape::Line {
+                from: (0.3, 0.5),
+                to: (0.1, 0.5),
+                width: 1.0 / 300.0,
+                alpha: 0.8,
+            },
+            Shape::Dot {
+                at: (0.5, 0.2),
+                radius: 0.008,
+                alpha: 0.85,
+            },
+        ],
+        wobble: None,
+    };
+    let svg = svg::plot(&drawing);
+    let marks = elements(layer(&svg, "marks"));
+    let guides = elements(layer(&svg, "guides"));
+    assert_eq!(guides.len(), 1, "a guide is one pass");
+    assert_eq!(marks.len(), 5 + 2 + 4, "5 passes, 2 passes, 4 rings");
+    let radii: Vec<f64> = marks[..5]
+        .iter()
+        .map(|m| {
+            let (x, y) = points(m.attr("d"))[0];
+            (x - 0.5).hypot(y - 0.5)
+        })
+        .collect();
+    for (pass, radius) in radii.iter().enumerate() {
+        assert!(close(*radius, 0.4 + (pass as f64 - 2.0) * svg::PEN, 1e-4));
+    }
+}
+
+#[test]
+fn the_plotter_file_is_black_line_art_at_150_mm() {
+    let svg = svg::plotter(&zazen());
+    assert!(svg.contains(r#"width="150mm" height="150mm" viewBox="0 0 1 1""#));
+    assert!(svg.contains(r#"xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape""#));
+    assert!(!svg.contains("opacity"));
+    assert!(!svg.contains("<circle"));
+    for label in ["marks", "guides"] {
+        let group = layer(&svg, label);
+        assert!(group.contains(r##"fill="none" stroke="#000000""##));
+        assert!(group.contains(&format!(r#"stroke-width="{:.6}""#, svg::PEN)));
+    }
+    let seal = zazen();
+    assert_eq!(elements(layer(&svg, "guides")).len(), seal.guides.len());
+}
+
+#[test]
+fn the_hanko_is_one_vermilion_at_full_ink_without_guides() {
+    let seal = zazen();
+    let drawing = seal.drawing();
+    let svg = svg::hanko(&seal);
+    let stamped = elements(&svg);
+    assert_eq!(stamped.len(), drawing.shapes.len() - seal.guides.len());
+    assert!(svg.contains(r#"viewBox="-0.02 -0.02 1.04 1.04""#));
+    assert!(!svg.contains("<rect"));
+    let colors: Vec<&str> = svg
+        .split('"')
+        .filter(|s| s.starts_with('#') && s.len() == 7)
+        .collect();
+    assert!(colors.iter().all(|c| *c == HANKO.css()), "{colors:?}");
+    for element in &stamped {
+        let alpha = match element.tag.as_str() {
+            "path" => element.number("stroke-opacity"),
+            _ => element.number("fill-opacity"),
+        };
+        assert_eq!(alpha, 1.0);
+    }
+    let Shape::Arc { width: rim, .. } = drawing.shapes[0] else {
+        panic!("the rim comes first");
+    };
+    assert!(close(stamped[0].number("stroke-width"), rim * 2.6, 5e-6));
+}
+
+#[test]
+fn each_sit_stamps_with_its_own_grain() {
+    let seal = zazen();
+    let mut other = seal.clone();
+    other.wobble.seed = seal.wobble.seed.wrapping_add(1);
+    let seed = |svg: &str| {
+        let at = svg.find("seed=\"").unwrap() + 6;
+        svg[at..at + svg[at..].find('"').unwrap()].to_string()
+    };
+    assert_eq!(seed(&svg::hanko(&seal)), seed(&svg::hanko(&seal)));
+    assert_ne!(seed(&svg::hanko(&seal)), seed(&svg::hanko(&other)));
 }

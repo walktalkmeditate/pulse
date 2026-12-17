@@ -4,17 +4,55 @@
 use std::f64::consts::TAU;
 
 use crate::draw::{Drawing, Rgb, Shape, Wobble, point_at};
-use crate::palette::{Theme, practice_ink};
-use crate::seal::Seal;
+use crate::palette::{HANKO, Theme, practice_ink};
+use crate::seal::{BOUNDARY_RADIUS, GUIDE_ALPHA, Seal};
 
+pub const PEN: f64 = 0.3 / 150.0;
 const STEP: f64 = 0.004;
 const PAGE_VIEW: &str = "-0.06 -0.06 1.12 1.12";
+const HANKO_VIEW: &str = "-0.02 -0.02 1.04 1.04";
+const HANKO_RIM: f64 = 2.6;
+const HANKO_LINE: f64 = 1.4;
 
 pub fn seal(seal: &Seal, theme: Theme) -> String {
     let ink = practice_ink(&seal.practice, theme);
     format!(
         r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{PAGE_VIEW}">{}</svg>"#,
         shapes(&seal.drawing(), ink)
+    )
+}
+
+pub fn plotter(seal: &Seal) -> String {
+    plot(&seal.drawing())
+}
+
+pub fn plot(drawing: &Drawing) -> String {
+    let (guides, marks): (Vec<&Shape>, Vec<&Shape>) =
+        drawing.shapes.iter().partition(|shape| is_guide(shape));
+    format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" \
+         xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\" \
+         width=\"150mm\" height=\"150mm\" viewBox=\"0 0 1 1\">\n{}\n{}\n</svg>",
+        layer("marks", &marks, drawing.wobble),
+        layer("guides", &guides, drawing.wobble)
+    )
+}
+
+pub fn hanko(seal: &Seal) -> String {
+    let drawing = seal.drawing();
+    let stamped = Drawing {
+        shapes: drawing
+            .shapes
+            .iter()
+            .filter(|shape| !is_guide(shape))
+            .map(stamp)
+            .collect(),
+        wobble: drawing.wobble,
+    };
+    format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="{HANKO_VIEW}">{}<g filter="url(#grain)">{}</g></svg>"#,
+        grain(seal.wobble.seed),
+        shapes(&stamped, HANKO)
     )
 }
 
@@ -82,6 +120,139 @@ fn element(shape: &Shape, wobble: Option<Wobble>, ink: Rgb) -> String {
     }
 }
 
+fn is_guide(shape: &Shape) -> bool {
+    matches!(*shape, Shape::Arc { alpha, .. } if alpha == GUIDE_ALPHA)
+}
+
+fn stamp(shape: &Shape) -> Shape {
+    match *shape {
+        Shape::Arc {
+            radius,
+            start,
+            end,
+            width,
+            ..
+        } => Shape::Arc {
+            radius,
+            start,
+            end,
+            width: if radius == BOUNDARY_RADIUS {
+                width * HANKO_RIM
+            } else {
+                width
+            },
+            alpha: 1.0,
+        },
+        Shape::Line {
+            from, to, width, ..
+        } => Shape::Line {
+            from,
+            to,
+            width: width * HANKO_LINE,
+            alpha: 1.0,
+        },
+        Shape::Dot { at, radius, .. } => Shape::Dot {
+            at,
+            radius,
+            alpha: 1.0,
+        },
+        Shape::Band { inner, outer, .. } => Shape::Band {
+            inner,
+            outer,
+            alpha: 1.0,
+        },
+    }
+}
+
+fn grain(seed: u64) -> String {
+    format!(
+        r#"<defs><filter id="grain" filterUnits="userSpaceOnUse" x="-0.02" y="-0.02" width="1.04" height="1.04"><feTurbulence type="fractalNoise" baseFrequency="90" numOctaves="3" seed="{}" result="noise"/><feColorMatrix in="noise" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -9 5.9" result="mask"/><feComposite in="SourceGraphic" in2="mask" operator="in"/></filter></defs>"#,
+        seed % 10_000
+    )
+}
+
+fn layer(label: &str, shapes: &[&Shape], wobble: Option<Wobble>) -> String {
+    let mut out = format!(
+        r##"<g inkscape:groupmode="layer" inkscape:label="{label}" fill="none" stroke="#000000" stroke-width="{}" stroke-linecap="round" stroke-linejoin="round">"##,
+        size(PEN)
+    );
+    out.push('\n');
+    for shape in shapes {
+        for (points, closed) in passes(shape, wobble) {
+            out.push_str(&format!(r#"<path d="{}"/>"#, path_data(&points, closed)));
+            out.push('\n');
+        }
+    }
+    out.push_str("</g>");
+    out
+}
+
+fn passes(shape: &Shape, wobble: Option<Wobble>) -> Vec<(Vec<(f64, f64)>, bool)> {
+    match *shape {
+        Shape::Arc {
+            radius,
+            start,
+            end,
+            width,
+            ..
+        } => offsets(width)
+            .map(|offset| {
+                (
+                    arc_points(radius + offset, start, end, wobble),
+                    end - start >= TAU,
+                )
+            })
+            .collect(),
+        Shape::Line {
+            from, to, width, ..
+        } => {
+            let length = (to.0 - from.0).hypot(to.1 - from.1).max(f64::EPSILON);
+            let normal = (-(to.1 - from.1) / length, (to.0 - from.0) / length);
+            let shift = |p: (f64, f64), by: f64| (p.0 + normal.0 * by, p.1 + normal.1 * by);
+            offsets(width)
+                .map(|offset| {
+                    (
+                        line_points(shift(from, offset), shift(to, offset), wobble),
+                        false,
+                    )
+                })
+                .collect()
+        }
+        Shape::Dot { at, radius, .. } => rings(radius, PEN / 2.0)
+            .map(|r| (circle_points(at, r, wobble), true))
+            .collect(),
+        Shape::Band { inner, outer, .. } => rings(outer, inner)
+            .map(|r| (circle_points((0.5, 0.5), r, wobble), true))
+            .collect(),
+    }
+}
+
+fn offsets(width: f64) -> impl Iterator<Item = f64> {
+    let count = ((width / PEN).round() as usize).max(1);
+    (0..count).map(move |k| (k as f64 - (count - 1) as f64 / 2.0) * PEN)
+}
+
+fn rings(outer: f64, inner: f64) -> impl Iterator<Item = f64> {
+    let count = ((outer - inner) / PEN + 1e-9).floor() as usize + 1;
+    (0..count).map(move |k| outer - k as f64 * PEN)
+}
+
+fn circle_points(center: (f64, f64), radius: f64, wobble: Option<Wobble>) -> Vec<(f64, f64)> {
+    let segments = ((TAU * radius / STEP).ceil() as usize).max(8);
+    (0..segments)
+        .map(|i| {
+            let angle = TAU * i as f64 / segments as f64;
+            place(
+                (
+                    center.0 + radius * angle.cos(),
+                    center.1 + radius * angle.sin(),
+                ),
+                wobble,
+            )
+        })
+        .collect()
+}
+
 fn stroke(points: &[(f64, f64)], closed: bool, width: f64, alpha: f64) -> String {
     format!(
         r#"<path d="{}" stroke-width="{}" stroke-opacity="{}"/>"#,
@@ -91,12 +262,7 @@ fn stroke(points: &[(f64, f64)], closed: bool, width: f64, alpha: f64) -> String
     )
 }
 
-pub(crate) fn arc_points(
-    radius: f64,
-    start: f64,
-    end: f64,
-    wobble: Option<Wobble>,
-) -> Vec<(f64, f64)> {
+fn arc_points(radius: f64, start: f64, end: f64, wobble: Option<Wobble>) -> Vec<(f64, f64)> {
     let span = (end - start).min(TAU);
     let full = end - start >= TAU;
     let segments = ((span.abs() * radius / STEP).ceil() as usize).max(2);
@@ -109,11 +275,7 @@ pub(crate) fn arc_points(
         .collect()
 }
 
-pub(crate) fn line_points(
-    from: (f64, f64),
-    to: (f64, f64),
-    wobble: Option<Wobble>,
-) -> Vec<(f64, f64)> {
+fn line_points(from: (f64, f64), to: (f64, f64), wobble: Option<Wobble>) -> Vec<(f64, f64)> {
     let length = (to.0 - from.0).hypot(to.1 - from.1);
     let segments = ((length / STEP).ceil() as usize).max(1);
     (0..=segments)
@@ -127,11 +289,11 @@ pub(crate) fn line_points(
         .collect()
 }
 
-pub(crate) fn place(point: (f64, f64), wobble: Option<Wobble>) -> (f64, f64) {
+fn place(point: (f64, f64), wobble: Option<Wobble>) -> (f64, f64) {
     wobble.map_or(point, |w| w.shown_at(point))
 }
 
-pub(crate) fn path_data(points: &[(f64, f64)], closed: bool) -> String {
+fn path_data(points: &[(f64, f64)], closed: bool) -> String {
     let mut d = String::new();
     for (i, &(x, y)) in points.iter().enumerate() {
         d.push(if i == 0 { 'M' } else { 'L' });
@@ -145,14 +307,14 @@ pub(crate) fn path_data(points: &[(f64, f64)], closed: bool) -> String {
     d
 }
 
-pub(crate) fn coordinate(value: f64) -> String {
+fn coordinate(value: f64) -> String {
     format!("{value:.4}")
 }
 
-pub(crate) fn size(value: f64) -> String {
+fn size(value: f64) -> String {
     format!("{value:.6}")
 }
 
-pub(crate) fn opacity(value: f64) -> String {
+fn opacity(value: f64) -> String {
     format!("{value:.3}")
 }
