@@ -247,6 +247,7 @@ fn rank(output: &Output) -> (u8, f64) {
         Output::Movement { start, .. } => (6, *start),
         Output::Swing { start, .. } => (7, *start),
         Output::InStep { start, .. } => (8, *start),
+        Output::Gap { start, .. } => (9, *start),
     }
 }
 
@@ -338,6 +339,80 @@ fn a_disconnect_gap_is_never_bridged() {
         analysis.measures.breath_rate,
         Measure::Measured(_)
     ));
+}
+
+fn gaps(outputs: &[Output]) -> Vec<(f64, f64)> {
+    outputs
+        .iter()
+        .filter_map(|o| match *o {
+            Output::Gap { start, end } => Some((start, end)),
+            _ => None,
+        })
+        .collect()
+}
+
+fn with_disconnect(gap_start: f64, gap_end: Option<f64>) -> Session {
+    use pulse_core::session::{Event, EventKind};
+    let mut session = twenty_minutes().0.clone();
+    let outside = |at: f64| at < gap_start || gap_end.is_some_and(|end| at > end);
+    session.streams.heart_rate.retain(|s| outside(s.at));
+    if let Some(acc) = session.streams.accelerometer.as_mut() {
+        acc.frames.retain(|f| outside(f.at));
+    }
+    session.events.push(Event {
+        at: gap_start,
+        kind: EventKind::Disconnected,
+    });
+    if let Some(end) = gap_end {
+        session.events.push(Event {
+            at: end,
+            kind: EventKind::Reconnected,
+        });
+    }
+    session.events.sort_by(|a, b| a.at.total_cmp(&b.at));
+    session
+}
+
+#[test]
+fn a_clean_sit_reports_no_gaps() {
+    assert_eq!(gaps(outputs()), vec![]);
+}
+
+#[test]
+fn a_disconnect_is_reported_as_a_gap() {
+    let analysis = analyze(&with_disconnect(500.0, Some(560.0)));
+    let found = gaps(&analysis.outputs);
+    assert!(!found.is_empty(), "no gap reported");
+    for (start, end) in &found {
+        assert!((490.0..=500.0).contains(start), "gap starts at {start}");
+        assert!((555.0..=565.0).contains(end), "gap ends at {end}");
+    }
+}
+
+#[test]
+fn a_disconnect_that_never_recovers_is_a_gap_to_the_end() {
+    let session = with_disconnect(1100.0, None);
+    let analysis = analyze(&session);
+    let found = gaps(&analysis.outputs);
+    assert!(
+        found
+            .iter()
+            .any(|&(start, end)| (1090.0..=1100.0).contains(&start) && end == DURATION),
+        "gaps: {found:?}"
+    );
+}
+
+#[test]
+fn gaps_are_the_same_however_the_frames_are_split() {
+    let session = with_disconnect(500.0, Some(560.0));
+    let mut split = session.clone();
+    if let Some(acc) = split.streams.accelerometer.as_mut() {
+        acc.frames = split_into_single_samples(&acc.frames);
+    }
+    assert_eq!(
+        gaps(&by_kind_and_time(&analyze(&split).outputs)),
+        gaps(&by_kind_and_time(&analyze(&session).outputs))
+    );
 }
 
 #[test]

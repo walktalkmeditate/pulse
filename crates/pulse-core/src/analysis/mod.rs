@@ -69,6 +69,10 @@ pub enum Output {
         start: f64,
         end: f64,
     },
+    Gap {
+        start: f64,
+        end: f64,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -173,6 +177,7 @@ impl Analyzer {
 
     pub fn finish(mut self, duration: f64) -> Analysis {
         let mut out = Vec::new();
+        let unrecovered = self.gap_open_at;
         let events = self.beats.end();
         self.handle_beats(events, &mut out);
         for event in self.hrv.finish(duration) {
@@ -188,6 +193,12 @@ impl Analyzer {
         };
         for output in self.coupling.finish(context) {
             out.push(coupling_output(output));
+        }
+        if let Some(start) = unrecovered.filter(|&start| duration > start) {
+            out.push(Output::Gap {
+                start,
+                end: duration,
+            });
         }
         self.outputs.extend(out);
         let measures = self.measures(duration);
@@ -211,6 +222,10 @@ impl Analyzer {
                 self.breath.reset();
                 self.coupling.break_breath();
                 self.gaps.push((last, at));
+                out.push(Output::Gap {
+                    start: last,
+                    end: at,
+                });
             }
         }
         self.last_acc_at = Some(at);
@@ -235,6 +250,10 @@ impl Analyzer {
                 BeatEvent::Beat(beat) => {
                     if let Some(start) = self.gap_open_at.take() {
                         self.gaps.push((start, beat.at));
+                        out.push(Output::Gap {
+                            start,
+                            end: beat.at,
+                        });
                     }
                     out.push(Output::Beat {
                         at: beat.at,
