@@ -1,7 +1,14 @@
 use crossterm::style::Color;
 use pulse::darkroom::{caption, dot_color, place};
+use std::sync::LazyLock;
+
 use pulse::sit::Frame;
+use pulse_core::scene::{Motion, SceneKind, SceneState};
+use pulse_core::seal::SealInput;
 use pulse_core::sit::{Phase, StreamSet};
+
+static SCENE: LazyLock<SceneState> =
+    LazyLock::new(|| SceneState::new(SceneKind::Darkroom, SealInput::default()));
 
 fn frame(phase: Phase) -> Frame<'static> {
     Frame {
@@ -12,6 +19,9 @@ fn frame(phase: Phase) -> Frame<'static> {
         show_time: false,
         glow: 0.0,
         dot: true,
+        scene: &SCENE,
+        scene_now: 0.0,
+        motion: Motion::Full,
     }
 }
 

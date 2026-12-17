@@ -6,6 +6,7 @@ use anyhow::{Context, Result, bail};
 use chrono::SecondsFormat;
 use pulse_core::analysis::summary::Summary;
 use pulse_core::analysis::{analyze, session_duration};
+use pulse_core::scene::Motion;
 use pulse_core::session::Session;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
@@ -25,6 +26,7 @@ use crate::report;
 use crate::simulated;
 use crate::sit::{SitOutcome, SitSetup, run_sit};
 use crate::store;
+use crate::term::caps::{Caps, SystemEnv};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Recovery {
@@ -88,6 +90,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
         settings,
         journal_dir: layout.journal.clone(),
         clock: now_rfc3339,
+        motion: motion(),
     };
 
     let (outcome, key_task) = {
@@ -269,6 +272,14 @@ fn seed() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |since| since.as_nanos() as u64)
+}
+
+fn motion() -> Motion {
+    if Caps::detect(&SystemEnv).reduce_motion {
+        Motion::Reduced
+    } else {
+        Motion::Full
+    }
 }
 
 fn now_rfc3339() -> String {

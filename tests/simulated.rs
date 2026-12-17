@@ -8,6 +8,7 @@ use pulse::diagnostics::Diagnostics;
 use pulse::simulated::{self, SIMULATED_NAME};
 use pulse::sit::{NullView, SitOutcome, SitSetup, run_sit};
 use pulse::store;
+use pulse_core::scene::Motion;
 use pulse_core::session::{EventKind, Session};
 use tempfile::tempdir;
 use tokio::sync::mpsc;
@@ -36,6 +37,7 @@ async fn a_simulated_strap_records_a_full_sit() {
         },
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
+        motion: Motion::Full,
     };
     let keys = tokio::spawn(async move {
         sleep(Duration::from_secs(6)).await;

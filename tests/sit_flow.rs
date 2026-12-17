@@ -10,6 +10,7 @@ use pulse::diagnostics::Diagnostics;
 use pulse::sit::{NullView, SitKey, SitOutcome, SitSetup, run_sit, sit_key};
 use pulse::store;
 use pulse_core::pmd::{start_acc_command, start_ecg_command};
+use pulse_core::scene::Motion;
 use pulse_core::session::{EventKind, Session};
 use tempfile::tempdir;
 use tokio::sync::mpsc;
@@ -78,6 +79,7 @@ async fn records_a_timed_sit_from_signal_to_saved_file() {
         settings: settings(Some(1)),
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
+        motion: Motion::Full,
     };
 
     let strap = tokio::spawn(async move {
@@ -192,6 +194,7 @@ async fn quitting_before_the_bell_saves_nothing() {
         settings: settings(None),
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
+        motion: Motion::Full,
     };
     let strap = tokio::spawn(async move {
         for _ in 0..3 {
@@ -252,6 +255,7 @@ async fn bell_problems_are_noted_for_after_the_sit_not_printed() {
         settings: settings(None),
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
+        motion: Motion::Full,
     };
     let bell = TroubledBell {
         problem: RefCell::new(Some("the audio device went away".into())),

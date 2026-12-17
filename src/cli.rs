@@ -1,4 +1,5 @@
 use clap::{Args, Parser, Subcommand, ValueEnum};
+use pulse_core::scene::SceneKind;
 use serde::Deserialize;
 
 #[derive(Debug, Parser)]
@@ -66,6 +67,12 @@ impl Scene {
     pub fn as_str(self) -> &'static str {
         match self {
             Scene::Darkroom => "darkroom",
+        }
+    }
+
+    pub fn kind(self) -> SceneKind {
+        match self {
+            Scene::Darkroom => SceneKind::Darkroom,
         }
     }
 }

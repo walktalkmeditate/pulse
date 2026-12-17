@@ -1,0 +1,236 @@
+use std::time::Duration;
+
+use anyhow::Result;
+use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use pulse::bell::SilentBell;
+use pulse::cli::{BellMode, Scene};
+use pulse::config::SitSettings;
+use pulse::diagnostics::Diagnostics;
+use pulse::simulated;
+use pulse::sit::{Frame, RevealFrame, SitOutcome, SitSetup, SitView, run_sit, seal_from_journal};
+use pulse_core::scene::Motion;
+use pulse_core::seal::Seal;
+use pulse_core::sit::Phase;
+use tempfile::tempdir;
+use tokio::sync::mpsc;
+use tokio::time::sleep;
+
+fn press(code: KeyCode) -> KeyEvent {
+    KeyEvent::new(code, KeyModifiers::NONE)
+}
+
+fn fixed_clock() -> String {
+    "2026-12-17T06:40:00+09:00".to_string()
+}
+
+#[derive(Default)]
+struct Recorder {
+    frames: usize,
+    frames_with_breaths: usize,
+    reveals: Vec<f64>,
+    notes: Vec<Option<Seal>>,
+    order: Vec<&'static str>,
+}
+
+impl SitView for Recorder {
+    fn render(&mut self, frame: &Frame<'_>) -> Result<()> {
+        if matches!(frame.phase, Phase::Sitting { .. }) {
+            self.frames += 1;
+            if self.frames.is_multiple_of(200)
+                && !frame.scene.seal_so_far(frame.scene_now).marks.is_empty()
+            {
+                self.frames_with_breaths += 1;
+            }
+        }
+        Ok(())
+    }
+
+    fn render_reveal(&mut self, reveal: &RevealFrame<'_>) -> Result<()> {
+        self.reveals.push(reveal.t);
+        if self.order.last() != Some(&"reveal") {
+            self.order.push("reveal");
+        }
+        Ok(())
+    }
+
+    fn render_note(&mut self, seal: Option<&Seal>, _text: &str) -> Result<()> {
+        self.notes.push(seal.cloned());
+        if self.order.last() != Some(&"note") {
+            self.order.push("note");
+        }
+        Ok(())
+    }
+}
+
+fn setup(dir: &std::path::Path, scene: Scene, minutes: u32) -> SitSetup {
+    SitSetup {
+        id: "scene-sit".into(),
+        settings: SitSettings {
+            practice: "zazen".into(),
+            minutes: Some(minutes),
+            scene,
+            bell: BellMode::Off,
+            dot: true,
+        },
+        journal_dir: dir.join("journal"),
+        clock: fixed_clock,
+        motion: Motion::Full,
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_scene_hears_the_sit_and_the_seal_comes_before_the_note() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(140)).await;
+        key_tx.send(press(KeyCode::Esc)).await.unwrap();
+    });
+    let mut view = Recorder::default();
+    let outcome = run_sit(
+        &setup(dir.path(), Scene::Darkroom, 2),
+        simulated::connect(7),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+
+    assert!(matches!(outcome, SitOutcome::Saved { .. }));
+    assert!(
+        view.frames_with_breaths > 0,
+        "the seal never wrote a breath"
+    );
+    assert_eq!(view.order, vec!["reveal", "note"]);
+    assert_eq!(view.reveals.first(), Some(&0.0));
+    assert_eq!(view.reveals.last(), Some(&8.0));
+    let seal = view.notes[0]
+        .as_ref()
+        .expect("the note is asked under the seal");
+    assert_eq!(seal.caption.minutes, 2);
+    assert_eq!(seal.caption.started_at, "2026-12-17T06:40:00+09:00");
+    assert!(!seal.marks.is_empty());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_key_skips_the_reveal() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(61)).await;
+        key_tx.send(press(KeyCode::Char(' '))).await.unwrap();
+        sleep(Duration::from_secs(1)).await;
+        for c in "ok".chars() {
+            key_tx.send(press(KeyCode::Char(c))).await.unwrap();
+        }
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+    });
+    let mut view = Recorder::default();
+    let outcome = run_sit(
+        &setup(dir.path(), Scene::Darkroom, 1),
+        simulated::connect(7),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+
+    assert_eq!(view.reveals.last(), Some(&8.0));
+    assert!(
+        view.reveals.len() < 60,
+        "{} reveal frames",
+        view.reveals.len()
+    );
+    let SitOutcome::Saved { note, .. } = outcome else {
+        panic!("expected a saved sit");
+    };
+    assert_eq!(
+        note.as_deref(),
+        Some("ok"),
+        "the skip key is not part of the note"
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_seal_comes_from_the_saved_journal() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(70)).await;
+        key_tx.send(press(KeyCode::Esc)).await.unwrap();
+    });
+    let mut view = Recorder::default();
+    let outcome = run_sit(
+        &setup(dir.path(), Scene::Darkroom, 1),
+        simulated::connect(7),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+    let SitOutcome::Saved {
+        journal, ended_at, ..
+    } = outcome
+    else {
+        panic!("expected a saved sit");
+    };
+    let seal = seal_from_journal(&journal, &ended_at).unwrap();
+    assert_eq!(Some(&seal), view.notes[0].as_ref());
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sit_ended_right_after_the_bell_still_gets_a_seal() {
+    let dir = tempdir().unwrap();
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let keys = tokio::spawn(async move {
+        sleep(Duration::from_secs(6)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(1)).await;
+        key_tx.send(press(KeyCode::Char('q'))).await.unwrap();
+        sleep(Duration::from_secs(20)).await;
+        key_tx.send(press(KeyCode::Esc)).await.unwrap();
+    });
+    let mut view = Recorder::default();
+    let outcome = run_sit(
+        &setup(dir.path(), Scene::Darkroom, 20),
+        simulated::connect(7),
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    keys.await.unwrap();
+    assert!(matches!(outcome, SitOutcome::Saved { .. }));
+    let seal = view.notes[0].as_ref().expect("even a short sit has a seal");
+    assert_eq!(seal.caption.minutes, 0);
+    assert_eq!(seal.rings(), 1);
+}
+
+#[test]
+fn an_unreadable_journal_gives_no_seal() {
+    let dir = tempdir().unwrap();
+    assert!(
+        seal_from_journal(
+            &dir.path().join("missing.jsonl"),
+            "2026-12-17T07:00:00+09:00"
+        )
+        .is_err()
+    );
+}

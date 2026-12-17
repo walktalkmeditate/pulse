@@ -5,9 +5,10 @@ use crossterm::cursor::{Hide, MoveTo, Show};
 use crossterm::style::{Color, Print, SetBackgroundColor, SetForegroundColor};
 use crossterm::terminal::{self, Clear, ClearType, EnterAlternateScreen, LeaveAlternateScreen};
 use crossterm::{execute, queue};
+use pulse_core::seal::Seal;
 use pulse_core::sit::{Phase, StreamSet};
 
-use crate::sit::{Frame, SitView};
+use crate::sit::{Frame, RevealFrame, SitView};
 
 const PAPER: (u8, u8, u8) = (20, 18, 16);
 const DOT_REST: (u8, u8, u8) = (58, 51, 44);
@@ -195,7 +196,11 @@ impl SitView for DarkroomView {
         Ok(())
     }
 
-    fn render_note(&mut self, text: &str) -> Result<()> {
+    fn render_reveal(&mut self, _reveal: &RevealFrame<'_>) -> Result<()> {
+        Ok(())
+    }
+
+    fn render_note(&mut self, _seal: Option<&Seal>, text: &str) -> Result<()> {
         let (width, height) = terminal::size()?;
         let lines = vec![
             "a word about this sit? enter to save · esc to skip".to_string(),

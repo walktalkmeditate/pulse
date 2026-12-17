@@ -1,10 +1,13 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use anyhow::{Result, bail};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use pulse_core::journal::Header;
-use pulse_core::session::Device;
+use pulse_core::analysis::{Analyzer, Output, analyze};
+use pulse_core::journal::{Entry, Header, assemble};
+use pulse_core::scene::{BellStrike, Motion, SceneState};
+use pulse_core::seal::{Seal, SealInput};
+use pulse_core::session::{Device, EventKind};
 use pulse_core::sit::{Action, Input, Phase, SitConfig, SitEngine};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, MissedTickBehavior, interval};
@@ -26,6 +29,7 @@ pub struct SitSetup {
     pub settings: SitSettings,
     pub journal_dir: PathBuf,
     pub clock: fn() -> String,
+    pub motion: Motion,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -46,11 +50,22 @@ pub struct Frame<'a> {
     pub show_time: bool,
     pub glow: f32,
     pub dot: bool,
+    pub scene: &'a SceneState,
+    pub scene_now: f64,
+    pub motion: Motion,
+}
+
+pub struct RevealFrame<'a> {
+    pub scene: &'a SceneState,
+    pub seal: &'a Seal,
+    pub t: f64,
+    pub motion: Motion,
 }
 
 pub trait SitView {
     fn render(&mut self, frame: &Frame<'_>) -> Result<()>;
-    fn render_note(&mut self, text: &str) -> Result<()>;
+    fn render_reveal(&mut self, reveal: &RevealFrame<'_>) -> Result<()>;
+    fn render_note(&mut self, seal: Option<&Seal>, text: &str) -> Result<()>;
 }
 
 pub struct NullView;
@@ -60,7 +75,11 @@ impl SitView for NullView {
         Ok(())
     }
 
-    fn render_note(&mut self, _text: &str) -> Result<()> {
+    fn render_reveal(&mut self, _reveal: &RevealFrame<'_>) -> Result<()> {
+        Ok(())
+    }
+
+    fn render_note(&mut self, _seal: Option<&Seal>, _text: &str) -> Result<()> {
         Ok(())
     }
 }
@@ -108,6 +127,13 @@ pub async fn run_sit(
     let mut last_flush = 0.0;
     let mut ended_at: Option<String> = None;
     let mut device_open = true;
+    let kind = setup.settings.scene.kind();
+    let mut scene = SceneState::new(
+        kind,
+        SealInput::new(&setup.id, "", &setup.settings.practice),
+    );
+    let mut analyzer: Option<Analyzer> = None;
+    let mut began_at: Option<f64> = None;
 
     while engine.phase() != Phase::Done {
         let input = tokio::select! {
@@ -149,6 +175,7 @@ pub async fn run_sit(
         };
 
         let now = seconds(clock);
+        let scene_now = began_at.map_or(0.0, |began| now - began);
         if let Some(input) = input {
             for action in engine.handle(now, input) {
                 match action {
@@ -170,15 +197,44 @@ pub async fn run_sit(
                             ecg: streams.ecg,
                             accelerometer: streams.acc,
                         };
+                        scene = SceneState::new(
+                            kind,
+                            SealInput::new(&setup.id, &header.started_at, &setup.settings.practice),
+                        );
                         journal = Some(JournalWriter::create(&setup.journal_dir, &header)?);
+                        analyzer = Some(Analyzer::new());
+                        began_at = Some(now);
                         last_flush = now;
                     }
-                    Action::Record(entry) => match journal.as_mut() {
-                        Some(journal) => journal.append(&entry)?,
-                        None => bail!("the sit recorded data before it began"),
-                    },
-                    Action::Beats(rr_ms) => beats.push(now, &rr_ms),
-                    Action::OpeningBell | Action::ClosingBell => bell.ring(),
+                    Action::Record(entry) => {
+                        match journal.as_mut() {
+                            Some(journal) => journal.append(&entry)?,
+                            None => bail!("the sit recorded data before it began"),
+                        }
+                        if let Some(analyzer) = analyzer.as_mut() {
+                            let outputs = analyze_entry(analyzer, &entry);
+                            scene.push(scene_now, &outputs);
+                        }
+                        if let Entry::Event(event) = &entry {
+                            match event.kind {
+                                EventKind::Disconnected => scene.signal(scene_now, false),
+                                EventKind::Reconnected => scene.signal(scene_now, true),
+                                _ => {}
+                            }
+                        }
+                    }
+                    Action::Beats(rr_ms) => {
+                        beats.push(now, &rr_ms);
+                        scene.raw_beat(scene_now);
+                    }
+                    Action::OpeningBell => {
+                        bell.ring();
+                        scene.bell(0.0, BellStrike::Opening);
+                    }
+                    Action::ClosingBell => {
+                        bell.ring();
+                        scene.bell(scene_now, BellStrike::Closing);
+                    }
                     Action::Finished { .. } => ended_at = Some((setup.clock)()),
                     Action::Quit => {}
                     Action::Log(message) => diag.line(&message),
@@ -205,6 +261,9 @@ pub async fn run_sit(
             show_time: now < peek_until,
             glow: beats.glow(now),
             dot: setup.settings.dot,
+            scene: &scene,
+            scene_now: began_at.map_or(0.0, |began| now - began),
+            motion: setup.motion,
         })?;
     }
 
@@ -214,7 +273,17 @@ pub async fn run_sit(
         return Ok(SitOutcome::Quit);
     };
     journal.flush()?;
-    let note = ask_note(&mut keys, view).await?;
+    let seal = match seal_from_journal(journal.path(), &ended_at) {
+        Ok(seal) => Some(seal),
+        Err(err) => {
+            diag.line(&format!("couldn't draw the seal: {err:#}"));
+            None
+        }
+    };
+    if let Some(seal) = &seal {
+        reveal(&mut keys, view, &scene, seal, setup.motion).await?;
+    }
+    let note = ask_note(&mut keys, view, seal.as_ref()).await?;
     Ok(SitOutcome::Saved {
         journal: journal.path().to_path_buf(),
         ended_at,
@@ -222,15 +291,66 @@ pub async fn run_sit(
     })
 }
 
+pub fn seal_from_journal(path: &Path, ended_at: &str) -> Result<Seal> {
+    let (header, entries) = crate::journal::read(path)?;
+    let session = assemble(header, entries, ended_at.to_string(), None);
+    Ok(Seal::build(&SealInput::from_analysis(
+        &session,
+        &analyze(&session),
+    )))
+}
+
+fn analyze_entry(analyzer: &mut Analyzer, entry: &Entry) -> Vec<Output> {
+    match entry {
+        Entry::HeartRate(sample) => analyzer.push_heart_rate(sample),
+        Entry::Acc(frame) => analyzer.push_acc(frame),
+        Entry::Event(event) => analyzer.push_event(event),
+        Entry::Ecg(_) => Vec::new(),
+    }
+}
+
+async fn reveal(
+    keys: &mut mpsc::Receiver<KeyEvent>,
+    view: &mut dyn SitView,
+    scene: &SceneState,
+    seal: &Seal,
+    motion: Motion,
+) -> Result<()> {
+    let total = scene.reveal_secs(motion);
+    let start = Instant::now();
+    let mut ticker = interval(TICK);
+    ticker.set_missed_tick_behavior(MissedTickBehavior::Skip);
+    loop {
+        let t = start.elapsed().as_secs_f64().min(total);
+        view.render_reveal(&RevealFrame {
+            scene,
+            seal,
+            t,
+            motion,
+        })?;
+        if t >= total {
+            return Ok(());
+        }
+        tokio::select! {
+            _ = keys.recv() => {
+                view.render_reveal(&RevealFrame { scene, seal, t: total, motion })?;
+                return Ok(());
+            }
+            _ = ticker.tick() => {}
+        }
+    }
+}
+
 async fn ask_note(
     keys: &mut mpsc::Receiver<KeyEvent>,
     view: &mut dyn SitView,
+    seal: Option<&Seal>,
 ) -> Result<Option<String>> {
     let mut editor = NoteEditor::default();
-    view.render_note(editor.text())?;
+    view.render_note(seal, editor.text())?;
     while let Some(key) = keys.recv().await {
         match editor.apply(&key) {
-            NoteStatus::Editing => view.render_note(editor.text())?,
+            NoteStatus::Editing => view.render_note(seal, editor.text())?,
             NoteStatus::Done(note) => return Ok(note),
         }
     }
