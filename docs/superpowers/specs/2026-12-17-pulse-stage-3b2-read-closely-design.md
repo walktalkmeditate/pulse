@@ -32,8 +32,9 @@ Approach A, decided in conversation: **the core draws the art; the page draws th
 - `breath: Vec<(t, value)>`, the breath signal at its analysis rate
 - `beats: Vec<Beat { at, rrMs, corrected }>`
 - `breaths: Vec<Breath { start, inhale, exhale: Option, inStep }>`: each inhale-to-exhale pair the seal draws as a dash, the inhale's length, the exhale's length until the next inhale (`None` for the last breath or one cut by a gap), and whether its middle falls in an in-step run
-- `movements`, `lowSignal`, `gaps` (both kinds), `inStep` as `(start, end)` spans
+- `movements`, `lowSignal`, `heartGaps`, `motionGaps`, `inStep` as `(start, end)` spans
 - `settling: Option<f64>`
+- `wobble`, the seal's, so the pictures waver as the seal does
 
 `Seal::ring_spans() -> Vec<RingSpan { radius, reach, from, to }>` gives each ring's radius, how far from it a point still counts as on it (half the ring spacing), and its time span. With the seal's `startAngle` it lets the page map a point to a ring and a moment without the seal's geometry constants: the nearest ring within its reach, and the time from the angle clockwise from `startAngle`. A test checks that every mark's middle maps back to its own ring and time.
 
@@ -48,9 +49,9 @@ Each returns `Picture { svg, scale: Scale { from, to, left, right } }`: the SVG,
   - A short ink fleck below the stroke at each movement.
 - **`braid(reading, practice, theme, from, to)`**, viewBox `0 0 W 200` with `W = (to − from) · 10` (10 units per second; the page shows 90 s per screen width).
   - Each breath in the stretch as a dash on one center line from its start through its inhale, bold (1.45× width) when in step, as on the seal.
-  - The heart as one thread from the beats (instantaneous rate from each interval, averaged over 5 beats), drawn as a smooth curve, woven: every other dash is drawn over the thread, the others under it, with a paper-colored edge where they cross.
+  - The heart as one thread from the beats (instantaneous rate from each interval, averaged over 5 beats), less its own 10 s average and scaled to its largest swing in the stretch (at least 3 bpm), so the thread crosses the dashes as the heart rises and falls with the breath while its level stays in the ink scroll. Drawn as a smooth curve, woven: every other dash is drawn over the thread, the others under it, with a paper-colored edge where they cross.
   - With no breaths in the stretch, the thread alone.
-- **`poincare(reading, practice, theme, from, to)`**, viewBox `0 0 1 1`, returning `Cloud { svg, range: (min_ms, max_ms) }`.
+- **`poincare(reading, practice, theme, from, to)`**, viewBox `0 0 1 1`, returning `Cloud { svg, range: Option<(min_ms, max_ms)> }`, no range when there are no beats to plot.
   - Each pair of consecutive uncorrected beats outside `lowSignal` as a dot at (interval, next interval); beats in the stretch dark, the rest faint.
   - The identity diagonal as a faint guide. Both axes share the range, padded 5%.
 
@@ -101,7 +102,7 @@ Each export wraps a plain function, as in 3b-1, so the facade tests drive the sa
 - `openSit(session)` adds `rings` (the ring spans) and `reading` to what it returns.
 - `inkScrollSvg(reading, practice, theme)`, `braidSvg(reading, practice, theme, from, to)` → `Picture` JSON.
 - `poincareSvg(reading, practice, theme, from, to)` → `Cloud` JSON.
-- `practiceSeal(seals, size, theme)` → RGBA bytes.
+- `practiceSeal(seals, size, theme)` → RGBA bytes, `size` from 1 to 2048 pixels.
 - `practiceWeeks(points)` → `Weeks` JSON; `practicePortrait(curves)` → bands JSON.
 - `practiceInk(practice, theme)` → CSS color, for the page's charts.
 

@@ -40,6 +40,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Success Criteria**: Every visual in the main spec's section 6 appears for a recorded sit and every practice, each with its one plain sentence.
 **Tests**: Reading, pictures, long exposure and history numbers in Rust; pointer-to-moment, stretch choice and chart shaping in Vitest; practice seals are descriptive composites with no averages to beat.
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3b2-read-closely-design.md`
+**Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3b2-read-closely.md`
 **Status**: Not Started
 
 ## Stage 3c: Export and import
