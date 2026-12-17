@@ -1,5 +1,6 @@
 use std::fs;
 use std::io::{self, Write};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
 use chrono::SecondsFormat;
@@ -16,6 +17,7 @@ use crate::help;
 use crate::journal;
 use crate::keys;
 use crate::paths::Layout;
+use crate::simulated;
 use crate::sit::{SitOutcome, SitSetup, run_sit};
 use crate::store;
 
@@ -48,7 +50,11 @@ pub fn parse_yes(answer: &str) -> bool {
 }
 
 pub async fn sit(args: SitArgs) -> Result<()> {
-    let layout = Layout::system()?;
+    let layout = if args.simulate {
+        Layout::system()?.simulated()
+    } else {
+        Layout::system()?
+    };
     let config = load_config(&layout.config_file)?;
     let mut state = load_state(&layout.state_file)?;
     let settings = resolve_sit(&args, &config, &state)?;
@@ -56,15 +62,21 @@ pub async fn sit(args: SitArgs) -> Result<()> {
 
     let id = Uuid::new_v4().to_string();
     let mut diag = Diagnostics::open(&layout, &id, args.verbose, args.raw_log)?;
-    println!(
-        "looking for {}…",
-        state.device.as_deref().unwrap_or("your heart rate strap")
-    );
-    let link = ble::connect(state.device.as_deref()).await?;
-    if state.device.as_deref() != Some(link.info.name.as_str()) {
-        state.device = Some(link.info.name.clone());
-        save_state(&layout.state_file, &state)?;
-    }
+    let link = if args.simulate {
+        println!("starting a simulated strap…");
+        simulated::connect(seed())
+    } else {
+        println!(
+            "looking for {}…",
+            state.device.as_deref().unwrap_or("your heart rate strap")
+        );
+        let link = ble::connect(state.device.as_deref()).await?;
+        if state.device.as_deref() != Some(link.info.name.as_str()) {
+            state.device = Some(link.info.name.clone());
+            save_state(&layout.state_file, &state)?;
+        }
+        link
+    };
     let bell = make_bell(settings.bell);
     let setup = SitSetup {
         id,
@@ -91,8 +103,10 @@ pub async fn sit(args: SitArgs) -> Result<()> {
             note,
         } => {
             let saved = store::finalize(&journal, &layout.sits, Some(ended_at), note)?;
-            state.last_practice = Some(setup.settings.practice.clone());
-            save_state(&layout.state_file, &state)?;
+            if !args.simulate {
+                state.last_practice = Some(setup.settings.practice.clone());
+                save_state(&layout.state_file, &state)?;
+            }
             println!("saved {}", saved.display());
         }
     }
@@ -207,6 +221,12 @@ fn report_problems(diag: &mut Diagnostics) {
     for failure in diag.finish() {
         eprintln!("pulse: {failure}");
     }
+}
+
+fn seed() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos() as u64)
 }
 
 fn now_rfc3339() -> String {

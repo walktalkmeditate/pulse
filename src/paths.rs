@@ -66,6 +66,22 @@ impl Layout {
     pub fn system() -> Result<Layout, PathError> {
         Ok(Layout::new(&config_dir()?, &data_dir()?))
     }
+
+    pub fn simulated(&self) -> Layout {
+        let root = self
+            .sits
+            .parent()
+            .expect("sits lives inside the data directory")
+            .join("simulated");
+        Layout {
+            config_file: self.config_file.clone(),
+            state_file: self.state_file.clone(),
+            sits: root.join("sits"),
+            journal: root.join("journal"),
+            raw: root.join("raw"),
+            logs: root.join("logs"),
+        }
+    }
 }
 
 pub fn config_dir() -> Result<PathBuf, PathError> {

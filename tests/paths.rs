@@ -49,3 +49,14 @@ fn accepts_a_plain_absolute_dir() {
     let dir = tempdir().unwrap();
     assert!(validate_base_dir(dir.path()).is_ok());
 }
+
+#[test]
+fn simulated_sits_live_in_their_own_folder() {
+    let layout = Layout::new(Path::new("/c/pulse"), Path::new("/d/pulse")).simulated();
+    assert_eq!(layout.sits, Path::new("/d/pulse/simulated/sits"));
+    assert_eq!(layout.journal, Path::new("/d/pulse/simulated/journal"));
+    assert_eq!(layout.raw, Path::new("/d/pulse/simulated/raw"));
+    assert_eq!(layout.logs, Path::new("/d/pulse/simulated/logs"));
+    assert_eq!(layout.config_file, Path::new("/c/pulse/config.toml"));
+    assert_eq!(layout.state_file, Path::new("/d/pulse/state.toml"));
+}

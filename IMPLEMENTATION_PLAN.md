@@ -10,6 +10,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Tests**: Decoder tests (heart rate, PMD control, PMD frames). Session and journal round trips. Sit engine phase tests. End-to-end fake-strap test. Real-H10 fixture test.
 **Status**: In Progress (Tasks 1–11 built on branch `stage-1-record`; real-strap checks and the Task 12 fixture are pending)
 **Plan**: `docs/superpowers/plans/2026-12-16-pulse-stage-1-record.md`
+**Also built**: a simulated strap (`pulse sit --simulate`, and `pulse_core::sim` with its `body` ground truth) so everything can run without hardware; simulated sits save under `simulated/`, apart from real ones.
 
 ## Stage 2: Analysis
 **Goal**: The streaming pipeline in pulse-core: beat correction, heart rate series, rolling RMSSD and SDNN, breath from the accelerometer, movement events, heart–breath swing and in-step stretches, settling time, per-sit summaries with an analysis version, and the CLI's rebuildable `index.json`.
