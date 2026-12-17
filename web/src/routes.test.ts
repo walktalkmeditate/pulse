@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, sitHref } from './routes';
+import { parseRoute, practiceHref, sitHref } from './routes';
 
 describe('routes', () => {
   it('opens on the wall', () => {
@@ -16,5 +16,23 @@ describe('routes', () => {
   it('treats a broken sit link as the wall', () => {
     expect(parseRoute('#/sit/%E0%A4%A')).toEqual({ page: 'wall' });
     expect(parseRoute('#/sit/')).toEqual({ page: 'wall' });
+  });
+
+  it('links to a practice by its name, however it is written', () => {
+    // #given
+    const names = ['zazen', 'open awareness', 'metta & <b>kindness</b>', 'walking/slow 100%', 'walking "slow"'];
+    // #when
+    const routes = names.map((name) => parseRoute(practiceHref(name)));
+    // #then
+    expect(routes).toEqual(names.map((name) => ({ page: 'practice', name })));
+  });
+
+  it('treats a broken practice link as the wall', () => {
+    // #given
+    const broken = ['#/practice/%E0%A4%A', '#/practice/'];
+    // #when
+    const routes = broken.map(parseRoute);
+    // #then
+    expect(routes).toEqual([{ page: 'wall' }, { page: 'wall' }]);
   });
 });

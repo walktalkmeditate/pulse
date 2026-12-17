@@ -10,7 +10,7 @@ export interface MonthGroup {
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-const MONTHS = [
+export const MONTHS = [
   'January',
   'February',
   'March',
@@ -94,9 +94,9 @@ function tile(sit: Listed, look: WallLook): HTMLElement {
 }
 
 /**
- * The wall as built, kept while a sit is open: coming back is instant and
- * lands where you left it. A wall built for another look, or before the sits
- * changed, is never handed back.
+ * The home or practice page as built, kept while a sit is open: coming back is
+ * instant and lands where you left it. A page built for another look, or
+ * before the sits changed, is never handed back.
  */
 export class KeptWall {
   private kept: { element: HTMLElement; look: string; scrollY: number } | null = null;

@@ -1,17 +1,29 @@
-export type Route = { page: 'wall' } | { page: 'sit'; file: string };
+export type Route = { page: 'wall' } | { page: 'sit'; file: string } | { page: 'practice'; name: string };
 
 const SIT = '#/sit/';
+const PRACTICE = '#/practice/';
 
 export function parseRoute(hash: string): Route {
-  if (!hash.startsWith(SIT)) return { page: 'wall' };
-  try {
-    const file = decodeURIComponent(hash.slice(SIT.length));
-    return file ? { page: 'sit', file } : { page: 'wall' };
-  } catch {
-    return { page: 'wall' };
-  }
+  const sit = named(hash, SIT);
+  if (sit) return { page: 'sit', file: sit };
+  const practice = named(hash, PRACTICE);
+  if (practice) return { page: 'practice', name: practice };
+  return { page: 'wall' };
 }
 
 export function sitHref(file: string): string {
   return SIT + encodeURIComponent(file);
+}
+
+export function practiceHref(name: string): string {
+  return PRACTICE + encodeURIComponent(name);
+}
+
+function named(hash: string, prefix: string): string | null {
+  if (!hash.startsWith(prefix)) return null;
+  try {
+    return decodeURIComponent(hash.slice(prefix.length)) || null;
+  } catch {
+    return null;
+  }
 }

@@ -1,4 +1,13 @@
-import init, { braidSvg, hankoSvg, inkScrollSvg, openSit, plotterSvg, poincareSvg, sealSvg } from './wasm/pulse_wasm.js';
+import init, {
+  braidSvg,
+  hankoSvg,
+  inkScrollSvg,
+  openSit,
+  plotterSvg,
+  poincareSvg,
+  practiceSeal,
+  sealSvg,
+} from './wasm/pulse_wasm.js';
 import type { Stretch } from './stretch';
 import type { Theme } from './theme';
 import type { Cloud, Opened, Picture, Seal } from './types';
@@ -34,4 +43,9 @@ export function braidPicture(reading: string, practice: string, theme: Theme, st
 
 export function cloudPicture(reading: string, practice: string, theme: Theme, stretch: Stretch): Cloud {
   return JSON.parse(poincareSvg(reading, practice, theme, stretch.from, stretch.to));
+}
+
+/** RGBA pixels, `size` square, of the long exposure of `seals`. */
+export function practiceSealPixels(seals: Seal[], size: number, theme: Theme): Uint8Array {
+  return practiceSeal(JSON.stringify(seals), size, theme);
 }

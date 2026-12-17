@@ -8,6 +8,7 @@ import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { prefCookie, readPref } from './prefs';
+import { exposureSeals, type Practice, practicePage, practiceRow, practices } from './practices';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
 import { legendText, metaLine, sitPage } from './sit';
@@ -17,7 +18,7 @@ import { FolderStore, type SessionStore } from './store';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
 import { captureToken } from './token';
 import { type Feedback, trashWithUndo } from './trash';
-import type { Opened } from './types';
+import type { Listing, Opened } from './types';
 import { KeptWall, wallPage } from './wall';
 import {
   braidPicture,
@@ -27,11 +28,14 @@ import {
   loadCore,
   open,
   plotterPicture,
+  practiceSealPixels,
   sealPicture,
 } from './wasm';
 import { wordsPng } from './words';
 
 const TOAST_MS = 8000;
+const ROW_SEAL_PX = 120;
+const LARGE_SEAL_PX = 320;
 
 interface Page {
   store: SessionStore;
@@ -40,6 +44,7 @@ interface Page {
   kept: KeptWall;
   showing: { element: HTMLElement; look: string } | null;
   sit: OpenedSit | null;
+  practiceSeals: Map<string, HTMLCanvasElement>;
 }
 
 /** The sit on the page, kept so a new theme or stretch never analyzes it again. */
@@ -66,6 +71,7 @@ async function boot(): Promise<void> {
     kept: new KeptWall(),
     showing: null,
     sit: null,
+    practiceSeals: new Map(),
   };
   document.documentElement.dataset.theme = page.theme;
   await loadCore();
@@ -91,20 +97,20 @@ async function render(page: Page): Promise<void> {
   app.replaceChildren(header(page), main, footer(page));
   const route = parseRoute(location.hash);
   try {
-    if (route.page === 'wall') {
+    if (route.page !== 'sit') {
       page.sit = null;
-      const look = `${page.theme}|${page.hemisphere}`;
+      const look = `${page.theme}|${page.hemisphere}|${route.page === 'wall' ? '' : route.name}`;
       const kept = page.kept.take(look);
-      const wall =
-        kept?.element ??
-        wallPage(await page.store.list(), {
-          theme: page.theme,
-          hemisphere: page.hemisphere,
-          draw: (sit, theme) => sealPicture(sit.seal, theme),
-        });
-      main.append(wall);
-      page.showing = { element: wall, look };
+      const built = kept
+        ? null
+        : route.page === 'wall'
+          ? home(page, await page.store.list())
+          : practiceView(page, await page.store.list(), route.name);
+      const shown = kept?.element ?? built!.element;
+      main.append(shown);
+      page.showing = { element: shown, look };
       scrollTo(0, kept?.scrollY ?? 0);
+      if (built) setTimeout(built.paint, 0);
     } else {
       if (page.sit?.file !== route.file) scrollTo(0, 0);
       const sit = await openedSit(page, route.file);
@@ -143,6 +149,45 @@ async function render(page: Page): Promise<void> {
     main.append(el('p', { class: 'notice' }, ...prose(message(err))));
     if (route.page === 'sit') main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
   }
+}
+
+function home(page: Page, listing: Listing): { element: HTMLElement; paint: () => void } {
+  const row = practiceRow(practices(listing), (practice) => practiceCanvas(page, practice, ROW_SEAL_PX));
+  const wall = wallPage(listing, {
+    theme: page.theme,
+    hemisphere: page.hemisphere,
+    draw: (sit, theme) => sealPicture(sit.seal, theme),
+  });
+  return { element: el('div', { class: 'home' }, row.element, wall), paint: row.paint };
+}
+
+function practiceView(page: Page, listing: Listing, name: string): { element: HTMLElement; paint: () => void } {
+  const view = practicePage(
+    practices(listing),
+    name,
+    {
+      theme: page.theme,
+      hemisphere: page.hemisphere,
+      draw: (sit, theme) => sealPicture(sit.seal, theme),
+      seal: (practice) => practiceCanvas(page, practice, LARGE_SEAL_PX),
+    },
+  );
+  return { element: el('div', {}, el('a', { class: 'back', href: '#/' }, '← all sits'), view.element), paint: view.paint };
+}
+
+/** A practice's long exposure, drawn at twice its size and kept for this theme until its sits change. */
+function practiceCanvas(page: Page, practice: Practice, cssSize: number): HTMLCanvasElement {
+  const key = [page.theme, cssSize, practice.name, practice.sits.length, practice.sits[0]?.file].join('|');
+  const kept = page.practiceSeals.get(key);
+  if (kept) return kept;
+  const size = cssSize * 2;
+  const pixels = practiceSealPixels(exposureSeals(practice), size, page.theme);
+  const canvas = document.createElement('canvas');
+  canvas.width = size;
+  canvas.height = size;
+  canvas.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(pixels), size, size), 0, 0);
+  page.practiceSeals.set(key, canvas);
+  return canvas;
 }
 
 async function openedSit(page: Page, file: string): Promise<OpenedSit> {
