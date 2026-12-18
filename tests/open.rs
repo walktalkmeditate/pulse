@@ -44,6 +44,7 @@ fn dashboard(dir: &Path) -> Arc<Dashboard> {
         token: TOKEN.to_string(),
         port: 4321,
         assets: Box::new(Files),
+        upload_limit: pulse::open::UPLOAD_LIMIT,
     })
 }
 

@@ -1,9 +1,11 @@
 //! The dashboard behind `pulse open`: the web app built into the binary and a
 //! small API over the sits folder, for 127.0.0.1 only. Every request must name
 //! this server's own host and port, and every API call must carry the token
-//! printed at launch.
+//! printed at launch. Exports and imports run through the same code as
+//! `pulse export` and `pulse import`.
 
 use std::borrow::Cow;
+use std::fs;
 use std::future::Future;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -17,12 +19,18 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, Uri, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
+use futures::StreamExt;
 use pulse_core::analysis::summary::Summary;
 use pulse_core::seal::Seal;
 use serde::Serialize;
 use serde_json::json;
+use tokio::io::AsyncWriteExt;
 use tokio::net::TcpListener;
+use tokio_util::io::ReaderStream;
+use uuid::Uuid;
 
+use crate::export;
+use crate::import::{self, MAX_SIT_BYTES, Source};
 use crate::index;
 use crate::store;
 
@@ -30,6 +38,10 @@ pub const CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval';
 style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; \
 connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'";
 pub const TOKEN_HEADER: &str = "x-pulse-token";
+/// The uploaded file's own name, percent-encoded; it only labels the report.
+pub const FILE_NAME_HEADER: &str = "x-pulse-file-name";
+/// The largest upload `POST /api/import` takes.
+pub const UPLOAD_LIMIT: u64 = 4 * 1024 * 1024 * 1024;
 const ANNOUNCE_OVER: usize = 5;
 const NO_DASHBOARD: &str = "this pulse was built without its dashboard. \
 Build it with `npm run build` in web/, then rebuild pulse.";
@@ -71,9 +83,18 @@ pub struct Dashboard {
     pub token: String,
     pub port: u16,
     pub assets: Box<dyn Assets>,
+    pub upload_limit: u64,
 }
 
 impl Dashboard {
+    /// Where exports and uploads are kept while they are worked on: beside the
+    /// sits folder, never inside it.
+    fn work_dir(&self) -> PathBuf {
+        self.sits
+            .parent()
+            .map_or_else(|| self.sits.clone(), Path::to_path_buf)
+    }
+
     fn serves(&self, host: &str) -> bool {
         host == format!("127.0.0.1:{}", self.port) || host == format!("localhost:{}", self.port)
     }
@@ -134,6 +155,7 @@ pub async fn start(
             token,
             port,
             assets,
+            upload_limit: UPLOAD_LIMIT,
         }),
     })
 }
@@ -160,6 +182,8 @@ pub fn router(dashboard: Arc<Dashboard>) -> Router {
         .route("/api/sits/{file}", get(sit))
         .route("/api/sits/{file}/trash", post(trash))
         .route("/api/trash/{name}/restore", post(restore))
+        .route("/api/export", get(export_sits))
+        .route("/api/import", post(import_sits))
         .fallback(asset)
         .layer(middleware::from_fn_with_state(dashboard.clone(), guard))
         .with_state(dashboard)
@@ -280,6 +304,147 @@ async fn restore(
         Ok(file) => axum::Json(json!({ "restored": file })).into_response(),
         Err(err) => problem(StatusCode::INTERNAL_SERVER_ERROR, &format!("{err:#}")),
     }
+}
+
+async fn export_sits(State(dashboard): State<Arc<Dashboard>>) -> Response {
+    let work = dashboard.work_dir();
+    let sits = dashboard.sits.clone();
+    let built = tokio::task::spawn_blocking(move || {
+        fs::create_dir_all(&work).with_context(|| format!("couldn't create {}", work.display()))?;
+        let zip = Removing(work.join(format!(".export-{}.zip", Uuid::new_v4().simple())));
+        Ok::<_, anyhow::Error>(export::export_all(&sits, &zip.0)?.map(|_| zip))
+    })
+    .await;
+    match built {
+        Ok(Ok(Some(zip))) => match download(zip).await {
+            Ok(response) => response,
+            Err(err) => problem(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("couldn't send the export: {err}"),
+            ),
+        },
+        Ok(Ok(None)) => problem(StatusCode::CONFLICT, "no sits to export"),
+        Ok(Err(err)) => problem(StatusCode::INTERNAL_SERVER_ERROR, &format!("{err:#}")),
+        Err(err) => problem(StatusCode::INTERNAL_SERVER_ERROR, &err.to_string()),
+    }
+}
+
+/// Streams the zip from disk; it is removed once the download ends or is dropped.
+async fn download(zip: Removing) -> io::Result<Response> {
+    let file = tokio::fs::File::open(&zip.0).await?;
+    let stream = ReaderStream::new(file).map(move |chunk| {
+        let _streaming = &zip;
+        chunk
+    });
+    let name = export::zip_name(&chrono::Local::now().format("%Y-%m-%d").to_string());
+    Ok((
+        [
+            (header::CONTENT_TYPE, "application/zip".to_string()),
+            (
+                header::CONTENT_DISPOSITION,
+                format!("attachment; filename=\"{name}\""),
+            ),
+        ],
+        Body::from_stream(stream),
+    )
+        .into_response())
+}
+
+async fn import_sits(
+    State(dashboard): State<Arc<Dashboard>>,
+    headers: HeaderMap,
+    body: Body,
+) -> Response {
+    let name = headers
+        .get(FILE_NAME_HEADER)
+        .and_then(|value| value.to_str().ok())
+        .map(percent_decoded)
+        .filter(|name| !name.is_empty())
+        .unwrap_or_else(|| "upload".to_string());
+    let work = dashboard.work_dir();
+    if let Err(err) = tokio::fs::create_dir_all(&work).await {
+        return problem(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            &format!("couldn't create {}: {err}", work.display()),
+        );
+    }
+    let upload = Removing(work.join(format!(".import-{}.upload", Uuid::new_v4().simple())));
+    match receive(&upload.0, body, dashboard.upload_limit).await {
+        Ok(true) => {}
+        Ok(false) => return problem(StatusCode::PAYLOAD_TOO_LARGE, "too large to import"),
+        Err(err) => {
+            return problem(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                &format!("couldn't receive {name}: {err}"),
+            );
+        }
+    }
+    let sits = dashboard.sits.clone();
+    let imported = tokio::task::spawn_blocking(move || {
+        let sources = [Source {
+            path: &upload.0,
+            name: &name,
+        }];
+        import::import(&sits, &sources, MAX_SIT_BYTES)
+    })
+    .await;
+    match imported {
+        Ok(Ok(report)) => axum::Json(report).into_response(),
+        Ok(Err(err)) => problem(StatusCode::INTERNAL_SERVER_ERROR, &format!("{err:#}")),
+        Err(err) => problem(StatusCode::INTERNAL_SERVER_ERROR, &err.to_string()),
+    }
+}
+
+/// Writes the request body to `path`; false, and nothing kept, once it passes `limit` bytes.
+async fn receive(path: &Path, body: Body, limit: u64) -> io::Result<bool> {
+    let mut file = tokio::fs::File::create(path).await?;
+    let mut chunks = body.into_data_stream();
+    let mut total = 0u64;
+    while let Some(chunk) = chunks.next().await {
+        let chunk = chunk.map_err(io::Error::other)?;
+        total += chunk.len() as u64;
+        if total > limit {
+            return Ok(false);
+        }
+        file.write_all(&chunk).await?;
+    }
+    file.flush().await?;
+    Ok(true)
+}
+
+/// A temporary file, removed when this is dropped, even by a task whose caller
+/// has gone. Nothing is left to report a failed removal to by then; the file
+/// sits hidden beside the sits folder.
+struct Removing(PathBuf);
+
+impl Drop for Removing {
+    fn drop(&mut self) {
+        let _ = fs::remove_file(&self.0);
+    }
+}
+
+/// `value` with each `%XX` turned back into its byte, read as UTF-8.
+fn percent_decoded(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = bytes
+            .get(i + 1..i + 3)
+            .and_then(|pair| std::str::from_utf8(pair).ok())
+            .and_then(|pair| u8::from_str_radix(pair, 16).ok());
+        match (bytes[i], hex) {
+            (b'%', Some(byte)) => {
+                out.push(byte);
+                i += 3;
+            }
+            (byte, _) => {
+                out.push(byte);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 async fn asset(State(dashboard): State<Arc<Dashboard>>, method: Method, uri: Uri) -> Response {
