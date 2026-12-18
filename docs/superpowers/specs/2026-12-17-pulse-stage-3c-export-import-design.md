@@ -55,6 +55,7 @@ Until Stage 4 the web app runs only through `pulse open`, so its export and impo
 ### Writing
 
 - Paths inside a zip are never used. Each sit is written as `file_name(started_at, practice)` inside the sits folder, with `-2`, `-3`… if that name is taken, exactly as `pulse sit` names a new sit.
+- A practice's part of a file name is at most 48 characters (for every sit, not only imported ones), so a long practice name never makes a name the file system refuses.
 - The original bytes are written, not a re-serialized session, so nothing in the file is lost.
 - Each sit goes to a hidden temporary file, is synced, and is renamed into place; the folder is synced after.
 - If a write fails partway through an import, the sits already written stay, the failure and its reason are reported, the remaining sits are not added, and no temporary file is left behind.
@@ -80,8 +81,8 @@ Index entries gain the sit's `id`, so import learns which sits are present witho
 
 Both endpoints sit behind the same token, Host check, headers and policy as the rest of the API.
 
-- **`GET /api/export`** builds the zip with the same code as `pulse export` into a hidden temporary file in the data folder (the sits folder's parent), streams it as `application/zip` with `Content-Disposition: attachment; filename="pulse-sits-YYYY-MM-DD.zip"`, and deletes the temporary file once sent. With no sits it answers 409 with `{ "error": "no sits to export" }`, which the page shows as it is (a 404 would read as "That sit isn't here anymore.").
-- **`POST /api/import`** takes one file per request as the raw body, up to 4 GB. The `X-Pulse-File-Name` header carries the file's original name, used only to label the report. The body is written to a hidden temporary file in the data folder, imported with the same code as `pulse import`, deleted, and answered with the report:
+- **`GET /api/export`** builds the zip with the same code as `pulse export` into a hidden temporary file in the data folder (the sits folder's parent), streams it as `application/zip` with `Content-Disposition: attachment; filename="pulse-sits-YYYY-MM-DD.zip"`, and deletes the temporary file once sent, or once the browser gives up, even before the zip is ready. With no sits it answers 409 with `{ "error": "no sits to export" }`, which the page shows as it is (a 404 would read as "That sit isn't here anymore.").
+- **`POST /api/import`** takes one file per request as the raw body, up to 4 GB; a larger body answers 413 with `{ "error": "too large to import" }` and leaves nothing behind. The `X-Pulse-File-Name` header carries the file's original name, percent-encoded, used only to label the report. The body is written to a hidden temporary file in the data folder, imported with the same code as `pulse import`, deleted, and answered with the report:
 
   ```json
   { "added": ["2026-11-03_0700_zazen.pulse.json"], "skipped": 3, "invalid": [{ "name": "…", "reason": "…" }] }
@@ -91,11 +92,11 @@ Both endpoints sit behind the same token, Host check, headers and policy as the 
 
 ## 6. The dashboard
 
-- The home page's footer gains "export all sits · import sits", beside the hemisphere switch.
-- **Export all sits:** a toast "Gathering your sits…" while the zip downloads through the existing download helper, saved under the server's file name.
+- The home page gains "export all sits · import sits" at its foot, just above the footer and its hemisphere switch.
+- **Export all sits:** a toast "Gathering your sits…" that stays until the zip has come (a large export outlasts a toast), then "Downloaded pulse-sits-YYYY-MM-DD.zip". The zip is saved through the existing download helper under the server's file name.
 - **Import sits:** a file picker for `.zip` and `.pulse.json` files, several at once. Files dropped anywhere on the home page take the same path.
   - Files are sent one at a time, in the order given, so a sit appearing in two of them is skipped the second time.
-  - While sending: a toast "Importing 2 files…".
+  - While sending: a toast "Importing 2 files…", which stays until the summary replaces it.
   - After: a toast "Added 12 sits · 3 were already here" (or "Nothing new to add"), and, if any file couldn't be read, a "Couldn't import:" list with each name and reason above the wall, like the wall's "Couldn't read" list. It stays until the home page is next drawn.
   - The wall is then drawn again from a fresh listing, so the new sits appear.
 - Errors use the page's existing plain messages: a key that no longer works, `pulse open` having closed, or the server's own reason.
@@ -127,7 +128,7 @@ Both endpoints sit behind the same token, Host check, headers and policy as the 
   - A missing path writes nothing.
   - A write failure leaves no temporary file and reports what was added.
   - Index entries carry ids; an index without them rebuilds.
-- **API:** `GET /api/export` returns a zip of the sits with its attachment name; `POST /api/import` answers the report, accepts a body well over 2 MB, and refuses requests without the token or with a foreign Host.
+- **API:** `GET /api/export` returns a zip of the sits with its attachment name, and leaves no temporary file even when abandoned before the zip is ready; `POST /api/import` answers the report, accepts a body well over 2 MB, refuses one over its limit with 413, answers 500 naming what was added when a write fails, and refuses requests without the token or with a foreign Host.
 - **Round trip:** `pulse export` from folder A → `POST /api/import` into folder B → `GET /api/export` from B → `pulse import` into folder C; A, B and C hold the same sits.
 - **Web (Vitest):** the import flow sends files one at a time and shows the summary and the "Couldn't import" list; dropped files take the same path; export saves the blob under the server's name; names stay text.
 - **By eye:** both buttons in headless Chrome against scratch folders.

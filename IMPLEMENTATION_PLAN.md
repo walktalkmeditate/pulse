@@ -48,6 +48,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Success Criteria**: Export from the CLI imports cleanly through the dashboard and back.
 **Tests**: Zip import skips duplicates and invalid files and never uses entry paths; round trips CLI → `pulse open` → CLI.
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3c-export-import-design.md`
+**Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3c-export-import.md`
 **Status**: Not Started
 
 ## Stage 4: Web recording and launch
