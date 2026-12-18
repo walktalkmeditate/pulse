@@ -49,7 +49,7 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Tests**: Zip import skips duplicates and invalid files and never uses entry paths; round trips CLI → `pulse open` → CLI.
 **Spec**: `docs/superpowers/specs/2026-12-17-pulse-stage-3c-export-import-design.md`
 **Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3c-export-import.md`
-**Status**: Not Started
+**Status**: Complete (checked on simulated sits through the CLI and in headless Chrome; a real browser's download and drop, and real sits, still to try)
 
 ## Stage 4: Web recording and launch
 **Goal**: Recording in the browser: Web Bluetooth transport, the shared sit engine through WASM, IndexedDB storage and crash recovery, persistent-storage request, unsupported-browser note, fullscreen and wake lock, Darkroom on canvas, Web Audio bell. pulse.pilgrimapp.org goes live on GitHub Pages.
