@@ -411,6 +411,43 @@ fn a_failed_write_says_what_was_added_and_leaves_no_temporary_file() {
     );
 }
 
+#[cfg(unix)]
+#[test]
+fn a_disk_that_fills_partway_keeps_what_was_added_and_says_so() {
+    let home = tempdir().unwrap();
+    let out = tempdir().unwrap();
+    let sit = |seed, day, seconds| {
+        let start = format!("2026-12-{day}T07:30:00-08:00");
+        simulated_session(seed, seconds, &start, &start, "zazen")
+            .to_json()
+            .unwrap()
+    };
+    let small = put(out.path(), "small.pulse.json", &sit(1, 14, 120.0));
+    let large = put(out.path(), "large.pulse.json", &sit(2, 15, 2400.0));
+    let after = put(out.path(), "after.pulse.json", &sit(3, 16, 120.0));
+    let one_megabyte_files = "trap '' XFSZ; ulimit -f 2048; exec \"$0\" \"$@\"";
+    let output = std::process::Command::new("sh")
+        .args(["-c", one_megabyte_files, env!("CARGO_BIN_EXE_pulse")])
+        .args(["import", "--simulated"])
+        .args([&small, &large, &after])
+        .env("HOME", home.path())
+        .env("XDG_DATA_HOME", home.path().join("data"))
+        .env("XDG_CONFIG_HOME", home.path().join("config"))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&output.stderr);
+    assert!(!output.status.success(), "{said}");
+    assert!(
+        said.contains("after adding 1 sit (2026-12-14_0730_zazen.pulse.json)"),
+        "{said}"
+    );
+    assert!(said.contains("File too large"), "{said}");
+    assert_eq!(
+        names_in(&home.path().join("data/pulse/simulated/sits")),
+        ["2026-12-14_0730_zazen.pulse.json"]
+    );
+}
+
 #[test]
 fn a_very_long_practice_imports_under_a_shortened_name() {
     let sits = tempdir().unwrap();
