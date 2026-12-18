@@ -426,13 +426,26 @@ async fn receive(path: &Path, body: Body, limit: u64) -> io::Result<bool> {
 }
 
 /// A temporary file, removed when this is dropped, even by a task whose caller
-/// has gone. Nothing is left to report a failed removal to by then; the file
-/// sits hidden beside the sits folder.
+/// has gone. One that won't go is reported on the terminal pulse open runs in.
 struct Removing(PathBuf);
 
 impl Drop for Removing {
     fn drop(&mut self) {
-        let _ = fs::remove_file(&self.0);
+        remove_temporary(&self.0, &mut io::stderr());
+    }
+}
+
+/// Removes a temporary file, saying on `out` when it stays; one already gone
+/// is fine. A failure to say so has nowhere left to go.
+pub fn remove_temporary(path: &Path, out: &mut impl Write) {
+    if let Err(err) = fs::remove_file(path)
+        && err.kind() != io::ErrorKind::NotFound
+    {
+        let _ = writeln!(
+            out,
+            "pulse: couldn't remove the temporary file {}: {err}",
+            path.display()
+        );
     }
 }
 

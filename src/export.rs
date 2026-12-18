@@ -11,6 +11,7 @@ use zip::CompressionMethod;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
 use crate::index::{SESSION_SUFFIX, session_files};
+use crate::store::discard_unfinished;
 
 /// The folder every session sits in inside an export, as in pulse's own data.
 pub const SITS_FOLDER: &str = "sits";
@@ -96,11 +97,12 @@ fn write_atomically(dest: &Path, write: impl FnOnce(&mut File) -> Result<()>) ->
         fs::rename(&temp, dest)?;
         Ok(fs::metadata(dest)?.len())
     })();
-    if written.is_err() && temp.exists() {
-        fs::remove_file(&temp)
-            .with_context(|| format!("couldn't remove the unfinished {}", temp.display()))?;
-    }
-    written.with_context(|| format!("couldn't export to {}", dest.display()))
+    written.map_err(|err| {
+        discard_unfinished(
+            &temp,
+            err.context(format!("couldn't export to {}", dest.display())),
+        )
+    })
 }
 
 /// `path`, or `name-2.ext`, `name-3.ext`…: the first that doesn't exist yet.

@@ -166,3 +166,18 @@ fn a_failed_export_leaves_nothing_that_looks_complete() {
     let err = export_all(sits.path(), &missing).unwrap_err();
     assert!(format!("{err:#}").contains("no-such-folder"), "{err:#}");
 }
+
+#[test]
+fn a_failed_export_says_why_even_when_its_unfinished_file_will_not_go() {
+    let sits = tempdir().unwrap();
+    let out = tempdir().unwrap();
+    save_sit(sits.path(), 1, "2026-12-14T07:30:00-08:00");
+    let part = out.path().join(".all.zip.part");
+    fs::create_dir(&part).unwrap();
+    fs::write(part.join("inside"), b"").unwrap();
+    let err = export_all(sits.path(), &out.path().join("all.zip")).unwrap_err();
+    let said = format!("{err:#}");
+    assert!(said.contains("couldn't export to"), "{said}");
+    assert!(said.contains("Is a directory"), "{said}");
+    assert!(said.contains("couldn't remove the unfinished"), "{said}");
+}

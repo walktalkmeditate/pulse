@@ -34,17 +34,30 @@ pub fn save_raw(sits_dir: &Path, name: &str, bytes: &[u8]) -> Result<String> {
     let target = unique_path(sits_dir, name);
     let temp = sits_dir.join(format!(".import-{}.tmp", uuid::Uuid::new_v4().simple()));
     if let Err(err) = write_synced(&temp, bytes).and_then(|()| fs::rename(&temp, &target)) {
-        if temp.exists() {
-            fs::remove_file(&temp)
-                .with_context(|| format!("couldn't remove the unfinished {}", temp.display()))?;
-        }
-        return Err(err).with_context(|| format!("couldn't write {}", target.display()));
+        let failure =
+            anyhow::Error::new(err).context(format!("couldn't write {}", target.display()));
+        return Err(discard_unfinished(&temp, failure));
     }
     sync_dir(sits_dir).with_context(|| format!("couldn't save {}", sits_dir.display()))?;
     Ok(target
         .file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default())
+}
+
+/// Removes the unfinished `temp` that `failure` left. A removal that fails is
+/// added to `failure`, never put in its place, so the first cause is kept.
+pub(crate) fn discard_unfinished(temp: &Path, failure: anyhow::Error) -> anyhow::Error {
+    if !temp.exists() {
+        return failure;
+    }
+    match fs::remove_file(temp) {
+        Ok(()) => failure,
+        Err(err) => failure.context(format!(
+            "couldn't remove the unfinished {} ({err})",
+            temp.display()
+        )),
+    }
 }
 
 /// Moves a sit out of the sits folder into the trash, under a unique name.

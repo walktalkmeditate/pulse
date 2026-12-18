@@ -11,7 +11,7 @@ use axum::http::{Request, Response, StatusCode, header};
 use http_body_util::BodyExt;
 use pulse::export::export_all;
 use pulse::import::{MAX_SIT_BYTES, Source, import};
-use pulse::open::{Asset, Assets, Dashboard, UPLOAD_LIMIT, router};
+use pulse::open::{Asset, Assets, Dashboard, UPLOAD_LIMIT, remove_temporary, router};
 use pulse::store::save;
 use pulse_core::sim::simulated_session;
 use serde_json::{Value, json};
@@ -398,4 +398,24 @@ fn an_export_abandoned_while_it_is_gathered_leaves_no_file_behind() {
         "{:?}",
         hidden_in(dir.path())
     );
+}
+
+#[test]
+fn a_temporary_file_that_will_not_go_is_reported() {
+    let dir = tempdir().unwrap();
+    let stuck = dir.path().join(".export-stuck.zip");
+    fs::create_dir(&stuck).unwrap();
+    fs::write(stuck.join("inside"), b"").unwrap();
+    let mut said = Vec::new();
+    remove_temporary(&stuck, &mut said);
+    remove_temporary(&dir.path().join(".already-gone.zip"), &mut said);
+    let said = String::from_utf8(said).unwrap();
+    assert!(
+        said.starts_with(&format!(
+            "pulse: couldn't remove the temporary file {}:",
+            stuck.display()
+        )),
+        "{said}"
+    );
+    assert_eq!(said.lines().count(), 1, "{said}");
 }
