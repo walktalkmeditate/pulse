@@ -101,6 +101,23 @@ describe('moving sits in and out', () => {
     expect(err.message).toBe('no sits to export');
   });
 
+  it('lists a file over 4 GB with where to import it, without sending it', async () => {
+    // #given
+    const calls: Call[] = [];
+    const store = new FolderStore('t', fake(200, {}, calls));
+    const huge = new File(['PK'], 'pulse-sits-2026-12-17.zip');
+    Object.defineProperty(huge, 'size', { value: 5 * 1024 ** 3 });
+    // #when
+    const report = await store.importFile(huge);
+    // #then
+    expect(calls).toEqual([]);
+    expect(report).toEqual({
+      added: [],
+      skipped: 0,
+      invalid: [{ name: 'pulse-sits-2026-12-17.zip', reason: 'too large to import here (over 4 GB); use pulse import' }],
+    });
+  });
+
   it('sends one file to import with its name, and reads back the report', async () => {
     // #given
     const sent: { url: string; method: string; token: string | null; name: string | null; body: unknown }[] = [];

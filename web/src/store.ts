@@ -1,6 +1,9 @@
 import type { ImportReport, Listing } from './types';
 
 const EXPORT_NAME = 'pulse-sits.zip';
+/** The most pulse open takes in one upload. */
+const UPLOAD_LIMIT = 4 * 1024 ** 3;
+const TOO_LARGE = 'too large to import here (over 4 GB); use pulse import';
 
 export interface SessionStore {
   list(): Promise<Listing>;
@@ -60,6 +63,7 @@ export class FolderStore implements SessionStore {
   }
 
   async importFile(file: File): Promise<ImportReport> {
+    if (file.size > UPLOAD_LIMIT) return { added: [], skipped: 0, invalid: [{ name: file.name, reason: TOO_LARGE }] };
     const named = { 'X-Pulse-File-Name': encodeURIComponent(file.name) };
     return (await this.call('POST', '/api/import', file, named)).json();
   }

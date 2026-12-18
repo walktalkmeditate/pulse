@@ -307,6 +307,29 @@ async fn two_imports_at_once_add_each_sit_once() {
 }
 
 #[tokio::test]
+async fn an_upload_that_says_it_is_over_the_limit_is_refused_before_it_is_read() {
+    let dir = tempdir().unwrap();
+    let served = dashboard(dir.path(), 1000);
+    let endless = futures::stream::pending::<Result<Vec<u8>, std::io::Error>>();
+    let request = Request::post("/api/import")
+        .header("host", HOST)
+        .header("x-pulse-token", TOKEN)
+        .header("x-pulse-file-name", "huge.zip")
+        .header(header::CONTENT_LENGTH, "2000")
+        .body(Body::from_stream(endless))
+        .unwrap();
+    let response = tokio::time::timeout(Duration::from_secs(5), send(&served, request))
+        .await
+        .expect("an answer without reading the body");
+    assert_eq!(response.status(), StatusCode::PAYLOAD_TOO_LARGE);
+    assert!(
+        hidden_in(dir.path()).is_empty(),
+        "{:?}",
+        hidden_in(dir.path())
+    );
+}
+
+#[tokio::test]
 async fn export_and_import_need_the_token_and_this_host() {
     let dir = tempdir().unwrap();
     let served = dashboard(dir.path(), UPLOAD_LIMIT);

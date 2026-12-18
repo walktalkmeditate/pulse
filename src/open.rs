@@ -364,6 +364,13 @@ async fn import_sits(
         .map(percent_decoded)
         .filter(|name| !name.is_empty())
         .unwrap_or_else(|| "upload".to_string());
+    let stated = headers
+        .get(header::CONTENT_LENGTH)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.parse::<u64>().ok());
+    if stated.is_some_and(|length| length > dashboard.upload_limit) {
+        return problem(StatusCode::PAYLOAD_TOO_LARGE, "too large to import");
+    }
     let work = dashboard.work_dir();
     if let Err(err) = tokio::fs::create_dir_all(&work).await {
         return problem(
