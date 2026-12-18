@@ -152,13 +152,26 @@ pub fn import_lines(report: &ImportReport) -> Vec<String> {
     if !report.invalid.is_empty() {
         lines.push(format!("couldn't read {}:", report.invalid.len()));
         lines.extend(
-            report
-                .invalid
-                .iter()
-                .map(|invalid| format!("  {}: {}", invalid.name, invalid.reason)),
+            report.invalid.iter().map(|invalid| {
+                format!("  {}: {}", as_text(&invalid.name), as_text(&invalid.reason))
+            }),
         );
     }
     lines
+}
+
+/// `text` with its control characters written out, so a name from someone
+/// else's zip can't move the cursor, recolor or retitle the terminal.
+fn as_text(text: &str) -> String {
+    text.chars()
+        .map(|c| {
+            if c.is_control() {
+                c.escape_default().to_string()
+            } else {
+                c.to_string()
+            }
+        })
+        .collect()
 }
 
 /// A path as typed: relative to `cwd` when it lies inside it.

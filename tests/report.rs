@@ -210,3 +210,23 @@ fn an_import_counts_in_plain_words() {
     );
     assert_eq!(import_lines(&report(0, 0, &[])), ["nothing new to add"]);
 }
+
+#[test]
+fn names_from_a_zip_reach_the_terminal_as_text() {
+    let lines = import_lines(&report(
+        0,
+        0,
+        &[(
+            "sits/\x1b[31mRED\x1b[0m\x07.pulse.json",
+            "bad\x1b]0;title\x07",
+        )],
+    ));
+    assert!(
+        lines.iter().all(|line| !line.chars().any(char::is_control)),
+        "{lines:?}"
+    );
+    assert_eq!(
+        lines[2],
+        "  sits/\\u{1b}[31mRED\\u{1b}[0m\\u{7}.pulse.json: bad\\u{1b}]0;title\\u{7}"
+    );
+}
