@@ -244,8 +244,31 @@ fn an_entry_holding_more_than_it_claims_is_refused() {
     }];
     let report = import(sits.path(), &sources, 1000).unwrap();
     assert!(report.added.is_empty());
-    assert_eq!(report.invalid.len(), 1);
-    assert_eq!(report.invalid[0].name, "sits/liar.pulse.json");
+    assert_eq!(
+        report.invalid,
+        [invalid("sits/liar.pulse.json", "too large to be a sit")]
+    );
+}
+
+#[test]
+fn an_entry_claiming_more_than_a_sit_can_be_is_refused_unread() {
+    let sits = tempdir().unwrap();
+    let out = tempdir().unwrap();
+    let two_gigabytes = 2 * 1024 * 1024 * 1024;
+    let zip = put(
+        out.path(),
+        "bomb.zip",
+        &claiming(zip_of(&[("sits/bomb.pulse.json", b"{}")]), two_gigabytes),
+    );
+    let sources = [Source {
+        path: &zip,
+        name: "bomb.zip",
+    }];
+    let report = import(sits.path(), &sources, MAX_SIT_BYTES).unwrap();
+    assert_eq!(
+        report.invalid,
+        [invalid("sits/bomb.pulse.json", "too large to be a sit")]
+    );
 }
 
 #[test]

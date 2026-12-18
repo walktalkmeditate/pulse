@@ -193,9 +193,16 @@ fn read_entry(
     let checked = match read_limited(&mut entry, limit) {
         Ok(Some(bytes)) => check(&bytes),
         Ok(None) => Err(TOO_LARGE.to_string()),
+        Err(err) if holds_more_than_it_claims(&err) => Err(TOO_LARGE.to_string()),
         Err(err) => Err(err.to_string()),
     };
     Some((name, checked))
+}
+
+/// The zip crate stops reading an entry that holds more than its stated size,
+/// with an error it tells apart only by its wording.
+fn holds_more_than_it_claims(err: &io::Error) -> bool {
+    err.kind() == io::ErrorKind::InvalidData && err.to_string().contains("larger than its declared")
 }
 
 fn is_sit_entry(name: &str) -> bool {
