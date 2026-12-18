@@ -181,6 +181,10 @@ impl Session {
     }
 }
 
+const MAX_SLUG: usize = 48;
+
+/// The practice as it appears in file names: lowercase letters, digits and
+/// dashes, at most 48 of them, so any file system takes the name.
 pub fn practice_slug(practice: &str) -> String {
     let mut slug = String::new();
     for c in practice.trim().chars().flat_map(char::to_lowercase) {
@@ -190,6 +194,7 @@ pub fn practice_slug(practice: &str) -> String {
             slug.push('-');
         }
     }
+    slug.truncate(MAX_SLUG);
     while slug.ends_with('-') {
         slug.pop();
     }

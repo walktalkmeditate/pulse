@@ -13,6 +13,7 @@ pub mod device;
 pub mod diagnostics;
 pub mod export;
 pub mod help;
+pub mod import;
 pub mod index;
 pub mod journal;
 pub mod keys;

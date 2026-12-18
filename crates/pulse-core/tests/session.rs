@@ -144,6 +144,13 @@ fn slugs_practice_names_for_file_names() {
 }
 
 #[test]
+fn a_long_practice_makes_a_slug_short_enough_for_any_file_system() {
+    assert_eq!(practice_slug(&"a".repeat(300)), "a".repeat(48));
+    let cut_at_a_dash = format!("{} {}", "a".repeat(47), "bbbb");
+    assert_eq!(practice_slug(&cut_at_a_dash), "a".repeat(47));
+}
+
+#[test]
 fn builds_file_names_from_the_local_start_time() {
     assert_eq!(
         file_name("2026-12-16T07:30:00-08:00", "Body Scan").unwrap(),

@@ -25,6 +25,28 @@ pub fn save(sits_dir: &Path, session: &Session) -> Result<PathBuf> {
     Ok(target)
 }
 
+/// Writes a session file's own bytes as `name` in the sits folder, or as
+/// `name-2`… when that is taken, through a hidden temporary file, so the sit
+/// appears whole or not at all; returns the name it was given.
+pub fn save_raw(sits_dir: &Path, name: &str, bytes: &[u8]) -> Result<String> {
+    fs::create_dir_all(sits_dir)
+        .with_context(|| format!("couldn't create {}", sits_dir.display()))?;
+    let target = unique_path(sits_dir, name);
+    let temp = sits_dir.join(format!(".import-{}.tmp", uuid::Uuid::new_v4().simple()));
+    if let Err(err) = write_synced(&temp, bytes).and_then(|()| fs::rename(&temp, &target)) {
+        if temp.exists() {
+            fs::remove_file(&temp)
+                .with_context(|| format!("couldn't remove the unfinished {}", temp.display()))?;
+        }
+        return Err(err).with_context(|| format!("couldn't write {}", target.display()));
+    }
+    sync_dir(sits_dir).with_context(|| format!("couldn't save {}", sits_dir.display()))?;
+    Ok(target
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default())
+}
+
 /// Moves a sit out of the sits folder into the trash, under a unique name.
 /// Nothing is ever erased; returns the name it has in the trash.
 pub fn trash(sits_dir: &Path, trash_dir: &Path, file: &str) -> Result<String> {
