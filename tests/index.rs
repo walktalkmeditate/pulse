@@ -233,6 +233,32 @@ fn an_index_from_before_curves_is_rebuilt_with_them() {
 }
 
 #[test]
+fn every_entry_carries_its_sits_id() {
+    let dir = tempdir().unwrap();
+    let path = save_sit(dir.path(), 3, "2026-12-16T07:30:00-08:00");
+    let listing = refresh(dir.path()).unwrap();
+    let session = Session::from_json(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(listing.entries[0].id, session.id);
+    assert_eq!(read_index(dir.path()).sits[0].id, session.id);
+}
+
+#[test]
+fn an_index_from_before_ids_is_rebuilt_with_them() {
+    let dir = tempdir().unwrap();
+    let path = save_sit(dir.path(), 1, "2026-12-16T07:30:00-08:00");
+    refresh(dir.path()).unwrap();
+    let mut old: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.path().join(INDEX_FILE)).unwrap()).unwrap();
+    for sit in old["sits"].as_array_mut().unwrap() {
+        sit.as_object_mut().unwrap().remove("id");
+    }
+    fs::write(dir.path().join(INDEX_FILE), old.to_string()).unwrap();
+    let session = Session::from_json(&fs::read(path).unwrap()).unwrap();
+    assert_eq!(refresh(dir.path()).unwrap().entries[0].id, session.id);
+    assert_eq!(read_index(dir.path()).sits[0].id, session.id);
+}
+
+#[test]
 fn pending_counts_the_sits_a_refresh_will_read() {
     let dir = tempdir().unwrap();
     assert_eq!(pending(&dir.path().join("missing")).unwrap(), 0);
