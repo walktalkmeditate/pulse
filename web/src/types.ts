@@ -47,6 +47,13 @@ export interface Listed {
   curve: (number | null)[];
 }
 
+/** What an import added, skipped as already there, and couldn't read. */
+export interface ImportReport {
+  added: string[];
+  skipped: number;
+  invalid: { name: string; reason: string }[];
+}
+
 export interface Listing {
   sits: Listed[];
   problems: string[];

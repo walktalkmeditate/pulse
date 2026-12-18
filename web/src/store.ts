@@ -1,10 +1,16 @@
-import type { Listing } from './types';
+import type { ImportReport, Listing } from './types';
+
+const EXPORT_NAME = 'pulse-sits.zip';
 
 export interface SessionStore {
   list(): Promise<Listing>;
   get(file: string): Promise<string>;
   trash(file: string): Promise<string>;
   restore(name: string): Promise<string>;
+  /** Every sit as a zip, and the name to save it under. */
+  exportAll(): Promise<{ blob: Blob; name: string }>;
+  /** Adds the sits in one zip or session file. */
+  importFile(file: File): Promise<ImportReport>;
 }
 
 export type StoreErrorKind = 'key' | 'closed' | 'missing' | 'failed';
@@ -47,12 +53,24 @@ export class FolderStore implements SessionStore {
     return answer.restored;
   }
 
-  private async call(method: string, path: string): Promise<Response> {
+  async exportAll(): Promise<{ blob: Blob; name: string }> {
+    const response = await this.call('GET', '/api/export');
+    const named = /filename="([^"]+)"/.exec(response.headers.get('content-disposition') ?? '');
+    return { blob: await response.blob(), name: named?.[1] ?? EXPORT_NAME };
+  }
+
+  async importFile(file: File): Promise<ImportReport> {
+    const named = { 'X-Pulse-File-Name': encodeURIComponent(file.name) };
+    return (await this.call('POST', '/api/import', file, named)).json();
+  }
+
+  private async call(method: string, path: string, body?: Blob, extra: Record<string, string> = {}): Promise<Response> {
     let response: Response;
     try {
       response = await this.fetcher(path, {
         method,
-        headers: this.token ? { 'X-Pulse-Token': this.token } : {},
+        headers: { ...(this.token ? { 'X-Pulse-Token': this.token } : {}), ...extra },
+        body,
       });
     } catch {
       throw new StoreError('closed', 'pulse open has closed. Run it again to keep looking.');

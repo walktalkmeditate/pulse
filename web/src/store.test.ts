@@ -76,3 +76,53 @@ describe('FolderStore', () => {
     expect(gone.message).toBe('That sit isn’t here anymore.');
   });
 });
+
+describe('moving sits in and out', () => {
+  it('downloads the export under the name pulse open gives it', async () => {
+    // #given
+    const fetcher = (async () =>
+      new Response(new Blob(['PK zip']), {
+        status: 200,
+        headers: { 'content-disposition': 'attachment; filename="pulse-sits-2026-12-17.zip"' },
+      })) as typeof fetch;
+    // #when
+    const exported = await new FolderStore('t', fetcher).exportAll();
+    // #then
+    expect(exported.name).toBe('pulse-sits-2026-12-17.zip');
+    expect(await exported.blob.text()).toBe('PK zip');
+  });
+
+  it('says what pulse open said when there is nothing to export', async () => {
+    // #given
+    const store = new FolderStore('t', fake(409, { error: 'no sits to export' }));
+    // #when
+    const err = await failure(store.exportAll());
+    // #then
+    expect(err.message).toBe('no sits to export');
+  });
+
+  it('sends one file to import with its name, and reads back the report', async () => {
+    // #given
+    const sent: { url: string; method: string; token: string | null; name: string | null; body: unknown }[] = [];
+    const report = { added: ['2026-12-14_0730_zazen.pulse.json'], skipped: 1, invalid: [] };
+    const fetcher = (async (url: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      sent.push({
+        url: String(url),
+        method: init?.method ?? 'GET',
+        token: headers.get('X-Pulse-Token'),
+        name: headers.get('X-Pulse-File-Name'),
+        body: init?.body,
+      });
+      return new Response(JSON.stringify(report), { status: 200 });
+    }) as typeof fetch;
+    const file = new File(['{}'], '瞑想 sits.zip');
+    // #when
+    const answer = await new FolderStore('t', fetcher).importFile(file);
+    // #then
+    expect(answer).toEqual(report);
+    expect(sent).toEqual([
+      { url: '/api/import', method: 'POST', token: 't', name: '%E7%9E%91%E6%83%B3%20sits.zip', body: file },
+    ]);
+  });
+});
