@@ -13,12 +13,16 @@ use uuid::Uuid;
 
 use crate::bell::{Bell, SilentBell};
 use crate::ble;
-use crate::cli::{BellMode, OpenArgs, Scene, SitArgs, SummaryArgs, WallArgs};
+use crate::cli::{
+    BellMode, ExportArgs, ImportArgs, OpenArgs, Scene, SitArgs, SummaryArgs, WallArgs,
+};
 use crate::config::{load_config, load_state, resolve_sit, save_state};
 use crate::corona::CoronaView;
 use crate::darkroom::{DarkroomView, TerminalGuard};
 use crate::diagnostics::Diagnostics;
+use crate::export;
 use crate::help;
+use crate::import::{self, MAX_SIT_BYTES, Source};
 use crate::index;
 use crate::journal;
 use crate::keys;
@@ -202,6 +206,63 @@ pub async fn open(args: OpenArgs) -> Result<()> {
         let _ = tokio::signal::ctrl_c().await;
     })
     .await
+}
+
+pub fn export(args: ExportArgs) -> Result<()> {
+    let layout = if args.simulated {
+        Layout::system()?.simulated()
+    } else {
+        Layout::system()?
+    };
+    let cwd = std::env::current_dir().context("couldn't find the current folder")?;
+    let Some(which) = args.sit.as_deref() else {
+        let today = chrono::Local::now().format("%Y-%m-%d").to_string();
+        let dest = export::destination(args.to.as_deref(), &cwd, &export::zip_name(&today));
+        match export::export_all(&layout.sits, &dest)? {
+            Some(exported) => println!("{}", report::exported_all_line(&exported, &cwd)),
+            None => println!("no sits to export"),
+        }
+        return Ok(());
+    };
+    let listing = index::refresh(&layout.sits)?;
+    let path = index::find_sit(which, &layout.sits, &listing)?;
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let dest = export::destination(args.to.as_deref(), &cwd, &name);
+    let exported = export::export_one(&path, &dest)?;
+    println!("{}", report::exported_one_line(&name, &exported, &cwd));
+    Ok(())
+}
+
+pub fn import(args: ImportArgs) -> Result<()> {
+    let layout = if args.simulated {
+        Layout::system()?.simulated()
+    } else {
+        Layout::system()?
+    };
+    let names: Vec<String> = args
+        .files
+        .iter()
+        .map(|path| {
+            path.file_name().map_or_else(
+                || path.display().to_string(),
+                |n| n.to_string_lossy().into_owned(),
+            )
+        })
+        .collect();
+    let sources: Vec<Source> = args
+        .files
+        .iter()
+        .zip(&names)
+        .map(|(path, name)| Source { path, name })
+        .collect();
+    let report = import::import(&layout.sits, &sources, MAX_SIT_BYTES)?;
+    for line in report::import_lines(&report) {
+        println!("{line}");
+    }
+    Ok(())
 }
 
 pub fn wall(args: WallArgs) -> Result<()> {

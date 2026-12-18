@@ -1,11 +1,17 @@
-//! Plain-text views of a sit's summary for `pulse summary`. Numbers come
-//! with a plain explanation and no judgment.
+//! Plain-text views for the terminal: a sit's summary for `pulse summary`,
+//! with each number explained and never judged, and what `pulse export` and
+//! `pulse import` did.
+
+use std::path::Path;
 
 use chrono::DateTime;
 pub use pulse_core::analysis::summary::clock;
 use pulse_core::analysis::summary::{Measure, Summary, rows};
 use pulse_core::seal::Caption;
 use pulse_core::session::Session;
+
+use crate::export::Exported;
+use crate::import::ImportReport;
 
 const LABEL_WIDTH: usize = 18;
 const PRACTICE_WIDTH: usize = 12;
@@ -95,5 +101,70 @@ fn long_date(started_at: &str) -> String {
     DateTime::parse_from_rfc3339(started_at).map_or_else(
         |_| started_at.to_string(),
         |t| t.format("%A %-d %B %Y, %-I:%M %P").to_string(),
+    )
+}
+
+/// "exported 214 sits to pulse-sits-2026-12-17.zip (612 MB)".
+pub fn exported_all_line(exported: &Exported, cwd: &Path) -> String {
+    format!(
+        "exported {} {} to {} ({})",
+        exported.count,
+        if exported.count == 1 { "sit" } else { "sits" },
+        shown(&exported.path, cwd),
+        size_text(exported.bytes)
+    )
+}
+
+/// "exported 2026-12-17_0640_zazen.pulse.json to … (3 MB)".
+pub fn exported_one_line(sit: &str, exported: &Exported, cwd: &Path) -> String {
+    format!(
+        "exported {sit} to {} ({})",
+        shown(&exported.path, cwd),
+        size_text(exported.bytes)
+    )
+}
+
+/// A file size in decimal kilobytes, megabytes or gigabytes.
+pub fn size_text(bytes: u64) -> String {
+    let bytes = bytes as f64;
+    if bytes < 1e6 {
+        format!("{} KB", (bytes / 1e3).ceil().max(1.0))
+    } else if bytes < 1e9 {
+        format!("{} MB", (bytes / 1e6).round())
+    } else {
+        format!("{:.1} GB", bytes / 1e9)
+    }
+}
+
+/// "added 12 sits · 3 were already here", then each file that couldn't be read.
+pub fn import_lines(report: &ImportReport) -> Vec<String> {
+    let mut first = match report.added.len() {
+        0 => "nothing new to add".to_string(),
+        1 => "added 1 sit".to_string(),
+        n => format!("added {n} sits"),
+    };
+    match report.skipped {
+        0 => {}
+        1 => first.push_str(" · 1 was already here"),
+        n => first.push_str(&format!(" · {n} were already here")),
+    }
+    let mut lines = vec![first];
+    if !report.invalid.is_empty() {
+        lines.push(format!("couldn't read {}:", report.invalid.len()));
+        lines.extend(
+            report
+                .invalid
+                .iter()
+                .map(|invalid| format!("  {}: {}", invalid.name, invalid.reason)),
+        );
+    }
+    lines
+}
+
+/// A path as typed: relative to `cwd` when it lies inside it.
+fn shown(path: &Path, cwd: &Path) -> String {
+    path.strip_prefix(cwd).map_or_else(
+        |_| path.display().to_string(),
+        |inside| inside.display().to_string(),
     )
 }

@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use pulse_core::scene::SceneKind;
 use serde::Deserialize;
@@ -25,6 +27,32 @@ pub enum Command {
     Wall(WallArgs),
     /// Look at your sits in the browser.
     Open(OpenArgs),
+    /// Save every sit as a zip, or one sit as its session file.
+    Export(ExportArgs),
+    /// Add sits from zips and session files.
+    Import(ImportArgs),
+}
+
+#[derive(Debug, Args)]
+pub struct ExportArgs {
+    /// `last`, a file name, or a path, to export one sit. Leave it out to export them all.
+    pub sit: Option<String>,
+    /// Where to save it: a folder, or a file name.
+    #[arg(long)]
+    pub to: Option<PathBuf>,
+    /// Export simulated sits instead of real ones.
+    #[arg(long)]
+    pub simulated: bool,
+}
+
+#[derive(Debug, Args)]
+pub struct ImportArgs {
+    /// Zips and session files to add.
+    #[arg(required = true)]
+    pub files: Vec<PathBuf>,
+    /// Import into the simulated sits instead of the real ones.
+    #[arg(long)]
+    pub simulated: bool,
 }
 
 #[derive(Debug, Args)]

@@ -1,4 +1,11 @@
-use pulse::report::{after_save, clock, details, list_line};
+use std::path::{Path, PathBuf};
+
+use pulse::export::Exported;
+use pulse::import::{ImportReport, Invalid};
+use pulse::report::{
+    after_save, clock, details, exported_all_line, exported_one_line, import_lines, list_line,
+    size_text,
+};
 use pulse_core::analysis::summary::{ANALYSIS_VERSION, Measure, Measures, Summary};
 use pulse_core::sim::simulated_session;
 
@@ -107,4 +114,99 @@ fn details_never_print_a_missing_measure_as_a_number() {
 fn a_saved_sit_points_to_pulse_open() {
     assert_eq!(after_save(false), "look at it with `pulse open`");
     assert_eq!(after_save(true), "look at it with `pulse open --simulated`");
+}
+
+fn exported(path: &str, count: usize, bytes: u64) -> Exported {
+    Exported {
+        path: PathBuf::from(path),
+        count,
+        bytes,
+    }
+}
+
+#[test]
+fn an_export_of_every_sit_says_how_many_went_where() {
+    let cwd = Path::new("/home/me");
+    assert_eq!(
+        exported_all_line(
+            &exported("/home/me/pulse-sits-2026-12-17.zip", 214, 612_400_000),
+            cwd
+        ),
+        "exported 214 sits to pulse-sits-2026-12-17.zip (612 MB)"
+    );
+    assert_eq!(
+        exported_all_line(
+            &exported("/backups/pulse-sits-2026-12-17.zip", 1, 900_000),
+            cwd
+        ),
+        "exported 1 sit to /backups/pulse-sits-2026-12-17.zip (900 KB)"
+    );
+}
+
+#[test]
+fn an_export_of_one_sit_names_it() {
+    let cwd = Path::new("/home/me");
+    assert_eq!(
+        exported_one_line(
+            "2026-12-17_0640_zazen.pulse.json",
+            &exported("/home/me/2026-12-17_0640_zazen-2.pulse.json", 1, 3_100_000),
+            cwd
+        ),
+        "exported 2026-12-17_0640_zazen.pulse.json to 2026-12-17_0640_zazen-2.pulse.json (3 MB)"
+    );
+}
+
+#[test]
+fn sizes_read_in_kilobytes_megabytes_or_gigabytes() {
+    assert_eq!(size_text(1_234), "2 KB");
+    assert_eq!(size_text(999_999), "1000 KB");
+    assert_eq!(size_text(3_100_000), "3 MB");
+    assert_eq!(size_text(2_500_000_000), "2.5 GB");
+}
+
+fn report(added: usize, skipped: usize, invalid: &[(&str, &str)]) -> ImportReport {
+    ImportReport {
+        added: (0..added).map(|i| format!("{i}.pulse.json")).collect(),
+        skipped,
+        invalid: invalid
+            .iter()
+            .map(|&(name, reason)| Invalid {
+                name: name.into(),
+                reason: reason.into(),
+            })
+            .collect(),
+    }
+}
+
+#[test]
+fn an_import_says_what_was_added_skipped_and_unreadable() {
+    assert_eq!(
+        import_lines(&report(
+            12,
+            3,
+            &[(
+                "2026-11-03_0700_zazen.pulse.json",
+                "made by a newer pulse; update to open it"
+            )]
+        )),
+        [
+            "added 12 sits · 3 were already here",
+            "couldn't read 1:",
+            "  2026-11-03_0700_zazen.pulse.json: made by a newer pulse; update to open it",
+        ]
+    );
+}
+
+#[test]
+fn an_import_counts_in_plain_words() {
+    assert_eq!(
+        import_lines(&report(1, 1, &[])),
+        ["added 1 sit · 1 was already here"]
+    );
+    assert_eq!(import_lines(&report(3, 0, &[])), ["added 3 sits"]);
+    assert_eq!(
+        import_lines(&report(0, 2, &[])),
+        ["nothing new to add · 2 were already here"]
+    );
+    assert_eq!(import_lines(&report(0, 0, &[])), ["nothing new to add"]);
 }
