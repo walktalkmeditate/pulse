@@ -17,8 +17,9 @@ import type { Stretch } from './stretch';
 import { FolderStore, type SessionStore } from './store';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
 import { captureToken } from './token';
+import { acceptDrops, couldntImport, exportAll, importFiles, type Show, transferControls } from './transfer';
 import { type Feedback, trashWithUndo } from './trash';
-import type { Listing, Opened } from './types';
+import type { ImportReport, Listing, Opened } from './types';
 import { KeptWall, wallPage } from './wall';
 import {
   braidPicture,
@@ -50,6 +51,8 @@ interface Page {
   showing: { element: HTMLElement; look: string } | null;
   sit: OpenedSit | null;
   practiceSeals: Map<string, HTMLCanvasElement>;
+  /** Files the last import couldn't read, shown once on the home page. */
+  importProblems: ImportReport['invalid'];
 }
 
 /** The sit on the page, kept so a new theme or stretch never analyzes it again. */
@@ -77,10 +80,14 @@ async function boot(): Promise<void> {
     showing: null,
     sit: null,
     practiceSeals: new Map(),
+    importProblems: [],
   };
   document.documentElement.dataset.theme = page.theme;
   await loadCore();
   addEventListener('hashchange', () => void render(page));
+  acceptDrops(window, (files) => {
+    if (parseRoute(location.hash).page === 'wall') void importInto(page, files);
+  });
   system.addEventListener('change', () => {
     const theme = chosenTheme(readPref(document.cookie, THEME_KEY), system.matches);
     if (theme !== page.theme) {
@@ -163,7 +170,23 @@ function home(page: Page, listing: Listing): { element: HTMLElement; paint: () =
     hemisphere: page.hemisphere,
     draw: (sit, theme) => sealPicture(sit.seal, theme),
   });
-  return { element: el('div', { class: 'home' }, row.element, wall), paint: row.paint };
+  const problems = couldntImport(page.importProblems);
+  page.importProblems = [];
+  const controls = transferControls(
+    () => void exportAll(page.store, saveFile, progress),
+    (files) => void importInto(page, files),
+  );
+  return { element: el('div', { class: 'home' }, problems, row.element, wall, controls), paint: row.paint };
+}
+
+/** Imports the files, then draws the home page again from a fresh listing. */
+async function importInto(page: Page, files: File[]): Promise<void> {
+  const totals = await importFiles(page.store, files, progress);
+  page.importProblems = totals.invalid;
+  page.kept.forget();
+  page.showing = null;
+  if (parseRoute(location.hash).page === 'wall') void render(page);
+  else location.hash = '#/';
 }
 
 function practiceView(page: Page, listing: Listing, name: string): { element: HTMLElement; paint: () => void } {
@@ -255,7 +278,7 @@ function feedback(page: Page): Feedback {
   };
 }
 
-function toast(text: string, undo?: () => Promise<void>): void {
+function toast(text: string, undo?: () => Promise<void>, waiting = false): void {
   document.querySelector('.toast')?.remove();
   const note = el('div', { class: 'toast', role: 'status' }, ...prose(text));
   if (undo) {
@@ -267,8 +290,10 @@ function toast(text: string, undo?: () => Promise<void>): void {
     note.append(' · ', button);
   }
   document.body.append(note);
-  setTimeout(() => note.remove(), TOAST_MS);
+  if (!waiting) setTimeout(() => note.remove(), TOAST_MS);
 }
+
+const progress: Show = (text, waiting) => toast(text, undefined, waiting);
 
 function failed(err: unknown): void {
   toast(message(err));
