@@ -96,6 +96,7 @@ Both endpoints sit behind the same token, Host check, headers and policy as the 
 - **Export all sits:** a toast "Gathering your sits…" that stays until the zip has come (a large export outlasts a toast), then "Downloaded pulse-sits-YYYY-MM-DD.zip". The zip is saved through the existing download helper under the server's file name.
 - **Import sits:** a file picker for `.zip` and `.pulse.json` files, several at once. Files dropped anywhere on the home page take the same path. A dropped folder (Safari unzips downloads by default) is not sent; it is listed under "Couldn't import" as "a folder; drop the zip, or the sits inside it", and the files dropped beside it still go.
   - Files are sent one at a time, in the order given, so a sit appearing in two of them is skipped the second time.
+  - A file over 4 GB is never sent: it is listed under "Couldn't import" as "too large to import here (over 4 GB); use pulse import". The server also refuses a body by its stated length before writing any of it.
   - While sending: a toast "Importing 2 files…", which stays until the summary replaces it.
   - After: a toast "Added 12 sits · 3 were already here" (or "Nothing new to add"), and, if any file couldn't be read, a "Couldn't import:" list with each name and reason above the wall, like the wall's "Couldn't read" list. It stays until the home page is next drawn.
   - The wall is then drawn again from a fresh listing, so the new sits appear.
