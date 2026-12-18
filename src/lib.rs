@@ -11,6 +11,7 @@ pub mod corona;
 pub mod darkroom;
 pub mod device;
 pub mod diagnostics;
+pub mod export;
 pub mod help;
 pub mod index;
 pub mod journal;

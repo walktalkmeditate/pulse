@@ -162,7 +162,7 @@ fn summarize_file(path: &Path) -> Result<Summarized> {
     })
 }
 
-fn session_files(dir: &Path) -> Result<Option<Vec<(String, u64, u64)>>> {
+pub fn session_files(dir: &Path) -> Result<Option<Vec<(String, u64, u64)>>> {
     let listing = match fs::read_dir(dir) {
         Ok(listing) => listing,
         Err(err) if err.kind() == io::ErrorKind::NotFound => return Ok(None),
