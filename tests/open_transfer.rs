@@ -44,6 +44,7 @@ fn dashboard(dir: &Path, upload_limit: u64) -> Arc<Dashboard> {
         port: 4321,
         assets: Box::new(NoFiles),
         upload_limit,
+        importing: std::sync::Mutex::new(()),
     })
 }
 
@@ -282,6 +283,27 @@ async fn an_import_that_cannot_write_says_what_it_added_and_leaves_nothing() {
         "{:?}",
         hidden_in(dir.path())
     );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn two_imports_at_once_add_each_sit_once() {
+    let from = tempdir().unwrap();
+    save_sits(from.path(), &(1..=20).collect::<Vec<u32>>());
+    let zip = from.path().join("upload.zip");
+    export_all(from.path(), &zip).unwrap();
+    let bytes = fs::read(&zip).unwrap();
+    let dir = tempdir().unwrap();
+    let served = dashboard(dir.path(), UPLOAD_LIMIT);
+    let (first, second) = tokio::join!(
+        send(&served, import_request("first.zip", bytes.clone())),
+        send(&served, import_request("second.zip", bytes)),
+    );
+    let (first, second) = (json(first).await, json(second).await);
+    let added =
+        first["added"].as_array().unwrap().len() + second["added"].as_array().unwrap().len();
+    let skipped = first["skipped"].as_u64().unwrap() + second["skipped"].as_u64().unwrap();
+    assert_eq!((added, skipped), (20, 20), "{first} {second}");
+    assert_eq!(sits_in(&dir.path().join("sits")).len(), 20);
 }
 
 #[tokio::test]

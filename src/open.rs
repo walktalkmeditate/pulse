@@ -9,7 +9,7 @@ use std::fs;
 use std::future::Future;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 use anyhow::{Context, Result, bail};
 use axum::Router;
@@ -84,6 +84,8 @@ pub struct Dashboard {
     pub port: u16,
     pub assets: Box<dyn Assets>,
     pub upload_limit: u64,
+    /// Held while an import runs, so a second one sees what the first added.
+    pub importing: Mutex<()>,
 }
 
 impl Dashboard {
@@ -156,6 +158,7 @@ pub async fn start(
             port,
             assets,
             upload_limit: UPLOAD_LIMIT,
+            importing: Mutex::new(()),
         }),
     })
 }
@@ -379,13 +382,16 @@ async fn import_sits(
             );
         }
     }
-    let sits = dashboard.sits.clone();
     let imported = tokio::task::spawn_blocking(move || {
         let sources = [Source {
             path: &upload.0,
             name: &name,
         }];
-        import::import(&sits, &sources, MAX_SIT_BYTES)
+        let _one_at_a_time = dashboard
+            .importing
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        import::import(&dashboard.sits, &sources, MAX_SIT_BYTES)
     })
     .await;
     match imported {

@@ -45,6 +45,7 @@ fn dashboard(dir: &Path) -> Arc<Dashboard> {
         port: 4321,
         assets: Box::new(Files),
         upload_limit: pulse::open::UPLOAD_LIMIT,
+        importing: std::sync::Mutex::new(()),
     })
 }
 
