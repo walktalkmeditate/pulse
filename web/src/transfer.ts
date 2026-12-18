@@ -3,6 +3,7 @@ import type { SessionStore } from './store';
 import type { ImportReport } from './types';
 
 const ACCEPT = '.zip,.json,application/zip,application/json';
+const FOLDER = 'a folder; drop the zip, or the sits inside it';
 
 /** Shows a message; a waiting one stays until the next message replaces it. */
 export type Show = (message: string, waiting?: boolean) => void;
@@ -24,15 +25,17 @@ export function importSummary(totals: ImportTotals): string {
 /**
  * Sends the files one at a time, in the order given, so a sit in two of them
  * is skipped the second time; adds up what each did. A failure stops the rest
- * and is said plainly; what was done before it stays.
+ * and is said plainly; what was done before it stays. Folders can't be sent:
+ * each is listed with what to drop instead.
  */
 export async function importFiles(
   store: Pick<SessionStore, 'importFile'>,
   files: File[],
   show: Show,
+  folders: string[] = [],
 ): Promise<ImportTotals> {
-  const totals: ImportTotals = { added: 0, skipped: 0, invalid: [] };
-  show(`Importing ${files.length} ${files.length === 1 ? 'file' : 'files'}…`, true);
+  const totals: ImportTotals = { added: 0, skipped: 0, invalid: folders.map((name) => ({ name, reason: FOLDER })) };
+  if (files.length > 0) show(`Importing ${files.length} ${files.length === 1 ? 'file' : 'files'}…`, true);
   for (const file of files) {
     try {
       const report = await store.importFile(file);
@@ -72,16 +75,27 @@ export function couldntImport(invalid: ImportReport['invalid']): HTMLElement | n
   return el('section', { class: 'import-problems' }, el('p', { class: 'problems-title' }, 'Couldn’t import:'), list);
 }
 
-/** Files dropped on `target` go to `onFiles` instead of being opened by the browser. */
-export function acceptDrops(target: EventTarget, onFiles: (files: File[]) => void): void {
+/**
+ * Files dropped on `target` go to `onDrop` instead of being opened by the
+ * browser, with the folders among them named apart.
+ */
+export function acceptDrops(target: EventTarget, onDrop: (files: File[], folders: string[]) => void): void {
   target.addEventListener('dragover', (event) => {
     if ((event as DragEvent).dataTransfer?.types.includes('Files')) event.preventDefault();
   });
   target.addEventListener('drop', (event) => {
-    const files = [...((event as DragEvent).dataTransfer?.files ?? [])];
-    if (files.length === 0) return;
+    const transfer = (event as DragEvent).dataTransfer;
+    if (!transfer || transfer.files.length === 0) return;
     event.preventDefault();
-    onFiles(files);
+    const files: File[] = [];
+    const folders: string[] = [];
+    for (const item of transfer.items) {
+      const entry = item.webkitGetAsEntry();
+      const file = item.getAsFile();
+      if (entry?.isDirectory) folders.push(entry.name);
+      else if (file) files.push(file);
+    }
+    onDrop(files, folders);
   });
 }
 

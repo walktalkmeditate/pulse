@@ -85,8 +85,8 @@ async function boot(): Promise<void> {
   document.documentElement.dataset.theme = page.theme;
   await loadCore();
   addEventListener('hashchange', () => void render(page));
-  acceptDrops(window, (files) => {
-    if (parseRoute(location.hash).page === 'wall') void importInto(page, files);
+  acceptDrops(window, (files, folders) => {
+    if (parseRoute(location.hash).page === 'wall') void importInto(page, files, folders);
   });
   system.addEventListener('change', () => {
     const theme = chosenTheme(readPref(document.cookie, THEME_KEY), system.matches);
@@ -180,8 +180,8 @@ function home(page: Page, listing: Listing): { element: HTMLElement; paint: () =
 }
 
 /** Imports the files, then draws the home page again from a fresh listing. */
-async function importInto(page: Page, files: File[]): Promise<void> {
-  const totals = await importFiles(page.store, files, progress);
+async function importInto(page: Page, files: File[], folders: string[] = []): Promise<void> {
+  const totals = await importFiles(page.store, files, progress, folders);
   page.importProblems = totals.invalid;
   page.kept.forget();
   page.showing = null;

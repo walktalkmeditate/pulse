@@ -11,9 +11,19 @@ function recorder(): { shown: Shown[]; show: (message: string, waiting?: boolean
   return { shown, show: (message, waiting = false) => void shown.push([message, waiting]) };
 }
 
-function dragEvent(type: string, files: File[]): Event {
+function dragEvent(type: string, files: File[], folders: string[] = []): Event {
+  const item = (file: File, isDirectory: boolean) => ({
+    kind: 'file',
+    getAsFile: () => file,
+    webkitGetAsEntry: () => ({ isDirectory, name: file.name }),
+  });
+  const items = [...files.map((file) => item(file, false)), ...folders.map((name) => item(new File([], name), true))];
   return Object.assign(new Event(type, { cancelable: true }), {
-    dataTransfer: { files, types: files.length > 0 ? ['Files'] : ['text/plain'] },
+    dataTransfer: {
+      files: items.map((each) => each.getAsFile()),
+      items,
+      types: items.length > 0 ? ['Files'] : ['text/plain'],
+    },
   });
 }
 
@@ -75,6 +85,44 @@ describe('importing files', () => {
       ['Importing 2 files…', true],
       ['Added 3 sits · 3 were already here', false],
     ]);
+  });
+
+  it('sends no folder, and lists each with what to drop instead', async () => {
+    // #given
+    const sent: string[] = [];
+    const store = {
+      importFile: async (file: File) => {
+        sent.push(file.name);
+        return report(1, 0);
+      },
+    };
+    const { shown, show } = recorder();
+    // #when
+    const totals = await importFiles(store, [new File(['{}'], 'a.pulse.json')], show, ['pulse-sits-2026-12-17']);
+    // #then
+    expect(sent).toEqual(['a.pulse.json']);
+    expect(totals.invalid).toEqual([
+      { name: 'pulse-sits-2026-12-17', reason: 'a folder; drop the zip, or the sits inside it' },
+    ]);
+    expect(shown).toEqual([
+      ['Importing 1 file…', true],
+      ['Added 1 sit', false],
+    ]);
+  });
+
+  it('says only the summary when nothing but folders was dropped', async () => {
+    // #given
+    const store = {
+      importFile: async (): Promise<ImportReport> => {
+        throw new Error('nothing should be sent');
+      },
+    };
+    const { shown, show } = recorder();
+    // #when
+    const totals = await importFiles(store, [], show, ['pulse-sits-2026-12-17']);
+    // #then
+    expect(totals.invalid.map((problem) => problem.name)).toEqual(['pulse-sits-2026-12-17']);
+    expect(shown).toEqual([['Nothing new to add', false]]);
   });
 
   it('stops at a failure, says why, and keeps what was done before it', async () => {
@@ -191,6 +239,19 @@ describe('files dropped on the page', () => {
     expect(dragged.defaultPrevented).toBe(true);
     expect(dropped.defaultPrevented).toBe(true);
     expect(received).toEqual([['a.pulse.json']]);
+  });
+
+  it('set folders apart by name, and hand over the files beside them', () => {
+    // #given
+    const target = new EventTarget();
+    const received: [string[], string[]][] = [];
+    acceptDrops(target, (files, folders) => void received.push([files.map((file) => file.name), folders]));
+    const dropped = dragEvent('drop', [new File(['{}'], 'a.pulse.json')], ['pulse-sits-2026-12-17']);
+    // #when
+    target.dispatchEvent(dropped);
+    // #then
+    expect(dropped.defaultPrevented).toBe(true);
+    expect(received).toEqual([[['a.pulse.json'], ['pulse-sits-2026-12-17']]]);
   });
 
   it('leave a drag of anything but files to the browser', () => {
