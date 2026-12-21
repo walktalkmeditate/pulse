@@ -5,6 +5,7 @@ import '@fontsource/lato/700.css';
 import './style.css';
 
 import { BrowserStore } from './browser-store';
+import { colophon } from './colophon';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
@@ -357,7 +358,7 @@ function footer(page: Page): HTMLElement {
     document.cookie = prefCookie(HEMISPHERE_KEY, other);
     void render(page);
   });
-  return el('footer', {}, `Seasons follow the ${page.hemisphere}ern hemisphere · `, flip);
+  return el('footer', {}, el('p', {}, `Seasons follow the ${page.hemisphere}ern hemisphere · `, flip), colophon());
 }
 
 boot().catch((err) => cantStart(document.getElementById('app')!, err, kind));

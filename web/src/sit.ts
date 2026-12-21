@@ -1,6 +1,7 @@
 import { type Closely, readClosely } from './closely';
 import { el, picture } from './dom';
 import type { Kind } from './downloads';
+import { keyLines, marksOf, sealKey } from './key';
 import { fitLegend, LEGEND_FONT, LEGEND_FONT_SIZE, legendPath } from './legend';
 import type { Theme } from './theme';
 import type { Legend, Opened, Row } from './types';
@@ -63,6 +64,7 @@ export function sitPage(opened: Opened, look: SitLook, actions: SitActions): HTM
     coverLine,
     el('p', { class: 'meta' }, metaLine(summary.startedAt, summary.practice, summary.durationSecs)),
     seal.caption.note ? el('p', { class: 'note' }, seal.caption.note) : null,
+    sealKey(keyLines(marksOf(opened)), 'How to read this seal'),
     section,
     details(opened.rows),
     keep(actions),

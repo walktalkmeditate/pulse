@@ -35,7 +35,17 @@ function opened(note: string | null): Opened {
     seal: { practice: 'zazen', startAngle: 0, caption: { minutes: 20, practice: 'zazen', startedAt: '', note } },
     legend: { radius: 0.494, start: 0, sweep: 6 },
     rings: [{ radius: 0.392, reach: 0.02, from: 0, to: 600 }],
-    reading: { duration: 600, ringSecs: 600, heart: [], breath: [], breaths: [], settling: null },
+    reading: {
+      duration: 600,
+      ringSecs: 600,
+      heart: [],
+      breath: [],
+      breaths: [],
+      beats: [],
+      inStep: [],
+      movements: [],
+      settling: null,
+    },
   } as unknown as Opened;
 }
 
@@ -58,6 +68,8 @@ describe('text from sit files', () => {
     expect(page.querySelector('.meta')?.textContent).toContain(MARKUP);
     expect(page.querySelector('.cover textPath')?.textContent).toBe(note);
     expect(page.querySelector('.cover text')?.getAttribute('fill')).toBe('#123456');
+    expect(page.querySelector('.note + .seal-key summary')?.textContent).toBe('How to read this seal');
+    expect(page.querySelector('.seal-key li:last-child')?.textContent).toContain(`${MARKUP}’s color`);
     expect(page.querySelector('table.rows')?.textContent).toContain('<i>1 moment</i>');
   });
 });

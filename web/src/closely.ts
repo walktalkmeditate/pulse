@@ -11,9 +11,13 @@ const MAX_SCROLL_TICKS = 8;
 const DRAG_PX = 4;
 const MINUTE_WORDS: Record<number, string> = { 5: 'five', 10: 'ten', 20: 'twenty', 40: 'forty' };
 
+/** A ring's length in minutes, in words where the ring sentence and the key can say it: "five", "ten"… */
+export function ringMinutes(ringSecs: number): string {
+  return MINUTE_WORDS[ringSecs / 60] ?? String(ringSecs / 60);
+}
+
 export const SENTENCES = {
-  stretches: (ringSecs: number) =>
-    `Each ring is ${MINUTE_WORDS[ringSecs / 60] ?? String(ringSecs / 60)} minutes of the sit; choose one to look closer.`,
+  stretches: (ringSecs: number) => `Each ring is ${ringMinutes(ringSecs)} minutes of the sit; choose one to look closer.`,
   inkScroll: (settled: boolean, breathed: boolean) =>
     `Your heart rate across the whole sit${breathed ? ', with your breath beneath it' : ''}${settled ? '; the red mark is where you settled' : ''}.`,
   braid: 'Each dash is an inhale and the gap after it the exhale; the thread is your heart, and bold dashes are in step.',
