@@ -54,6 +54,10 @@ base="https://github.com/${REPO}/releases/download/${tag}"
 archive="${BIN}-${target}.tar.gz"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
+# dash skips the EXIT trap when a signal ends it, so a signal exits instead.
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 curl -fsSL "${base}/${archive}" -o "${tmp}/${archive}"
 curl -fsSL "${base}/checksums.txt" -o "${tmp}/checksums.txt"
