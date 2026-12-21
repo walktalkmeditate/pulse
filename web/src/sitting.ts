@@ -34,6 +34,7 @@ export class Sit {
   private lastFlush = 0;
   private endedAt: string | null = null;
   private over = false;
+  private journaled: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: SitDeps) {
     this.ended = new Promise((resolve) => {
@@ -95,6 +96,11 @@ export class Sit {
     return this.deps.core.reveal(seal, t, reduced);
   }
 
+  /** Resolves once every journal line so far is kept, as it must be before the journal is let go. */
+  journalKept(): Promise<void> {
+    return this.journaled;
+  }
+
   /** Frees the core once the page is done with the sit. */
   release(): void {
     this.deps.core.release();
@@ -136,8 +142,9 @@ export class Sit {
   }
 
   private flush(): void {
-    this.lastFlush = this.deps.clock.now();
-    this.deps.journal?.flush().catch((err: unknown) => this.deps.log(`couldn’t keep the journal: ${err}`));
+    const { journal, clock, log } = this.deps;
+    this.lastFlush = clock.now();
+    if (journal) this.journaled = journal.flush().catch((err: unknown) => log(`couldn’t keep the journal: ${err}`));
   }
 
   private close(end: SitEnd): void {

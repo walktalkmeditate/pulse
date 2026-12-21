@@ -537,6 +537,59 @@ button.chip[aria-pressed='true'] {
   font-size: 13px;
 }
 
+.sit-end {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 16px;
+  text-align: center;
+  user-select: text;
+}
+
+.end-seal {
+  width: min(60vmin, 420px);
+}
+
+.end-caption {
+  color: rgba(232, 225, 213, 0.72);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+.sit-end p {
+  margin: 6px 0;
+}
+
+.sit-end .small {
+  color: rgba(232, 225, 213, 0.55);
+  font-size: 12px;
+}
+
+.note-field {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid rgba(232, 225, 213, 0.5);
+  color: #e8e1d5;
+  font: inherit;
+  font-family: var(--display);
+  font-size: 20px;
+  outline: none;
+  text-align: center;
+  width: min(80vw, 420px);
+}
+
+.sit-end button.link {
+  color: rgba(232, 225, 213, 0.72);
+}
+
+.sit-end button.begin {
+  background: #e8e1d5;
+  border-color: #e8e1d5;
+  color: #12161d;
+}
+
 .keep-note {
   margin: 16px 0 8px;
   color: var(--quiet);
