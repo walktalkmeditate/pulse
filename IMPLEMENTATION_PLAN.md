@@ -64,13 +64,14 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Success Criteria**: A sit recorded in desktop Chrome and Android Chrome saves, survives a tab crash, and exports a file the CLI reads.
 **Tests**: Fake Web Bluetooth device replaying captured or simulated packets; journals and recovery in Vitest; cross-compatibility with CLI files.
 **Spec**: `docs/superpowers/specs/2026-12-20-pulse-stage-4b-record-design.md`
-**Status**: In Progress (spec written)
+**Plan**: `docs/superpowers/plans/2026-12-20-pulse-stage-4b-record.md`
+**Status**: Complete (checked in headless Chrome on simulated sits with both scenes, and with a stand-in Web Bluetooth strap sending heartbeats: a sit kept and read by `pulse import`, a reload mid-sit recovered, a strap that won't start; a real H10 in desktop and Android Chrome, and a closed tab, still to try)
 **Launch** (by the author, once 4b is done):
 1. Create `walktalkmeditate/pilgrim-pulse` on GitHub and push `main`.
 2. In the repository's Settings → Pages, set the source to GitHub Actions and the custom domain to `pulse.pilgrimapp.org`.
 3. Add a DNS CNAME record from `pulse` to `walktalkmeditate.github.io`.
 4. Once GitHub has issued the certificate, turn on "Enforce HTTPS".
-5. Let `.github/workflows/pages.yml` run on every push to `main` (4b adds `push: branches: [main]` beside `workflow_dispatch`), and run it once.
+5. Run `.github/workflows/pages.yml` once by hand (Actions → pages → Run workflow); its run on the first push fails while Pages is off. From then on it deploys on every push to `main`.
 
 ## Stage 5: Scenes and release
 **Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits; release pipeline (Homebrew tap, crates.io, binaries, install scripts); README with the not-a-medical-device statement.
