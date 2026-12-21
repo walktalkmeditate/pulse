@@ -13,9 +13,10 @@ import { Sit } from './sitting';
 import type { Strap } from './strap';
 import { PAPER } from './theme';
 import type { ReadSit, RevealFrame, Seal, SitSetup } from './types';
+import { PULSE_VERSION } from './version';
 import { liveSit } from './wasm';
 
-export const RECORDED_BY = 'pulse 0.1.0 (web)';
+export const RECORDED_BY = `pulse ${PULSE_VERSION} (web)`;
 
 /** Fullscreen and a screen wake lock, held from Begin until the reveal ends. */
 export interface ScreenControl {
