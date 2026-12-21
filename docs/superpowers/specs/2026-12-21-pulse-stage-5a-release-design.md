@@ -29,7 +29,7 @@
 | **crates**: in the `release` environment, through Trusted Publishing; downloads the dashboard, then publishes `pilgrim-pulse-core` and then `pilgrim-pulse`, skipping any version already on crates.io | skipped | runs |
 | **homebrew**: renders `.github/pulse.rb.tpl` with the release's checksums | uploads the formula as a workflow artifact | pushes `Formula/pulse.rb` to `walktalkmeditate/homebrew-tap` |
 
-**The four targets**, as meditate builds them but on `macos-latest`, since GitHub no longer runs meditate's `macos-14`: `aarch64-apple-darwin`; `x86_64-apple-darwin` cross-compiled on the same runner (GitHub's Intel macOS runners are scarce); `x86_64-unknown-linux-gnu` on `ubuntu-latest`, with `libdbus-1-dev libasound2-dev pkg-config` installed; `x86_64-pc-windows-msvc` on `windows-latest`.
+**The four targets**, as meditate builds them but on `macos-latest`, since GitHub no longer runs meditate's `macos-14`: `aarch64-apple-darwin`; `x86_64-apple-darwin` cross-compiled on the same runner (GitHub's Intel macOS runners are scarce); `x86_64-unknown-linux-gnu` on `ubuntu-latest` inside an `ubuntu:22.04` container, with `libdbus-1-dev libasound2-dev pkg-config` and the build tools installed; `x86_64-pc-windows-msvc` on `windows-latest`.
 
 **Archives:** `pulse-<target>.tar.gz` (`.zip` on Windows), each holding `pulse` (`pulse.exe`), `LICENSE` and `README.md`, with its SHA-256 beside it; `checksums.txt` gathers them.
 
@@ -83,6 +83,6 @@ Until release day the README keeps "From source for now", so it never shows an i
 ## 8. Risks
 
 - **macOS runner capacity.** GitHub couldn't place this repository's macOS CI job twice on launch day. A release waits on two macOS builds; re-running the failed job is the remedy, and the workflow can be re-run without publishing twice (crates already live are skipped, a formula already current isn't committed).
-- **glibc.** The Linux binary is built on `ubuntu-latest` and needs a glibc at least as new as its; older distributions use `cargo install`.
+- **glibc.** The Linux binary is built in Ubuntu 22.04 and needs glibc 2.35 at most; older distributions use `cargo install`. (Built on `ubuntu-latest`, as rc.2 was, it named glibc 2.39 as a weak need, and the loader warned on every run on Debian 12 and Ubuntu 22.04.)
 - **Unsigned macOS binaries.** Homebrew and `install.sh` don't mark downloads as quarantined, so Gatekeeper doesn't stop them; an archive downloaded in a browser would be. The README points to the installers.
 - **Windows** is built and tested in CI but has never met a strap.
