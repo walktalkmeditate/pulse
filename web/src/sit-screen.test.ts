@@ -154,6 +154,38 @@ describe('the sit screen', () => {
     expect(sit.quit_).toBe(0);
   });
 
+  it('stops on q wherever Stop is offered, as in the terminal', () => {
+    // #given
+    const { sit, step, press, calls } = screen();
+    const before: SitPhase[] = [
+      { phase: 'listening', contactHint: false },
+      { phase: 'startingStreams' },
+      { phase: 'streamsUnavailable', available: { ecg: true, acc: false } },
+      { phase: 'arrival', streams: BOTH },
+    ];
+    // #when
+    for (const phase of before) {
+      sit.now = phase;
+      step();
+      press('q');
+    }
+    // #then
+    expect(calls).toEqual(['stop', 'stop', 'stop', 'stop']);
+  });
+
+  it('ends the sit on a second q, as on a second Enter: the first shows the corner', () => {
+    // #given
+    const { sit, step, press, corner } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    // #when
+    press('q');
+    const afterFirst = [sit.quit_, corner()?.hidden];
+    press('q');
+    // #then
+    expect([afterFirst, sit.quit_]).toEqual([[0, false], 1]);
+  });
+
   it('stops before the sit begins when asked', () => {
     // #given
     const { step, click, calls } = screen();

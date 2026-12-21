@@ -37,8 +37,10 @@ export interface ScreenDeps {
 /**
  * The screen during a sit: the scene fills it; before the sit, what the strap
  * is doing and Begin. While sitting, a key or a tap shows the time and "end
- * the sit" for three seconds, and ending takes that second step. Enter on a
- * focused button is the button's own. Esc is the browser's, to leave fullscreen.
+ * the sit" for three seconds, and ending takes that second step: "end the
+ * sit", or Enter or q while it shows. Before the sit, q stops, as Stop does.
+ * Enter on a focused button is the button's own. Esc is the browser's, to
+ * leave fullscreen.
  */
 export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): void } {
   const { sit, clock } = deps;
@@ -93,17 +95,23 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
     const glow = deps.scene === 'darkroom' && phase.phase === 'sitting' ? sit.glow() : null;
     deps.draw(canvas, sit.frame(deps.reduced), glow);
   };
+  const secondStep = () => {
+    if (corner.hidden) showCorner();
+    else sit.quit();
+  };
   const onKey = (event: KeyboardEvent) => {
     if (event.key === 'Escape') return;
-    const phase = sit.phase().phase;
+    const phase = sit.phase();
     if (event.key === 'Enter') {
       if (event.target instanceof HTMLButtonElement) return;
-      if (phase === 'arrival') deps.begin();
-      else if (phase === 'streamsUnavailable') sit.enter();
-      else if (phase === 'sitting') {
-        if (corner.hidden) showCorner();
-        else sit.quit();
-      }
+      if (phase.phase === 'arrival') deps.begin();
+      else if (phase.phase === 'streamsUnavailable') sit.enter();
+      else if (phase.phase === 'sitting') secondStep();
+      return;
+    }
+    if (isQuit(event)) {
+      if (phase.phase === 'sitting') secondStep();
+      else if (captionFor(phase, deps.about).choices.includes('stop')) deps.stop();
       return;
     }
     showCorner();
@@ -126,6 +134,11 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
       element.removeEventListener('pointerdown', onPointer);
     },
   };
+}
+
+/** The terminal's quit key, q, on its own. */
+function isQuit(event: KeyboardEvent): boolean {
+  return event.key.toLowerCase() === 'q' && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
 /** Frames from the browser, at most 30 a second; they pause on their own in a hidden tab. */
