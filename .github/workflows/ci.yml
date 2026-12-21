@@ -1,8 +1,9 @@
 name: ci
 
+# Every push runs it, on any branch, so a branch is checked (on Windows too)
+# before it merges.
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
@@ -19,6 +20,7 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace --locked
+      - run: shellcheck install.sh scripts/*.sh web/scripts/*.sh
 
   macos:
     runs-on: macos-latest
@@ -27,6 +29,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.99.1
+      - run: cargo test --workspace --locked
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.99.1
+      - name: install.ps1 parses
+        shell: pwsh
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$PWD\install.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors) { $errors; exit 1 }
       - run: cargo test --workspace --locked
 
   wasm:
@@ -64,3 +81,8 @@ jobs:
         working-directory: web
       - run: npm test
         working-directory: web
+      # With the dashboard built, both crates package as `cargo publish` would,
+      # and pilgrim-pulse's package carries the dashboard.
+      - name: Install Linux Bluetooth and audio headers
+        run: sudo apt-get update && sudo apt-get install -y libdbus-1-dev libasound2-dev pkg-config
+      - run: sh scripts/check-package.sh

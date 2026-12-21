@@ -178,6 +178,6 @@ fn a_failed_export_says_why_even_when_its_unfinished_file_will_not_go() {
     let err = export_all(sits.path(), &out.path().join("all.zip")).unwrap_err();
     let said = format!("{err:#}");
     assert!(said.contains("couldn't export to"), "{said}");
-    assert!(said.contains("Is a directory"), "{said}");
+    assert!(said.contains("(os error "), "{said}");
     assert!(said.contains("couldn't remove the unfinished"), "{said}");
 }

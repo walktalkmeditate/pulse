@@ -24,8 +24,9 @@ fn rejects_a_relative_base_dir() {
 
 #[test]
 fn rejects_a_base_dir_that_climbs_out() {
+    let climbing = std::env::temp_dir().join("..").join("etc");
     assert!(matches!(
-        validate_base_dir(Path::new("/tmp/../etc")),
+        validate_base_dir(&climbing),
         Err(PathError::Traversal(_))
     ));
 }
