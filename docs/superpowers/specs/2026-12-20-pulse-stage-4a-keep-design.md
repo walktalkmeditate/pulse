@@ -41,6 +41,7 @@ One IndexedDB database, `pulse`, version 1, with three object stores:
 - **Bytes are kept exactly,** never re-serialized, as the CLI keeps them.
 - **A sit and its summary are written in one transaction,** so a sit never appears without one, and a half-written sit never appears.
 - **The unique index on `id`** means a sit can't be stored twice, even when two tabs import the same zip at the same moment.
+- **Upgrades:** each connection closes itself when another tab opens a newer version of the database, so an open tab never holds an update back; stores are made only on the first open.
 
 ### Listing
 
@@ -184,6 +185,7 @@ Every page, in both the browser and `pulse open`, gains "pulse is not a medical 
 | Situation | What happens |
 |---|---|
 | IndexedDB won't open (blocked site data, a browser that refuses it), or storage can't be reached at all | "pulse can’t keep sits in this browser (<reason>). It may be blocking sites from storing data: allow it for this site, or try another browser." |
+| Another tab still holds an older version of the database during an update | "pulse was updated, but another tab still has the old version open. Close it, then reload this page." |
 | The website can't start (its WASM won't load, say) | "pulse couldn't start in this browser (<reason>). Reload the page, or try another browser." `pulse open` keeps its own message, which names the address it printed. |
 | Storage runs out during an import | The sits already added stay; the page names them and says "This browser has no more room for sits."; no half-written sit. |
 | A sit opened by address is gone | "That sit isn't here anymore.", as now. |
