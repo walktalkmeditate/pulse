@@ -1,16 +1,22 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { beginPage } from './begin';
+import { beginLink, beginPage } from './begin';
 import { DEFAULT_CHOICES, type SitChoices } from './choices';
 
 const LAST: SitChoices = { practice: 'zazen', minutes: 20, scene: 'corona', bell: 'bowl', practices: [] };
 
-function page(choices: SitChoices, first = false, state: 'ready' | 'missing' | 'off' = 'ready') {
+function page(choices: SitChoices, first = false, state: 'ready' | 'missing' | 'off' = 'ready', problem: string | null = null) {
   const started: [string, SitChoices][] = [];
-  const element = beginPage(choices, first, state, {
-    connect: (made) => void started.push(['connect', made]),
-    simulate: (made) => void started.push(['simulate', made]),
-  });
+  const element = beginPage(
+    choices,
+    first,
+    state,
+    {
+      connect: (made) => void started.push(['connect', made]),
+      simulate: (made) => void started.push(['simulate', made]),
+    },
+    problem,
+  );
   const click = (text: string) => {
     const button = [...element.querySelectorAll('button')].find((b) => b.textContent === text);
     if (!button) throw new Error(`no button ${text}`);
@@ -133,5 +139,26 @@ describe('Begin a sit', () => {
     // #then
     expect(text('.begin-note')).toBe('Bluetooth is off or missing on this device.');
     expect(buttons).not.toContain('Connect the strap');
+  });
+
+  it('says why the strap didn’t connect, and offers to try again', () => {
+    // #given
+    const problem = 'That device doesn’t send heart rate.';
+    const { click, started, text } = page(LAST, false, 'ready', problem);
+    // #when
+    click('Try again');
+    // #then
+    expect([text('.begin-problem'), started]).toEqual([problem, [['connect', LAST]]]);
+  });
+});
+
+describe('the way to Begin a sit', () => {
+  it('is a link to the begin page', () => {
+    // #given
+    const link = beginLink();
+    // #when
+    const shown = [link.tagName, link.getAttribute('href'), link.textContent];
+    // #then
+    expect(shown).toEqual(['A', '#/begin', 'Begin a sit']);
   });
 });

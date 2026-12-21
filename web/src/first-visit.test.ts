@@ -24,10 +24,12 @@ describe('the first visit', () => {
     expect(page.querySelector('h1')?.textContent).toBe('Every sit leaves a seal.');
     expect(paragraphs).toEqual([
       'pulse listens to a Polar H10 strap while you meditate, then draws what your heart and breath did. Nothing is scored and nothing is better than anything else.',
-      'Import sits',
+      'Begin a sitImport sits',
+      'Recording needs a Polar H10 and Chrome or Edge.',
       'Recording in your terminal? Bring your sits here with pulse export.',
       'Your sits stay in this browser; nothing is uploaded.',
     ]);
+    expect(page.querySelector('a.begin')?.getAttribute('href')).toBe('#/begin');
     expect(page.querySelector('code')?.textContent).toBe('pulse export');
   });
 

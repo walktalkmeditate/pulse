@@ -1,6 +1,7 @@
 import type { BluetoothState } from './bluetooth';
 import { BELLS, LENGTHS, lengthText, minutesOf, PRACTICES, SCENES, type SitChoices } from './choices';
 import { el } from './dom';
+import { BEGIN_HREF } from './routes';
 
 const OTHER = 'other…';
 const HINT =
@@ -18,7 +19,13 @@ export interface BeginActions {
  * Begin a sit: your last sit as one line, with every choice a "change" away
  * (open from the start the very first time), then the strap or a simulated one.
  */
-export function beginPage(initial: SitChoices, first: boolean, state: BluetoothState, actions: BeginActions): HTMLElement {
+export function beginPage(
+  initial: SitChoices,
+  first: boolean,
+  state: BluetoothState,
+  actions: BeginActions,
+  problem: string | null = null,
+): HTMLElement {
   const choices: SitChoices = { ...initial, practices: [...initial.practices] };
   const line = el('p', { class: 'begin-line' });
   const more = el('p', { class: 'begin-more' });
@@ -98,12 +105,13 @@ export function beginPage(initial: SitChoices, first: boolean, state: BluetoothS
   }
 
   const ways: Node[] = [];
+  if (problem !== null) ways.push(el('p', { class: 'begin-problem' }, problem));
   if (state === 'ready') {
     ways.push(
       el(
         'p',
         { class: 'actions' },
-        button('Connect the strap', 'begin', () => actions.connect(withOwnPractice(choices))),
+        button(problem === null ? 'Connect the strap' : 'Try again', 'begin', () => actions.connect(withOwnPractice(choices))),
       ),
     );
   } else {
@@ -132,4 +140,9 @@ function button(label: string, className: string, run: () => void): HTMLButtonEl
   const node = el('button', { class: className, type: 'button' }, label);
   node.addEventListener('click', run);
   return node;
+}
+
+/** "Begin a sit", the way from the home page and the first visit. */
+export function beginLink(): HTMLAnchorElement {
+  return el('a', { class: 'begin', href: BEGIN_HREF }, 'Begin a sit');
 }

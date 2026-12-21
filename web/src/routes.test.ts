@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseRoute, practiceHref, sitHref } from './routes';
+import { BEGIN_HREF, parseRoute, practiceHref, sitHref } from './routes';
 
 describe('routes', () => {
   it('opens on the wall', () => {
@@ -25,6 +25,15 @@ describe('routes', () => {
     const routes = names.map((name) => parseRoute(practiceHref(name)));
     // #then
     expect(routes).toEqual(names.map((name) => ({ page: 'practice', name })));
+  });
+
+  it('opens Begin a sit', () => {
+    // #given
+    const hash = BEGIN_HREF;
+    // #when
+    const route = parseRoute(hash);
+    // #then
+    expect([hash, route]).toEqual(['#/begin', { page: 'begin' }]);
   });
 
   it('treats a broken practice link as the wall', () => {

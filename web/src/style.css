@@ -590,6 +590,45 @@ button.chip[aria-pressed='true'] {
   color: #12161d;
 }
 
+a.begin {
+  display: inline-block;
+  background: var(--ink);
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+  color: var(--paper);
+  font: inherit;
+  margin-right: 10px;
+  padding: 8px 18px;
+  text-decoration: none;
+}
+
+button.begin.quiet {
+  background: none;
+  color: var(--ink);
+}
+
+.begin-way {
+  margin: 8px 0 16px;
+}
+
+.begin-problem {
+  font-size: 14px;
+  margin: 16px 0 4px;
+}
+
+.recovery {
+  margin: 16px 0 8px;
+  font-size: 13px;
+}
+
+.recovery p {
+  margin: 4px 0;
+}
+
+.recovery button.link {
+  padding: 0;
+}
+
 .keep-note {
   margin: 16px 0 8px;
   color: var(--quiet);

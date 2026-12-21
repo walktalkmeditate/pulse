@@ -4,22 +4,34 @@ import '@fontsource/lato/400.css';
 import '@fontsource/lato/700.css';
 import './style.css';
 
+import { beginLink, beginPage } from './begin';
+import { type AudioLike, Bell } from './bell';
+import { bluetoothOf, bluetoothState, connectStrap } from './bluetooth';
 import { BrowserStore } from './browser-store';
+import { readChoices, type SitChoices, saveChoices } from './choices';
+import { browserClock } from './clock';
 import { colophon } from './colophon';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { firstVisit } from './first-visit';
 import { UpgradeBlocked } from './idb';
+import { Journals } from './journal';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
+import { browserLocks, type Locks } from './locks';
 import { prefCookie, readPref } from './prefs';
 import { exposureSeals, type Practice, practicePage, practiceRow, practices } from './practices';
+import { recoverSit, type Unfinished, unfinishedSits } from './recovery';
+import { recoveredText, recoveryNotes } from './recovery-notes';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
 import { legendText, metaLine, sitPage } from './sit';
+import { browserScreen, canvasRevealPainter, type FlowDeps, runSit } from './sit-flow';
+import { browserFrames, canvasDrawer } from './sit-screen';
 import { cantKeep, cantStart, cantUpgrade, chooseStore, servedByPulseOpen } from './start';
 import type { Stretch } from './stretch';
 import type { SessionStore } from './store';
+import { simulatedStrap, type Strap } from './strap';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
 import { captureToken } from './token';
 import { acceptDrops, couldntImport, exportAll, importFiles, type Show, transferControls } from './transfer';
@@ -28,6 +40,7 @@ import type { ImportReport, Listing, Opened } from './types';
 import { KeptWall, wallPage } from './wall';
 import {
   analysisVersion,
+  assembleJournal,
   braidPicture,
   cloudPicture,
   exampleSeal,
@@ -39,8 +52,10 @@ import {
   plotterPicture,
   portraitOf,
   practiceSealPixels,
+  readJournal,
   readSit,
   sealPicture,
+  simulator,
   weeksOf,
 } from './wasm';
 import { wordsPng } from './words';
@@ -63,6 +78,18 @@ interface Page {
   importProblems: ImportReport['invalid'];
   /** Whether the home page says this browser may clear its sits. */
   keepNote: boolean;
+  /** What recording needs, when sits are kept in this browser. */
+  browser: Browser | null;
+  /** While a sit is on the screen, the page draws nothing else. */
+  sitting: boolean;
+  /** Why the strap last failed to connect, said once on Begin a sit. */
+  beginProblem: string | null;
+}
+
+interface Browser {
+  store: BrowserStore;
+  journals: Journals;
+  locks: Locks;
 }
 
 /** The sit on the page, kept so a new theme or stretch never analyzes it again. */
@@ -96,6 +123,7 @@ async function boot(): Promise<void> {
     return;
   }
   kind = store.kind;
+  const browser = store instanceof BrowserStore ? { store, journals: await Journals.open(indexedDB), locks: browserLocks(navigator) } : null;
   const system = matchMedia('(prefers-color-scheme: dark)');
   const saved = readPref(document.cookie, HEMISPHERE_KEY);
   const page: Page = {
@@ -111,6 +139,9 @@ async function boot(): Promise<void> {
     practiceSeals: new Map(),
     importProblems: [],
     keepNote: store.kind === 'browser' && (await needsKeepNote(navigator.storage, localStorage, false)),
+    browser,
+    sitting: false,
+    beginProblem: null,
   };
   document.documentElement.dataset.theme = page.theme;
   addEventListener('hashchange', () => void render(page));
@@ -128,6 +159,7 @@ async function boot(): Promise<void> {
 }
 
 async function render(page: Page): Promise<void> {
+  if (page.sitting) return;
   if (page.showing) {
     page.kept.keep(page.showing.element, page.showing.look, scrollY);
     page.showing = null;
@@ -138,15 +170,18 @@ async function render(page: Page): Promise<void> {
   app.replaceChildren(header(page), main, footer(page));
   const route = parseRoute(location.hash);
   try {
-    if (route.page !== 'sit') {
+    if (route.page === 'begin' && page.browser) {
       page.sit = null;
-      const look = `${page.theme}|${page.hemisphere}|${route.page === 'wall' ? '' : route.name}`;
+      main.append(beginView(page, page.browser));
+    } else if (route.page !== 'sit') {
+      page.sit = null;
+      const look = `${page.theme}|${page.hemisphere}|${route.page === 'practice' ? route.name : ''}`;
       const kept = page.kept.take(look);
       const built = kept
         ? null
-        : route.page === 'wall'
-          ? home(page, await page.store.list())
-          : practiceView(page, await page.store.list(), route.name);
+        : route.page === 'practice'
+          ? practiceView(page, await page.store.list(), route.name)
+          : home(page, await page.store.list(), await unfinished(page));
       const shown = kept?.element ?? built!.element;
       main.append(shown);
       page.showing = { element: shown, look };
@@ -192,12 +227,13 @@ async function render(page: Page): Promise<void> {
   }
 }
 
-function home(page: Page, listing: Listing): { element: HTMLElement; paint: () => void } {
+function home(page: Page, listing: Listing, cutShort: Unfinished[]): { element: HTMLElement; paint: () => void } {
   const problems = couldntImport(page.importProblems);
+  const notes = recoveryNotesFor(page, cutShort);
   if (page.store.kind === 'browser' && listing.sits.length === 0 && listing.problems.length === 0) {
     page.importProblems = [];
     const welcome = firstVisit(sealPicture(exampleSeal(), page.theme), (files) => void importInto(page, files));
-    return { element: el('div', { class: 'home' }, problems, welcome), paint: () => {} };
+    return { element: el('div', { class: 'home' }, notes, problems, welcome), paint: () => {} };
   }
   const row = practiceRow(practices(listing), (practice) => practiceCanvas(page, practice, ROW_SEAL_PX));
   const wall = wallPage(listing, {
@@ -211,7 +247,151 @@ function home(page: Page, listing: Listing): { element: HTMLElement; paint: () =
     (files) => void importInto(page, files),
   );
   const note = keepNoteFor(page, listing);
-  return { element: el('div', { class: 'home' }, problems, note, row.element, wall, controls), paint: row.paint };
+  const begin = page.browser ? el('p', { class: 'begin-way' }, beginLink()) : null;
+  return {
+    element: el('div', { class: 'home' }, begin, notes, problems, note, row.element, wall, controls),
+    paint: row.paint,
+  };
+}
+
+function recoveryNotesFor(page: Page, cutShort: Unfinished[]): HTMLElement | null {
+  return recoveryNotes(cutShort, {
+    recover: (found) => void recover(page, found),
+    discard: (id) => void discard(page, id),
+  });
+}
+
+/** The sits cut short in this browser that no tab is still sitting. */
+async function unfinished(page: Page): Promise<Unfinished[]> {
+  if (!page.browser) return [];
+  return unfinishedSits(page.browser.journals, page.browser.locks, { readJournal, assembleJournal });
+}
+
+async function recover(page: Page, found: Extract<Unfinished, { text: string }>): Promise<void> {
+  const browser = page.browser;
+  if (!browser) return;
+  try {
+    await recoverSit(found, browser.journals, (session) => browser.store.keepSit(session), { readJournal, assembleJournal });
+    toast(recoveredText(found.summary));
+  } catch (err) {
+    toast(message(err));
+  }
+  redraw(page);
+}
+
+async function discard(page: Page, id: string): Promise<void> {
+  await page.browser?.journals.remove(id);
+  redraw(page);
+}
+
+function redraw(page: Page): void {
+  page.kept.forget();
+  page.showing = null;
+  void render(page);
+}
+
+/**
+ * Begin a sit, once the browser has said whether it can reach a strap, below
+ * any sits cut short: a tab reopened after a crash comes back here.
+ */
+function beginView(page: Page, browser: Browser): HTMLElement {
+  const { choices, first } = readChoices(localStorage);
+  const notes = el('div', {});
+  const holder = el('div', {});
+  const problem = page.beginProblem;
+  page.beginProblem = null;
+  void unfinished(page).then((cutShort) => notes.replaceChildren(...[recoveryNotesFor(page, cutShort)].filter((n) => n !== null)));
+  void bluetoothState(bluetoothOf(navigator)).then((state) =>
+    holder.replaceChildren(
+      beginPage(
+        choices,
+        first,
+        state,
+        {
+          connect: (made) => void connect(page, browser, made),
+          simulate: (made) =>
+            void startSit(page, browser, simulatedStrap(simulator(Math.floor(Math.random() * 2 ** 32)), browserClock), made),
+        },
+        problem,
+      ),
+    ),
+  );
+  return el('div', {}, notes, holder);
+}
+
+/** Opens the browser's strap picker on the click, and begins the sit once a strap is connected. */
+async function connect(page: Page, browser: Browser, choices: SitChoices): Promise<void> {
+  const bluetooth = bluetoothOf(navigator);
+  if (!bluetooth) return;
+  saveChoices(localStorage, choices);
+  let strap: Strap | null;
+  try {
+    strap = await connectStrap(bluetooth, browserClock);
+  } catch (err) {
+    page.beginProblem = message(err);
+    void render(page);
+    return;
+  }
+  if (strap) await startSit(page, browser, strap, choices);
+}
+
+async function startSit(page: Page, browser: Browser, strap: Strap, choices: SitChoices): Promise<void> {
+  page.sitting = true;
+  page.showing = null;
+  const deps = flowDeps(page, browser, document.getElementById('app')!);
+  try {
+    await runSit(strap, choices, deps);
+  } catch (err) {
+    page.beginProblem = message(err);
+    deps.goTo('#/begin');
+  } finally {
+    page.sitting = false;
+  }
+}
+
+function flowDeps(page: Page, browser: Browser, app: HTMLElement): FlowDeps {
+  return {
+    show: (element) => app.replaceChildren(element),
+    clock: browserClock,
+    keep: (session) => browser.store.keepSit(session),
+    journals: browser.journals,
+    locks: browser.locks,
+    screen: browserScreen(document, navigator),
+    bell: (mode) => new Bell(audioContext, mode),
+    frames: browserFrames,
+    drawer: canvasDrawer,
+    revealPainter: canvasRevealPainter,
+    ink: (practice) => inkOf(practice, 'dark'),
+    readSession: (session) => readSit(new TextEncoder().encode(session)),
+    sealSvg: (seal) => sealPicture(seal, 'dark'),
+    savePng: (seal) =>
+      void sealPng(sealPicture(seal, 'dark'), 2048, PAPER.dark)
+        .then((png) => saveFile(png, downloadName(seal.caption.startedAt, seal.practice, 'seal', 'png')))
+        .catch(failed),
+    saveSession: (session, name) => saveFile(new Blob([session], { type: 'application/json' }), name),
+    goTo: (hash) => {
+      page.sitting = false;
+      page.kept.forget();
+      if (location.hash === hash) void render(page);
+      else location.hash = hash;
+    },
+    newId: () => crypto.randomUUID(),
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    touch: matchMedia('(pointer: coarse)').matches,
+    log: (line) => console.debug(`pulse: ${line}`),
+  };
+}
+
+/** One audio context for the page's bells, made on the first click that needs one. */
+let audio: AudioLike | null = null;
+
+function audioContext(): AudioLike | null {
+  try {
+    audio ??= new AudioContext();
+  } catch {
+    audio = null;
+  }
+  return audio;
 }
 
 /** The note that this browser may clear its sits, while there are sits to lose and it hasn't been dismissed. */

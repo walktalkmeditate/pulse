@@ -26,10 +26,15 @@ const SVG = 'http://www.w3.org/2000/svg';
 
 /** "Thursday 17 December 2026 · 6:40 am · zazen · 20 min", in the sit's own local time. */
 export function metaLine(startedAt: string, practice: string, durationSecs: number): string {
+  const date = `${dayName(startedAt)} ${startedAt.slice(0, 4)}`;
+  return `${date} · ${clockTime(startedAt)} · ${practice} · ${lengthText(durationSecs)}`;
+}
+
+/** "Thursday 17 December", the sit's day in its own local time. */
+export function dayName(startedAt: string): string {
   const [year, month, day] = startedAt.slice(0, 10).split('-').map(Number) as [number, number, number];
   const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()];
-  const date = `${weekday} ${day} ${MONTHS[month - 1]} ${year}`;
-  return `${date} · ${clockTime(startedAt)} · ${practice} · ${lengthText(durationSecs)}`;
+  return `${weekday} ${day} ${MONTHS[month - 1]}`;
 }
 
 export interface SitLook {
