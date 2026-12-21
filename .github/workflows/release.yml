@@ -67,7 +67,10 @@ jobs:
 
   build:
     needs: web
+    # A build GitHub doesn't place leaves the others to finish, so re-running
+    # the failed jobs rebuilds only that one.
     strategy:
+      fail-fast: false
       matrix:
         include:
           # macos-latest, not meditate's macos-14, which GitHub no longer runs.
