@@ -3,14 +3,37 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::analysis::summary::Measure;
-use crate::analysis::{Analysis, GapKind, Output};
-use crate::seal::within;
+use crate::analysis::summary::{Measure, Summary};
+use crate::analysis::{Analysis, GapKind, Output, analyze, session_duration};
+use crate::seal::{Seal, SealInput, within};
+use crate::session::Session;
 
 pub const CURVE_STEP_SECS: f64 = 30.0;
 pub const CURVE_STEPS: usize = 40;
 const PORTRAIT_SITS: usize = 3;
 const LINE_BREAK_DAYS: i64 = 14;
+
+/// What a list of sits keeps of each one, so that lists, the seal wall and
+/// the practice pages never reopen a session.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Summarized {
+    pub summary: Summary,
+    pub seal: Seal,
+    pub curve: Vec<Option<f64>>,
+}
+
+pub fn summarize(session: &Session) -> Summarized {
+    let analysis = analyze(session);
+    let duration = session_duration(session);
+    let seal = Seal::build(&SealInput::from_analysis(session, &analysis));
+    let curve = curve(&analysis, duration);
+    Summarized {
+        summary: Summary::new(session, analysis.measures, duration),
+        seal,
+        curve,
+    }
+}
 
 /// The mean heart rate in each 30 s of the first 20 minutes, outside low
 /// signal and lost contact; blank where there is none or the sit has ended.

@@ -2,20 +2,34 @@
 //! out. Each export wraps a plain function, so native tests can drive the
 //! same code the browser runs.
 
-use pulse_core::analysis::summary::{Measure, Row, Summary, rows};
+use pulse_core::analysis::summary::{ANALYSIS_VERSION, Measure, Row, Summary, rows};
 use pulse_core::analysis::{analyze, session_duration};
 use pulse_core::closely::{braid, ink_scroll, poincare};
 use pulse_core::exposure::long_exposure;
-use pulse_core::history::{portrait, weeks};
+use pulse_core::history::{Summarized, portrait, summarize, weeks};
 use pulse_core::palette::{Theme, practice_ink as ink};
 use pulse_core::reading::Reading;
 use pulse_core::seal::{Legend, RingSpan, Seal, SealInput};
-use pulse_core::session::Session;
+use pulse_core::session::{Session, file_name};
+use pulse_core::sim::simulated_session;
 use pulse_core::svg;
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
 const MAX_PRACTICE_SEAL: usize = 2048;
+const EXAMPLE_SEED: u64 = 7;
+const EXAMPLE_SECS: f64 = 1200.0;
+const EXAMPLE_START: &str = "2026-12-17T06:40:00+09:00";
+
+/// A session checked for keeping: its id, the name it is kept under, and
+/// what a list keeps of it.
+#[derive(Serialize)]
+struct ReadSit {
+    id: String,
+    name: String,
+    #[serde(flatten)]
+    summarized: Summarized,
+}
 
 #[derive(Serialize)]
 struct Opened {
@@ -30,6 +44,21 @@ struct Opened {
 #[wasm_bindgen(js_name = openSit)]
 pub fn open_sit(session_json: &str) -> Result<String, JsError> {
     open(session_json).map_err(|err| JsError::new(&err))
+}
+
+#[wasm_bindgen(js_name = readSit)]
+pub fn read_sit_json(session: &[u8]) -> Result<String, JsError> {
+    read_sit(session).map_err(|err| JsError::new(&err))
+}
+
+#[wasm_bindgen(js_name = analysisVersion)]
+pub fn analysis_version() -> u32 {
+    ANALYSIS_VERSION
+}
+
+#[wasm_bindgen(js_name = exampleSeal)]
+pub fn example_seal_json() -> Result<String, JsError> {
+    example_seal().map_err(|err| JsError::new(&err))
 }
 
 #[wasm_bindgen(js_name = sealSvg)]
@@ -113,6 +142,31 @@ pub fn open(session_json: &str) -> Result<String, String> {
         seal,
     };
     to_json(&opened)
+}
+
+pub fn read_sit(session: &[u8]) -> Result<String, String> {
+    let session = Session::from_json(session).map_err(|err| err.to_string())?;
+    let name = file_name(&session.started_at, &session.practice).map_err(|err| err.to_string())?;
+    to_json(&ReadSit {
+        name,
+        summarized: summarize(&session),
+        id: session.id,
+    })
+}
+
+/// The seal of one simulated sit that never changes, for a first visit.
+pub fn example_seal() -> Result<String, String> {
+    let session = simulated_session(
+        EXAMPLE_SEED,
+        EXAMPLE_SECS,
+        EXAMPLE_START,
+        EXAMPLE_START,
+        "zazen",
+    );
+    to_json(&Seal::build(&SealInput::from_analysis(
+        &session,
+        &analyze(&session),
+    )))
 }
 
 pub fn seal_picture(seal_json: &str, theme: &str) -> Result<String, String> {

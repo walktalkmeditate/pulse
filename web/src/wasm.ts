@@ -1,5 +1,7 @@
 import init, {
+  analysisVersion as coreAnalysisVersion,
   braidSvg,
+  exampleSeal as coreExampleSeal,
   hankoSvg,
   inkScrollSvg,
   openSit,
@@ -9,11 +11,12 @@ import init, {
   practicePortrait,
   practiceSeal,
   practiceWeeks,
+  readSit as coreReadSit,
   sealSvg,
 } from './wasm/pulse_wasm.js';
 import type { Stretch } from './stretch';
 import type { Theme } from './theme';
-import type { Band, Cloud, Measure, Opened, Picture, Seal, Weeks } from './types';
+import type { Band, Cloud, Measure, Opened, Picture, ReadSit, Seal, Weeks } from './types';
 
 export function loadCore(): Promise<unknown> {
   return init();
@@ -21,6 +24,19 @@ export function loadCore(): Promise<unknown> {
 
 export function open(sessionJson: string): Opened {
   return JSON.parse(openSit(sessionJson));
+}
+
+/** Checks a session file's bytes; throws the core's reason when they aren't a sit pulse can keep. */
+export function readSit(bytes: Uint8Array): ReadSit {
+  return JSON.parse(coreReadSit(bytes));
+}
+
+export function analysisVersion(): number {
+  return coreAnalysisVersion();
+}
+
+export function exampleSeal(): Seal {
+  return JSON.parse(coreExampleSeal());
 }
 
 export function sealPicture(seal: Seal, theme: Theme): string {

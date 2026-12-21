@@ -47,6 +47,15 @@ export interface Listed {
   curve: (number | null)[];
 }
 
+/** A session file checked for keeping: its id, the name it is kept under, and what a list keeps of it. */
+export interface ReadSit {
+  id: string;
+  name: string;
+  summary: Summary;
+  seal: Seal;
+  curve: (number | null)[];
+}
+
 /** What an import added, skipped as already there, and couldn't read. */
 export interface ImportReport {
   added: string[];

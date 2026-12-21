@@ -1,6 +1,7 @@
-use pulse_core::analysis::summary::Measure;
-use pulse_core::analysis::{GapKind, Output, analyze};
-use pulse_core::history::{Band, curve, portrait, weeks};
+use pulse_core::analysis::summary::{Measure, Summary};
+use pulse_core::analysis::{GapKind, Output, analyze, session_duration};
+use pulse_core::history::{Band, curve, portrait, summarize, weeks};
+use pulse_core::seal::{Seal, SealInput};
 use pulse_core::sim::simulated_session;
 
 const START: &str = "2026-12-17T06:40:00+09:00";
@@ -26,6 +27,23 @@ fn a_curve_is_forty_steps_of_thirty_seconds_of_heart_rate() {
         .collect();
     let mean = first.iter().sum::<f64>() / first.len() as f64;
     assert!((steps[0].unwrap() - mean).abs() < 1e-9);
+}
+
+#[test]
+fn a_sit_summarized_for_a_list_keeps_its_summary_seal_and_curve() {
+    let session = simulated_session(7, 1200.0, START, START, "zazen");
+    let analysis = analyze(&session);
+    let duration = session_duration(&session);
+    let summarized = summarize(&session);
+    assert_eq!(
+        summarized.summary,
+        Summary::new(&session, analysis.measures.clone(), duration)
+    );
+    assert_eq!(
+        summarized.seal,
+        Seal::build(&SealInput::from_analysis(&session, &analysis))
+    );
+    assert_eq!(summarized.curve, curve(&analysis, duration));
 }
 
 #[test]

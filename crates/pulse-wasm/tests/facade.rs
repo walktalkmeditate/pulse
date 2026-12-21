@@ -1,9 +1,11 @@
 use pulse_core::analysis::analyze;
+use pulse_core::analysis::summary::ANALYSIS_VERSION;
 use pulse_core::seal::{Seal, SealInput};
 use pulse_core::sim::simulated_session;
 use pulse_wasm::{
-    braid_picture, hanko, ink_scroll_picture, open, plotter, poincare_picture, practice_ink,
-    practice_portrait, practice_seal, practice_weeks, seal_picture,
+    analysis_version, braid_picture, example_seal, hanko, ink_scroll_picture, open, plotter,
+    poincare_picture, practice_ink, practice_portrait, practice_seal, practice_weeks, read_sit,
+    seal_picture,
 };
 use serde_json::Value;
 
@@ -40,6 +42,53 @@ fn a_file_that_is_not_a_sit_says_why() {
         open(&newer).unwrap_err(),
         "made by a newer pulse; update to open it"
     );
+}
+
+#[test]
+fn reading_a_sit_gives_its_id_its_name_and_what_a_list_keeps() {
+    let session = simulated_session(7, 600.0, START, START, "zazen");
+    let read: Value =
+        serde_json::from_str(&read_sit(&session.to_json().unwrap()).unwrap()).unwrap();
+    assert_eq!(read["id"], session.id.as_str());
+    assert_eq!(read["name"], "2026-12-17_0640_zazen.pulse.json");
+    assert_eq!(read["summary"]["practice"], "zazen");
+    assert_eq!(read["summary"]["startedAt"], START);
+    assert_eq!(read["seal"]["practice"], "zazen");
+    assert_eq!(read["curve"].as_array().unwrap().len(), 40);
+}
+
+#[test]
+fn reading_a_file_that_is_not_a_sit_says_why_in_the_cores_words() {
+    assert_eq!(
+        read_sit(br#"{"hello":1}"#).unwrap_err(),
+        "not a pulse session file"
+    );
+    let newer = session_json().replacen("\"version\":1", "\"version\":99", 1);
+    assert_eq!(
+        read_sit(newer.as_bytes()).unwrap_err(),
+        "made by a newer pulse; update to open it"
+    );
+    let undated = session_json().replacen(START, "soon", 2);
+    assert_eq!(
+        read_sit(undated.as_bytes()).unwrap_err(),
+        "start time \"soon\" is not an RFC 3339 timestamp"
+    );
+}
+
+#[test]
+fn summaries_are_checked_against_the_cores_analysis_version() {
+    assert_eq!(analysis_version(), ANALYSIS_VERSION);
+}
+
+#[test]
+fn the_example_seal_is_a_twenty_minute_zazen_that_never_changes() {
+    let seal = example_seal().unwrap();
+    let read: Value = serde_json::from_str(&seal).unwrap();
+    assert_eq!(read["practice"], "zazen");
+    assert_eq!(read["caption"]["minutes"], 20);
+    assert_eq!(read["caption"]["note"], Value::Null);
+    assert_eq!(seal, example_seal().unwrap());
+    assert!(seal_picture(&seal, "light").unwrap().starts_with("<svg"));
 }
 
 #[test]

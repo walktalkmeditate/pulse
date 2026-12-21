@@ -11,9 +11,8 @@ use std::time::UNIX_EPOCH;
 
 use anyhow::{Context, Result, bail};
 use pulse_core::analysis::summary::{ANALYSIS_VERSION, Summary};
-use pulse_core::analysis::{analyze, session_duration};
-use pulse_core::history::curve;
-use pulse_core::seal::{Seal, SealInput};
+use pulse_core::history::{self, summarize};
+use pulse_core::seal::Seal;
 use pulse_core::session::Session;
 use serde::{Deserialize, Serialize};
 
@@ -149,11 +148,11 @@ struct Summarized {
 fn summarize_file(path: &Path) -> Result<Summarized> {
     let bytes = fs::read(path).with_context(|| format!("couldn't read {}", path.display()))?;
     let session = Session::from_json(&bytes)?;
-    let analysis = analyze(&session);
-    let duration = session_duration(&session);
-    let seal = Seal::build(&SealInput::from_analysis(&session, &analysis));
-    let curve = curve(&analysis, duration);
-    let summary = Summary::new(&session, analysis.measures, duration);
+    let history::Summarized {
+        summary,
+        seal,
+        curve,
+    } = summarize(&session);
     Ok(Summarized {
         id: session.id,
         summary,
