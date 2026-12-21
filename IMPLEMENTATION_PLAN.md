@@ -2,7 +2,7 @@
 
 Spec: `docs/superpowers/specs/2026-12-16-pilgrim-pulse-design.md`
 
-The spec's six delivery stages are merged into five here: release work joins the scenes stage. Stage 3 is split into 3a, 3b, and 3c, and Stage 4 into 4a and 4b, each with its own spec and plan. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
+The spec's six delivery stages are merged into five here: release work joins the scenes stage. Stage 3 is split into 3a, 3b, and 3c, Stage 4 into 4a and 4b, and Stage 5 into 5a (releases) and 5b (scenes), each with its own spec and plan. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
 
 Everything so far was checked against a simulated strap; the checks that need the real H10, from every stage, are gathered in `docs/real-strap-checks.md`.
 
@@ -70,8 +70,23 @@ Everything so far was checked against a simulated strap; the checks that need th
 **Status**: Complete (checked in headless Chrome on simulated sits with both scenes, and with a stand-in Web Bluetooth strap sending heartbeats: a sit kept and read by `pulse import`, a reload mid-sit recovered, a strap that won't start; a real H10 in desktop and Android Chrome, and a closed tab, still to try)
 **Launch**: done 2026-12-21. `walktalkmeditate/pulse` is public, with a README (pictures from simulated sits) and the MIT license. Pages builds from GitHub Actions on every push to `main` and serves pulse.pilgrimapp.org through a DNS-only Cloudflare CNAME to `walktalkmeditate.github.io`, with HTTPS enforced.
 
-## Stage 5: Scenes and release
-**Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits; release pipeline (Homebrew tap, crates.io, binaries, install scripts), and the README's install section to match.
-**Success Criteria**: All five scenes selectable in both front ends; `brew install walktalkmeditate/tap/pulse` installs a working `pulse`.
+## Stage 5a: Releases
+**Goal**: `pulse` installs as `meditate` and `talk` do. A version tag builds binaries for Apple silicon and Intel Macs, x86_64 Linux and x86_64 Windows with the dashboard built in, makes a GitHub release, publishes `pilgrim-pulse-core` and `pilgrim-pulse` to crates.io, and pushes the Homebrew formula; `install.sh` and `install.ps1` install a release. A tag with a hyphen rehearses all of it without publishing outside GitHub.
+**Success Criteria**: The rehearsal tag `v0.1.0-rc.1` leaves a draft pre-release whose `install.sh` install runs `pulse --version` and `pulse open` with its dashboard on this Mac. On release day, `v0.1.0` reaches crates.io, GitHub releases and the tap, and each install gives a working `pulse`.
+**Tests**: One version across the crates and the web app (Rust and Vitest); `scripts/check-package.sh` in CI, packaging both crates and checking the dashboard is in; the tests on Windows in CI; the installers through shellcheck and PowerShell's parser; `scripts/render-formula.sh`; the rehearsal.
+**Spec**: `docs/superpowers/specs/2026-12-21-pulse-stage-5a-release-design.md`
+**Plan**: `docs/superpowers/plans/2026-12-21-pulse-stage-5a-release.md`
+**Status**: In Progress
+**Release day** (once `docs/real-strap-checks.md` passes):
+1. The author gives `walktalkmeditate/pulse` access to the organization's `HOMEBREW_TAP_TOKEN` (organization Settings → Secrets and variables → Actions → the secret → Repository access), or adds the same secret to the repository.
+2. The author publishes both crates the first time from a clean checkout of the release commit, logged in to crates.io with a token from their account: `(cd web && npm ci && npm run build)`, `sh scripts/check-package.sh`, then `cargo publish -p pilgrim-pulse-core --locked --allow-dirty` and `cargo publish -p pilgrim-pulse --locked --allow-dirty`. (If crates.io by then accepts a Trusted Publisher for a crate that doesn't exist yet, this step is dropped.)
+3. The author adds a Trusted Publisher on crates.io for each crate: repository `walktalkmeditate/pulse`, workflow `release.yml`, environment `release`.
+4. Tag `v0.1.0` and push it. The workflow builds, makes the release, skips the crates already on crates.io, and pushes the formula.
+5. Check the release page and the formula in the tap, `install.sh` into a scratch home folder, and `cargo install --locked pilgrim-pulse` into a scratch folder; the author runs `brew install walktalkmeditate/tap/pulse` to check it on their own machine.
+6. One commit: the README's install section takes the siblings' order (Homebrew, Cargo, the one-line installers, from source), says Linux needs libdbus and ALSA at run time and that Windows is built and tested in CI but not yet tried with a strap; this stage's status becomes Complete.
+
+## Stage 5b: Scenes
+**Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits.
+**Success Criteria**: All five scenes selectable in both front ends.
 **Tests**: Scene determinism and reference images for each scene; scenes run without breath data; heart-bell beat prediction.
 **Status**: Not Started
