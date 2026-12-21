@@ -140,6 +140,20 @@ describe('importing files', () => {
     expect(totals.added).toBe(1);
     expect(shown.at(-1)).toEqual(['pulse open has closed. Run it again to keep looking.', false]);
   });
+
+  it('counts the sits a file added before it stopped, so their storage can be asked to last', async () => {
+    // #given
+    const store = {
+      importFile: async (): Promise<ImportReport> => {
+        throw new StoreError('failed', 'This browser has no more room for sits.', ['a.pulse.json', 'b.pulse.json']);
+      },
+    };
+    const { show } = recorder();
+    // #when
+    const totals = await importFiles(store, [new File([''], 'big.zip')], show);
+    // #then
+    expect(totals.added).toBe(2);
+  });
 });
 
 describe('exporting every sit', () => {

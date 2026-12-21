@@ -25,6 +25,8 @@ export class StoreError extends Error {
   constructor(
     readonly kind: StoreErrorKind,
     message: string,
+    /** The sits an import added before it stopped here. */
+    readonly added: string[] = [],
   ) {
     super(message);
   }

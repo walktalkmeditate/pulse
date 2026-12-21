@@ -1,5 +1,5 @@
 import { el } from './dom';
-import type { SessionStore } from './store';
+import { type SessionStore, StoreError } from './store';
 import type { ImportReport } from './types';
 
 const ACCEPT = '.zip,.json,application/zip,application/json';
@@ -43,6 +43,7 @@ export async function importFiles(
       totals.skipped += report.skipped;
       totals.invalid.push(...report.invalid);
     } catch (err) {
+      if (err instanceof StoreError) totals.added += err.added.length;
       show(err instanceof Error ? err.message : String(err));
       return totals;
     }

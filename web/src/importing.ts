@@ -43,7 +43,7 @@ export async function importInto(shelf: Shelf, core: Core, file: File, limit = M
       if (bytes === null) throw new Error(`${candidate.label} has grown ${TOO_LARGE}`);
       name = await shelf.keep(read, new Blob([bytes]));
     } catch (err) {
-      throw new StoreError('failed', stopped(report.added, err));
+      throw new StoreError('failed', stopped(report.added, err), report.added);
     }
     if (name === null) report.skipped += 1;
     else report.added.push(name);

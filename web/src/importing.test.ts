@@ -208,6 +208,7 @@ describe('importing into the browser', () => {
     expect((err as StoreError).message).toBe(
       'This browser has no more room for sits. The import stopped after adding 1 sit (2026-12-15_0530_metta.pulse.json).',
     );
+    expect((err as StoreError).added).toEqual(['2026-12-15_0530_metta.pulse.json']);
     expect((await shelf.list()).sits.map((sit) => sit.file)).toEqual(['2026-12-15_0530_metta.pulse.json']);
   });
 
