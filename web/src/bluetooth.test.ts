@@ -1,0 +1,324 @@
+import { describe, expect, it } from 'vitest';
+import {
+  type BluetoothLike,
+  bluetoothState,
+  connectStrap,
+  type DeviceLike,
+  PMD_CONTROL,
+  PMD_DATA,
+  PMD_SERVICE,
+  StrapProblem,
+} from './bluetooth';
+import { SteppedClock } from './stepped-clock';
+import type { PacketKind, StrapEvents } from './strap';
+
+class FakeCharacteristic extends EventTarget {
+  value: DataView | undefined;
+  notifying = false;
+  refuses = false;
+  writes: number[][] = [];
+  constructor(private readonly reading: number[] = []) {
+    super();
+  }
+  async startNotifications(): Promise<FakeCharacteristic> {
+    if (this.refuses) throw new DOMException('GATT operation failed for unknown reason.', 'NetworkError');
+    this.notifying = true;
+    return this;
+  }
+  async writeValueWithResponse(value: BufferSource): Promise<void> {
+    this.writes.push([...new Uint8Array(value as ArrayBuffer)]);
+  }
+  async readValue(): Promise<DataView> {
+    return new DataView(new Uint8Array(this.reading).buffer);
+  }
+  emit(bytes: number[]): void {
+    this.value = new DataView(new Uint8Array(bytes).buffer);
+    this.dispatchEvent(new Event('characteristicvaluechanged'));
+  }
+}
+
+/** A strap's GATT services, made afresh on every connection as a browser makes them. */
+function services(withPmd: boolean, withHeart = true): Map<string, Map<string, FakeCharacteristic>> {
+  const made = new Map<string, Map<string, FakeCharacteristic>>();
+  if (withHeart) made.set('heart_rate', new Map([['heart_rate_measurement', new FakeCharacteristic()]]));
+  if (withPmd) {
+    made.set(
+      PMD_SERVICE,
+      new Map([
+        [PMD_CONTROL, new FakeCharacteristic()],
+        [PMD_DATA, new FakeCharacteristic()],
+      ]),
+    );
+  }
+  made.set(
+    'device_information',
+    new Map([['firmware_revision_string', new FakeCharacteristic([...new TextEncoder().encode('3.1.1')])]]),
+  );
+  return made;
+}
+
+class FakeDevice extends EventTarget implements DeviceLike {
+  connections = 0;
+  attempts: number[] = [];
+  failures = 0;
+  current = services(true);
+  disconnects = 0;
+  constructor(
+    readonly name: string,
+    private readonly clock: SteppedClock,
+    private readonly withPmd = true,
+    private readonly withHeart = true,
+  ) {
+    super();
+  }
+  gatt = {
+    connected: false,
+    connect: async () => {
+      this.attempts.push(this.clock.now());
+      if (this.failures > 0) {
+        this.failures -= 1;
+        throw new DOMException('Connection failed for unknown reason.', 'NetworkError');
+      }
+      this.connections += 1;
+      this.current = services(this.withPmd, this.withHeart);
+      this.gatt.connected = true;
+      return this.server;
+    },
+    disconnect: () => {
+      this.disconnects += 1;
+      this.gatt.connected = false;
+    },
+  };
+  server = {
+    getPrimaryService: async (uuid: string) => {
+      const service = this.current.get(uuid);
+      if (!service) throw new DOMException(`No service ${uuid}.`, 'NotFoundError');
+      return {
+        getCharacteristic: async (id: string) => {
+          const characteristic = service.get(id);
+          if (!characteristic) throw new DOMException(`No characteristic ${id}.`, 'NotFoundError');
+          return characteristic;
+        },
+      };
+    },
+  };
+  drop(): void {
+    this.gatt.connected = false;
+    this.dispatchEvent(new Event('gattserverdisconnected'));
+  }
+  characteristic(service: string, id: string): FakeCharacteristic {
+    const found = this.current.get(service)?.get(id);
+    if (!found) throw new Error(`no ${id}`);
+    return found;
+  }
+}
+
+function bluetooth(device: FakeDevice | Error): BluetoothLike & { asked: unknown[] } {
+  const asked: unknown[] = [];
+  return {
+    asked,
+    getAvailability: async () => true,
+    requestDevice: async (options) => {
+      asked.push(options);
+      if (device instanceof Error) throw device;
+      return device;
+    },
+  };
+}
+
+type Heard = [PacketKind | 'disconnected' | 'reconnected', number[]];
+
+function listener(): { heard: Heard[]; events: StrapEvents } {
+  const heard: Heard[] = [];
+  return {
+    heard,
+    events: {
+      packet: (kind, bytes) => void heard.push([kind, [...bytes]]),
+      disconnected: () => void heard.push(['disconnected', []]),
+      reconnected: () => void heard.push(['reconnected', []]),
+    },
+  };
+}
+
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i += 1) await Promise.resolve();
+}
+
+async function problem(promise: Promise<unknown>): Promise<string> {
+  try {
+    await promise;
+  } catch (err) {
+    if (err instanceof StrapProblem) return err.message;
+    throw err;
+  }
+  throw new Error('expected a StrapProblem');
+}
+
+describe('Bluetooth on this device', () => {
+  it('is missing, off or ready', async () => {
+    // #given
+    const answer = (available: boolean | Error): BluetoothLike => ({
+      getAvailability: async () => {
+        if (available instanceof Error) throw available;
+        return available;
+      },
+      requestDevice: async () => {
+        throw new Error('unused');
+      },
+    });
+    // #when
+    const states = await Promise.all([
+      bluetoothState(null),
+      bluetoothState(answer(false)),
+      bluetoothState(answer(true)),
+      bluetoothState(answer(new Error('not supported'))),
+    ]);
+    // #then
+    expect(states).toEqual(['missing', 'off', 'ready', 'ready']);
+  });
+});
+
+describe('connecting a strap', () => {
+  it('asks the picker for heart-rate straps, and for PMD and device information if they have them', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const browser = bluetooth(new FakeDevice('Polar H10 A1B2C3D4', clock));
+    // #when
+    await connectStrap(browser, clock);
+    // #then
+    expect(browser.asked).toEqual([
+      { filters: [{ services: ['heart_rate'] }], optionalServices: [PMD_SERVICE, 'device_information'] },
+    ]);
+  });
+
+  it('answers nothing when the picker is cancelled', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const browser = bluetooth(new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError'));
+    // #when
+    const strap = await connectStrap(browser, clock);
+    // #then
+    expect(strap).toBeNull();
+  });
+
+  it('knows the strap’s name, its firmware, and whether it has PMD', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const browsers = [
+      bluetooth(new FakeDevice('Polar H10 A1B2C3D4', clock)),
+      bluetooth(new FakeDevice('Garmin HRM', clock, false)),
+    ];
+    // #when
+    const straps = await Promise.all(browsers.map((browser) => connectStrap(browser, clock)));
+    // #then
+    expect(straps.map((strap) => [strap?.name, strap?.firmware, strap?.hasPmd, strap?.simulated])).toEqual([
+      ['Polar H10 A1B2C3D4', '3.1.1', true, false],
+      ['Garmin HRM', '3.1.1', false, false],
+    ]);
+  });
+
+  it('says plainly when the strap won’t connect', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    device.failures = 1;
+    // #when
+    const said = await problem(connectStrap(bluetooth(device), clock));
+    // #then
+    expect(said).toBe(
+      'Couldn’t connect to Polar H10 A1B2C3D4 (Connection failed for unknown reason.). Is it on and damp? Close Polar Beat or a watch that may be holding it.',
+    );
+  });
+
+  it('says plainly when the device doesn’t send heart rate', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Some Lamp', clock, false, false);
+    // #when
+    const said = await problem(connectStrap(bluetooth(device), clock));
+    // #then
+    expect(said).toBe('That device doesn’t send heart rate.');
+  });
+});
+
+describe('a connected strap', () => {
+  it('passes its packets on as they come, and writes commands to the PMD control point', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    // #when
+    device.characteristic('heart_rate', 'heart_rate_measurement').emit([16, 64, 0, 4]);
+    device.characteristic(PMD_SERVICE, PMD_CONTROL).emit([240, 2, 0, 0, 0]);
+    device.characteristic(PMD_SERVICE, PMD_DATA).emit([2, 1, 2, 3]);
+    await strap?.send(new Uint8Array([2, 0, 0, 1]));
+    // #then
+    expect(heard).toEqual([
+      ['heartRate', [16, 64, 0, 4]],
+      ['pmdControl', [240, 2, 0, 0, 0]],
+      ['pmdData', [2, 1, 2, 3]],
+    ]);
+    expect(device.characteristic(PMD_SERVICE, PMD_CONTROL).writes).toEqual([[2, 0, 0, 1]]);
+  });
+
+  it('says plainly when it connects but won’t start sending', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    device.characteristic('heart_rate', 'heart_rate_measurement').refuses = true;
+    // #when
+    const said = await problem(strap?.start(listener().events) ?? Promise.resolve());
+    // #then
+    expect(said).toBe(
+      'Couldn’t connect to Polar H10 A1B2C3D4 (GATT operation failed for unknown reason.). Is it on and damp? Close Polar Beat or a watch that may be holding it.',
+    );
+  });
+
+  it('reconnects after a drop, trying after 1, 2, 4 and 8 seconds and then every 10', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    device.failures = 5;
+    device.attempts = [];
+    // #when
+    device.drop();
+    for (let i = 0; i < 50; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    device.characteristic('heart_rate', 'heart_rate_measurement').emit([16, 60, 0, 4]);
+    // #then
+    expect(device.attempts).toEqual([1, 3, 7, 15, 25, 35]);
+    expect(heard).toEqual([
+      ['disconnected', []],
+      ['reconnected', []],
+      ['heartRate', [16, 60, 0, 4]],
+    ]);
+  });
+
+  it('stops trying to reconnect once closed', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { events } = listener();
+    await strap?.start(events);
+    device.failures = 100;
+    device.attempts = [];
+    device.drop();
+    // #when
+    strap?.close();
+    for (let i = 0; i < 30; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    // #then
+    expect([device.attempts, device.disconnects]).toEqual([[], 1]);
+  });
+});
