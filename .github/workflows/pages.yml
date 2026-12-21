@@ -3,7 +3,7 @@ name: pages
 # Builds the site and deploys it to GitHub Pages on every push to main, and
 # when started by hand. The custom domain (pulse.pilgrimapp.org) is set in the
 # repository's Pages settings, not by a committed CNAME, which Actions deploys
-# ignore; without it the site would sit under /pilgrim-pulse/, where its root
+# ignore; without it the site would sit under /pulse/, where its root
 # paths break.
 on:
   push:
