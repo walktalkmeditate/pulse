@@ -9,14 +9,15 @@ import { colophon } from './colophon';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { firstVisit } from './first-visit';
+import { UpgradeBlocked } from './idb';
+import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { prefCookie, readPref } from './prefs';
 import { exposureSeals, type Practice, practicePage, practiceRow, practices } from './practices';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
-import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { legendText, metaLine, sitPage } from './sit';
-import { cantKeep, cantStart, chooseStore, servedByPulseOpen } from './start';
+import { cantKeep, cantStart, cantUpgrade, chooseStore, servedByPulseOpen } from './start';
 import type { Stretch } from './stretch';
 import type { SessionStore } from './store';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
@@ -89,7 +90,9 @@ async function boot(): Promise<void> {
       () => BrowserStore.open(indexedDB, { readSit, analysisVersion }),
     );
   } catch (err) {
-    cantKeep(document.getElementById('app')!, err);
+    const app = document.getElementById('app')!;
+    if (err instanceof UpgradeBlocked) cantUpgrade(app);
+    else cantKeep(app, err);
     return;
   }
   kind = store.kind;

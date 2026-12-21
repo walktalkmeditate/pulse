@@ -7,17 +7,31 @@ export const SUMMARIES = 'summaries';
 export const TRASH = 'trash';
 export const BY_ID = 'id';
 
-/** Opens the database, making its stores the first time. */
-export function openDatabase(factory: IDBFactory): Promise<IDBDatabase> {
+/** Another tab holds an older version of the database open, so this one can't update it. */
+export class UpgradeBlocked extends Error {}
+
+/**
+ * Opens the database, making its stores the first time. The connection closes
+ * itself when a newer version is opened in another tab, so this tab never
+ * holds an update back; a tab from before that rule can, and then this says so.
+ */
+export function openDatabase(factory: IDBFactory, version = VERSION): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const request = factory.open(DATABASE, VERSION);
-    request.onupgradeneeded = () => {
+    const request = factory.open(DATABASE, version);
+    request.onupgradeneeded = (event) => {
       const db = request.result;
-      db.createObjectStore(SITS, { keyPath: 'file' }).createIndex(BY_ID, 'id', { unique: true });
-      db.createObjectStore(SUMMARIES, { keyPath: 'file' });
-      db.createObjectStore(TRASH, { keyPath: 'file' });
+      if (event.oldVersion < 1) {
+        db.createObjectStore(SITS, { keyPath: 'file' }).createIndex(BY_ID, 'id', { unique: true });
+        db.createObjectStore(SUMMARIES, { keyPath: 'file' });
+        db.createObjectStore(TRASH, { keyPath: 'file' });
+      }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onblocked = () => reject(new UpgradeBlocked('another tab holds an older version of the database open'));
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     request.onerror = () => reject(request.error);
   });
 }

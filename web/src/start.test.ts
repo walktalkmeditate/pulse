@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { cantKeep, cantStart, chooseStore, servedByPulseOpen } from './start';
+import { cantKeep, cantStart, cantUpgrade, chooseStore, servedByPulseOpen } from './start';
 import type { SessionStore } from './store';
 
 describe('a dashboard that could not start', () => {
@@ -34,6 +34,19 @@ describe('a browser that won’t keep sits', () => {
     // #then
     expect(app.textContent).toBe(
       'pulse can’t keep sits in this browser (The operation is insecure.). It may be blocking sites from storing data: allow it for this site, or try another browser.',
+    );
+  });
+});
+
+describe('an update another tab holds back', () => {
+  it('says which tab to close', () => {
+    // #given
+    const app = document.createElement('div');
+    // #when
+    cantUpgrade(app);
+    // #then
+    expect(app.textContent).toBe(
+      'pulse was updated, but another tab still has the old version open. Close it, then reload this page.',
     );
   });
 });

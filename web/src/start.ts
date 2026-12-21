@@ -45,6 +45,11 @@ export function cantKeep(app: HTMLElement, err: unknown): void {
   );
 }
 
+/** Replaces the page with the tab to close before an update can go on. */
+export function cantUpgrade(app: HTMLElement): void {
+  notice(app, 'pulse was updated, but another tab still has the old version open. Close it, then reload this page.');
+}
+
 function notice(app: HTMLElement, message: string): void {
   app.replaceChildren(el('p', { class: 'notice' }, ...prose(message)));
 }
