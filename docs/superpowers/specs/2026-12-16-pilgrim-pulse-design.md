@@ -323,6 +323,7 @@ pulse-core is built test-first.
 - **CI:** `cargo fmt --check`, `cargo clippy`, `cargo test`, the WASM build, and the web tests.
 - **Website:** pulse.pilgrimapp.org on GitHub Pages. The custom domain is set in the repo's Pages settings, as cli.pilgrimapp.org does it. Pages provides the HTTPS that Web Bluetooth requires.
 - **Analytics:** none, matching pilgrim-viewer and cli.pilgrimapp.org.
+- **Search and link previews:** the page names itself ("pulse — a meditation recorder for the Polar H10") and says what it does, with a canonical address, a seal favicon and home-screen icon, browser-bar colors for each paper, Open Graph and Twitter cards around a 1200×630 picture of a seal, a WebApplication description for search engines, `robots.txt` and a sitemap, as the sibling sites do.
 - **Disclaimer:** the README and the site state that pulse is not a medical device.
 
 ## 10. Delivery stages

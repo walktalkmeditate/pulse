@@ -72,12 +72,12 @@ pulse-wasm gains:
 2. **Listening:** the faint boundary and "listening for your heart…"; after 15 seconds without contact, "no skin contact yet. wet the strap's electrodes and wait a moment." Then "waking the strap's sensors…". If they don't start: "the strap didn't start breath sensing." (or ECG, or both), with **Continue** and **Stop**.
 3. **Arrival:** "zazen · 20 min" (with " · heartbeats only", " · no breath sensing" or " · no ECG" as in the CLI) and **Begin**, or Enter. On a touch screen, a line: "Keep this page open; the screen will stay on." A simulated sit adds " · simulated".
 4. **Begin** rings the opening bell, enters fullscreen and takes one screen wake lock, taken again if the page becomes visible again; a lock that arrives once the screen is let go is let go too.
-5. **Sitting:** the scene only. Any key or tap shows, in a corner, the elapsed time and "end the sit" for three seconds, fading in and out in place. Ending takes clicking "end the sit", or Enter while it shows. Esc leaves fullscreen (the browser's own) and the sit carries on. Enter on a focused button (Begin, Continue, Stop, "end the sit") is that button's alone.
+5. **Sitting:** the scene only. Any key or tap shows, in a corner, the elapsed time and "end the sit" for three seconds, fading in and out in place. Ending takes clicking "end the sit", or Enter or q while it shows (q, as in the terminal; the first q shows the corner). Before the sit begins, wherever **Stop** is offered, q stops. Esc leaves fullscreen (the browser's own) and the sit carries on. Enter on a focused button (Begin, Continue, Stop, "end the sit") is that button's alone.
 6. **The end:** the timer's closing bell, or "end the sit" (recorded as ended early). The scene plays its reveal; a key or tap skips to its end. Fullscreen and the wake lock end.
 7. **The note:** the seal, its caption, and "A word about this sit?" with a text field, **Save** and **Skip**; Enter saves, Esc skips (saves without a note). "Enter to save · Esc to skip" shows only where there are keys, not on a touch screen.
 8. **Saved:** the new sit's own page.
 
-**A simulated sit** runs the same flow, writes no journal, and ends after its reveal with "This was a simulated sit; it isn't kept.", **seal as PNG**, and **Begin a sit**.
+**A simulated sit** runs the same flow, writes no journal, and ends after its reveal with "This was a simulated sit; it isn't kept.", **seal as PNG**, **Begin a sit**, and **← all sits**.
 
 **What a sit records:** `recordedBy` is `"pulse 0.1.0 (web)"`; the device comes from the strap's advertised name and firmware, as the CLI makes it; the scene is the chosen one.
 

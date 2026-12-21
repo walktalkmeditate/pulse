@@ -116,6 +116,8 @@ entirely in the browser.
   to hold on to them, but export a zip now and then all the same.
 - **Recover:** if the tab closes mid-sit, the sit so far is offered back on your next
   visit.
+- **Keys:** `Enter` begins. Any key or tap shows the time and "end the sit"; a second
+  `q` or `Enter` ends it, and `q` before you begin stops. `Esc` only leaves fullscreen.
 - **Anywhere else** (Safari, Firefox) you can read and import sits, and try a
   simulated one.
 
