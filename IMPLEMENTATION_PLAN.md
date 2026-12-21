@@ -63,6 +63,12 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Success Criteria**: A sit recorded in desktop Chrome and Android Chrome saves, survives a tab crash, and exports a file the CLI reads.
 **Tests**: Fake Web Bluetooth device replaying captured or simulated packets; journals and recovery in Vitest; cross-compatibility with CLI files.
 **Status**: Not Started
+**Launch** (by the author, once 4b is done):
+1. Create `walktalkmeditate/pilgrim-pulse` on GitHub and push `main`.
+2. In the repository's Settings → Pages, set the source to GitHub Actions and the custom domain to `pulse.pilgrimapp.org`.
+3. Add a DNS CNAME record from `pulse` to `walktalkmeditate.github.io`.
+4. Once GitHub has issued the certificate, turn on "Enforce HTTPS".
+5. Let `.github/workflows/pages.yml` run on every push to `main` (4b adds `push: branches: [main]` beside `workflow_dispatch`), and run it once.
 
 ## Stage 5: Scenes and release
 **Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits; release pipeline (Homebrew tap, crates.io, binaries, install scripts); README with the not-a-medical-device statement.

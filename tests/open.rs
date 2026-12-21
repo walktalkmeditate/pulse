@@ -212,6 +212,18 @@ async fn only_listed_names_can_be_trashed_or_restored() {
     assert!(dir.path().join("sits").join(NAME).is_file());
 }
 
+#[test]
+fn the_page_carries_the_servers_policy_for_hosts_that_send_no_headers() {
+    let page =
+        fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("web/index.html")).unwrap();
+    let without_framing = CSP
+        .strip_suffix("; frame-ancestors 'none'")
+        .expect("the policy ends with frame-ancestors");
+    let meta =
+        format!(r#"<meta http-equiv="Content-Security-Policy" content="{without_framing}" />"#);
+    assert!(page.contains(&meta), "{page}");
+}
+
 #[tokio::test]
 async fn every_response_is_locked_down_and_grants_no_cross_site_access() {
     let (_dir, served) = with_sit();
