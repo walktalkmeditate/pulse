@@ -139,8 +139,10 @@ jobs:
           path: dist
           pattern: "*-*-*"
           merge-multiple: true
+      # Without the carriage return Windows ends its line with, so
+      # `sha256sum -c` reads the zip's name.
       - name: Gather checksums.txt
-        run: find dist -name '*.sha256' -exec cat {} + | sort -k2 > dist/checksums.txt
+        run: find dist -name '*.sha256' -exec cat {} + | tr -d '\r' | sort -k2 > dist/checksums.txt
       - uses: actions/upload-artifact@v7
         with:
           name: checksums
