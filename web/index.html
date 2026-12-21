@@ -5,9 +5,52 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'" />
-    <title>pulse</title>
+    <title>pulse — a meditation recorder for the Polar H10</title>
+    <meta name="description" content="Wear a Polar H10 while you meditate. pulse records your heart and breath in your browser and leaves each sit behind as a seal. Free, no account, nothing uploaded." />
+    <link rel="canonical" href="https://pulse.pilgrimapp.org/" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F3F1EB" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#12161D" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="pulse" />
+    <meta property="og:url" content="https://pulse.pilgrimapp.org/" />
+    <meta property="og:title" content="pulse — every sit leaves a seal" />
+    <meta property="og:description" content="Wear a Polar H10 while you meditate, and each sit leaves a seal drawn from your heart and breath. Free, no account; nothing leaves your browser." />
+    <meta property="og:image" content="https://pulse.pilgrimapp.org/og.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A seal of nine dashed amber rings on dark paper, beside the words “pulse: every sit leaves a seal” and pulse.pilgrimapp.org" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="pulse — every sit leaves a seal" />
+    <meta name="twitter:description" content="A meditation recorder for the Polar H10: each sit leaves a seal drawn from your heart and breath. No account, nothing uploaded." />
+    <meta name="twitter:image" content="https://pulse.pilgrimapp.org/og.jpg" />
+    <meta name="twitter:image:alt" content="A seal of nine dashed amber rings on dark paper, beside the words “pulse: every sit leaves a seal” and pulse.pilgrimapp.org" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "pulse",
+        "url": "https://pulse.pilgrimapp.org/",
+        "description": "A meditation recorder for the Polar H10. It records your heart and breath in your browser and leaves each sit behind as a seal.",
+        "applicationCategory": "LifestyleApplication",
+        "operatingSystem": "Any",
+        "browserRequirements": "Requires JavaScript. Recording needs Web Bluetooth (Chrome or Edge, on a computer or Android) and a Polar H10.",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "image": "https://pulse.pilgrimapp.org/og.jpg",
+        "license": "https://opensource.org/licenses/MIT",
+        "sameAs": ["https://github.com/walktalkmeditate/pulse"]
+      }
+    </script>
   </head>
   <body>
+    <noscript>
+      <p>pulse records a Polar H10 while you meditate and leaves each sit behind as a seal. It needs JavaScript to run.</p>
+    </noscript>
     <div id="app"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>
