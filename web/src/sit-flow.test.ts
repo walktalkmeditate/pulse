@@ -208,39 +208,52 @@ describe('a sit from strap to keeping', () => {
   });
 });
 
+/**
+ * A page and navigator that note what is taken and let go; with `late`, each
+ * wake lock is held back until `arrive` is called.
+ */
+function screenPage(late = false) {
+  const taken: string[] = [];
+  const waiting: (() => void)[] = [];
+  let visibility = 'visible';
+  let fullscreen: object | null = null;
+  const page = Object.assign(new EventTarget(), {
+    documentElement: {
+      requestFullscreen: async () => {
+        taken.push('fullscreen');
+        fullscreen = {};
+      },
+    },
+    exitFullscreen: async () => {
+      taken.push('fullscreen ends');
+      fullscreen = null;
+    },
+  });
+  Object.defineProperty(page, 'visibilityState', { get: () => visibility });
+  Object.defineProperty(page, 'fullscreenElement', { get: () => fullscreen });
+  const lock = { release: async () => void taken.push('wake lock ends') };
+  const nav = {
+    wakeLock: {
+      request: () => {
+        taken.push('wake lock');
+        return late ? new Promise((resolve) => waiting.push(() => resolve(lock))) : Promise.resolve(lock);
+      },
+    },
+  };
+  const shown = (state: string) => {
+    visibility = state;
+    page.dispatchEvent(new Event('visibilitychange'));
+  };
+  const arrive = () => {
+    for (const resolve of waiting.splice(0)) resolve();
+  };
+  return { screen: browserScreen(page as unknown as Document, nav as unknown as Navigator), taken, shown, arrive };
+}
+
 describe('the screen during a sit', () => {
   it('takes the wake lock again whenever the page shows again, and lets it and fullscreen go at the end', async () => {
     // #given
-    const taken: string[] = [];
-    let visibility = 'visible';
-    let fullscreen: object | null = null;
-    const page = Object.assign(new EventTarget(), {
-      documentElement: {
-        requestFullscreen: async () => {
-          taken.push('fullscreen');
-          fullscreen = {};
-        },
-      },
-      exitFullscreen: async () => {
-        taken.push('fullscreen ends');
-        fullscreen = null;
-      },
-    });
-    Object.defineProperty(page, 'visibilityState', { get: () => visibility });
-    Object.defineProperty(page, 'fullscreenElement', { get: () => fullscreen });
-    const nav = {
-      wakeLock: {
-        request: async () => {
-          taken.push('wake lock');
-          return { release: async () => void taken.push('wake lock ends') };
-        },
-      },
-    };
-    const shown = (state: string) => {
-      visibility = state;
-      page.dispatchEvent(new Event('visibilitychange'));
-    };
-    const screen = browserScreen(page as unknown as Document, nav as unknown as Navigator);
+    const { screen, taken, shown } = screenPage();
     // #when
     screen.hold();
     await settle();
@@ -253,5 +266,31 @@ describe('the screen during a sit', () => {
     await settle();
     // #then
     expect(taken).toEqual(['fullscreen', 'wake lock', 'wake lock', 'wake lock ends', 'fullscreen ends']);
+  });
+
+  it('holds one wake lock however often it is asked to, so the one let go at the end is the only one', async () => {
+    // #given
+    const { screen, taken } = screenPage();
+    // #when
+    screen.hold();
+    screen.hold();
+    await settle();
+    screen.release();
+    await settle();
+    // #then
+    expect(taken).toEqual(['fullscreen', 'wake lock', 'wake lock ends', 'fullscreen ends']);
+  });
+
+  it('lets go of a wake lock that arrives after the sit has let the screen go', async () => {
+    // #given
+    const { screen, taken, arrive } = screenPage(true);
+    // #when
+    screen.hold();
+    await settle();
+    screen.release();
+    arrive();
+    await settle();
+    // #then
+    expect(taken).toEqual(['fullscreen', 'wake lock', 'fullscreen ends', 'wake lock ends']);
   });
 });

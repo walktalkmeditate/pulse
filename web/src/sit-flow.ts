@@ -174,22 +174,29 @@ export function canvasRevealPainter(canvas: HTMLCanvasElement, ink: string): (fr
   };
 }
 
-/** The browser's fullscreen and wake lock, the lock taken again whenever the page shows again. */
+/**
+ * The browser's fullscreen and one wake lock, the lock taken again whenever
+ * the page shows again; a lock that arrives once the screen is let go is let go too.
+ */
 export function browserScreen(doc: Document, nav: Navigator): ScreenControl {
   let wanted = false;
   let lock: WakeLockSentinel | null = null;
   const take = async () => {
+    let taken: WakeLockSentinel | null = null;
     try {
-      lock = (await nav.wakeLock?.request('screen')) ?? null;
+      taken = (await nav.wakeLock?.request('screen')) ?? null;
     } catch {
-      lock = null;
+      return;
     }
+    if (wanted) lock = taken;
+    else void taken?.release().catch(() => undefined);
   };
   const shown = () => {
     if (wanted && doc.visibilityState === 'visible') void take();
   };
   return {
     hold() {
+      if (wanted) return;
       wanted = true;
       doc.addEventListener('visibilitychange', shown);
       void doc.documentElement.requestFullscreen?.().catch(() => undefined);
