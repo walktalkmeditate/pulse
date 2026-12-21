@@ -317,7 +317,7 @@ pulse-core is built test-first.
 
 ## 9. Shipping
 
-- **Repo:** `walktalkmeditate/pilgrim-pulse`, MIT license.
+- **Repo:** `walktalkmeditate/pulse`, MIT license.
 - **Names:** the binary is `pulse`. The crate is `pilgrim-pulse`, because `pulse` and `pulse-cli` are taken on crates.io.
 - **Install:** `brew install walktalkmeditate/tap/pulse`, `cargo install pilgrim-pulse`, GitHub release binaries (aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu, x86_64-pc-windows-msvc), and install scripts, all mirroring meditate-cli's release workflow.
 - **CI:** `cargo fmt --check`, `cargo clippy`, `cargo test`, the WASM build, and the web tests.

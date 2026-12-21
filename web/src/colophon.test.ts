@@ -10,6 +10,6 @@ describe('the colophon', () => {
     const link = line.querySelector('a');
     // #then
     expect(line.textContent).toBe('pulse is not a medical device · source');
-    expect(link?.getAttribute('href')).toBe('https://github.com/walktalkmeditate/pilgrim-pulse');
+    expect(link?.getAttribute('href')).toBe('https://github.com/walktalkmeditate/pulse');
   });
 });

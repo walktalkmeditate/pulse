@@ -161,7 +161,7 @@ Ring length reads as words where it can ("five", "ten", "twenty", "forty"), as t
 
 ### Footer
 
-Every page, in both the browser and `pulse open`, gains "pulse is not a medical device · source" beside the hemisphere switch. "source" links to `https://github.com/walktalkmeditate/pilgrim-pulse`, which works once the repository exists.
+Every page, in both the browser and `pulse open`, gains "pulse is not a medical device · source" beside the hemisphere switch. "source" links to `https://github.com/walktalkmeditate/pulse`, which works once the repository exists.
 
 ## 7. The hosted site
 
@@ -174,7 +174,7 @@ Every page, in both the browser and `pulse open`, gains "pulse is not a medical 
   In 4a it runs only when started by hand (`workflow_dispatch`). Before launch, a deploy on every push would fail while Pages is off, and without the custom domain the site would sit under `/pilgrim-pulse/`, where its root paths break. 4b makes it run on every push to main.
 - **CI:** `.github/workflows/ci.yml` gains a web job: build the WASM, then `npm ci`, the typecheck and the Vitest suite.
 - **Launch steps,** written into `IMPLEMENTATION_PLAN.md` in 4a and done by the author after 4b:
-  1. Create `walktalkmeditate/pilgrim-pulse` on GitHub and push.
+  1. Create `walktalkmeditate/pulse` on GitHub and push.
   2. In the repository's Pages settings, set the source to GitHub Actions and the custom domain to `pulse.pilgrimapp.org`.
   3. Add a DNS CNAME from `pulse` to `walktalkmeditate.github.io`.
   4. Turn on "Enforce HTTPS".

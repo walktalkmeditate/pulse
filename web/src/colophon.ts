@@ -1,6 +1,6 @@
 import { el } from './dom';
 
-const SOURCE = 'https://github.com/walktalkmeditate/pilgrim-pulse';
+const SOURCE = 'https://github.com/walktalkmeditate/pulse';
 
 /** "pulse is not a medical device · source", at the foot of every page. */
 export function colophon(): HTMLElement {
