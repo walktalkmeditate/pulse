@@ -60,7 +60,7 @@ The summary, seal and curve come from one core function that the CLI's index als
 ### Trash
 
 - Deleting moves a sit from `sits` to `trash` under a name unique in the trash, and drops its summary. The undo toast works as now.
-- Restoring moves it back under a name unique in `sits` and rebuilds its summary.
+- Restoring moves it back under a name unique in `sits`; its summary is rebuilt the next time the sits are listed.
 - Nothing is erased automatically, and there is no way to empty the trash in 4a, as in the CLI.
 - A sit in the trash doesn't count as present when importing; importing it again adds it.
 - Restoring a sit whose id has since been imported again says "That sit is already here." and leaves the trash copy where it is.
@@ -68,7 +68,7 @@ The summary, seal and curve come from one core function that the CLI's index als
 ### Persistent storage
 
 - Whenever sits are added and the browser's storage isn't yet persistent (`navigator.storage.persisted()`), the page asks for it (`navigator.storage.persist()`).
-- If the browser says no, or can't be asked, a note stays above the wall until it is dismissed: "This browser may clear your sits when it runs short of space. Export them now and then to keep a copy." "Export them" starts the export. Once dismissed, the note never shows again in this browser.
+- If the browser says no, or can't be asked, a note stays above the wall until it is dismissed: "This browser may clear your sits when it runs short of space. Export them now and then to keep a copy. Got it". "Export them" starts the export; "Got it" dismisses it, and it never shows again in this browser.
 - The note never appears with `pulse open`.
 
 ## 5. Export and import in the browser
@@ -93,19 +93,19 @@ Each file is its own import.
 
   | Entry | Reason |
   |---|---|
-  | encrypted | encrypted; pulse can't open it |
-  | compressed other than stored or Deflate | compressed in a way pulse can't read |
+  | encrypted | encrypted; pulse can’t open it |
+  | compressed other than stored or Deflate | compressed in a way pulse can’t read |
   | checksum wrong, or Deflate data broken | damaged inside the zip |
   | too large | too large to be a sit |
   | not a session pulse reads | the core's own reason from `readSit` |
 
-- **A zip that can't be opened** (no directory found, a directory that points past the end, a zip split across several files) is listed as `<file>: not a zip pulse can open (<reason>)`, and nothing from it is added.
+- **A zip that can't be opened** is listed as `<file>: not a zip pulse can open (<reason>)`, and nothing from it is added. The reasons: "its directory is missing; it may be cut short", "its directory points past its end; it may be cut short", "it is split across several files", "its directory is damaged".
 - **Two passes, as in the CLI:**
   - The first pass checks every candidate and plans its name, keeping no sit in memory.
   - The second reads each planned sit again and writes it with its summary in one transaction, under its derived name with `-2`, `-3`… if taken.
   - Memory holds about one sit at a time, whatever the zip's size.
 - **Duplicates:** a sit whose id is already in `sits`, or that appeared earlier in this import, is skipped and counted. One that another tab adds at the same moment trips the unique index and is counted as skipped too.
-- **A full browser:** if storage runs out partway (a quota error), the sits already added stay, the import stops, and the report names what was added and says "This browser has no more room for sits." No half-written sit appears.
+- **A full browser:** if storage runs out partway (a quota error), the sits already added stay, the import stops, and the page says so and names what was added: "This browser has no more room for sits. The import stopped after adding 2 sits (…)." Any other failure to keep a sit reads "The import stopped after adding 2 sits (…): <reason>". No half-written sit appears.
 - **No 4 GB limit:** that limit exists only because `pulse open` receives uploads; the browser reads files where they are.
 - **After an import,** the report, the toast, the "Couldn't import" list and the redrawn wall work exactly as in 3c. Sits added also trigger the persistence request (section 4).
 
@@ -147,9 +147,9 @@ One key, built in one place, shown in two:
 |---|---|---|
 | A ring for every five minutes, from the outside in. | always | always, with its own ring length and count: "A ring for every five minutes, from the outside in: nine here." |
 | A dash for every in-breath; the gap after it is the out-breath. | always | when breath was recorded |
-| Heavier rings where your heart beat faster. | always | when breath was recorded |
+| Heavier rings where your heart beat faster. | always | when breath and heartbeats were recorded |
 | No breath was recorded, so each ring is a solid line, heavier where your heart beat faster. | never | heart but no breath |
-| No heartbeat was recorded, so only the rings' outlines are drawn. | never | no heart data |
+| No heartbeat or breath was recorded, so only the rings’ outlines are drawn. | never | neither heart nor breath |
 | Bold where your heart and breath moved together. | always | when some breaths were in step |
 | A line where your heart settled. | always | when the sit settled |
 | A dot where you moved. | always | when there were movements |
@@ -182,8 +182,9 @@ Every page, in both the browser and `pulse open`, gains "pulse is not a medical 
 
 | Situation | What happens |
 |---|---|
-| IndexedDB won't open (blocked site data, a browser that refuses it) | The page says pulse can't keep sits in this browser, with the browser's reason, in the style of today's start-failure message. |
-| Storage runs out during an import | The sits already added stay; the report names them and says "This browser has no more room for sits."; no half-written sit. |
+| IndexedDB won't open (blocked site data, a browser that refuses it) | "pulse can’t keep sits in this browser (<reason>). It may be blocking sites from storing data: allow it for this site, or try another browser." |
+| The website can't start (its WASM won't load, say) | "pulse couldn't start in this browser (<reason>). Reload the page, or try another browser." `pulse open` keeps its own message, which names the address it printed. |
+| Storage runs out during an import | The sits already added stay; the page names them and says "This browser has no more room for sits."; no half-written sit. |
 | A sit opened by address is gone | "That sit isn't here anymore.", as now. |
 | Restoring a sit that was imported again meanwhile | "That sit is already here."; the trash copy stays. |
 | A stored sit can't be read | Listed under "Couldn't read" on the wall as `<file>: <reason>`; the file stays. |
