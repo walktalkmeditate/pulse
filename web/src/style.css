@@ -402,6 +402,82 @@ button.begin {
   padding: 8px 18px;
 }
 
+.begin-sit {
+  max-width: 560px;
+  margin: 24px auto 0;
+  text-align: center;
+}
+
+.begin-sit h1 {
+  font-family: var(--display);
+  font-weight: 400;
+  font-size: 30px;
+  margin: 8px 0 16px;
+}
+
+.begin-line {
+  font-family: var(--display);
+  font-size: 26px;
+  margin: 8px 0 4px;
+}
+
+.begin-more {
+  color: var(--quiet);
+  font-size: 13px;
+  margin: 0 0 16px;
+}
+
+.begin-more button.link {
+  padding: 0;
+}
+
+.begin-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0;
+}
+
+.begin-row .label {
+  flex-basis: 100%;
+  color: var(--quiet);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+button.chip {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--ink);
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  padding: 4px 11px;
+}
+
+button.chip[aria-pressed='true'] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+}
+
+.begin-row input {
+  font: inherit;
+  font-size: 13px;
+  padding: 3px 6px;
+  width: 10em;
+}
+
+.begin-note {
+  font-family: var(--display);
+  font-size: 19px;
+  margin: 16px 0 8px;
+}
+
 .keep-note {
   margin: 16px 0 8px;
   color: var(--quiet);
