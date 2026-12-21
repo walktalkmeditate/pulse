@@ -159,3 +159,70 @@ export interface Band {
   low: number;
   high: number;
 }
+
+export type SceneName = 'corona' | 'darkroom';
+
+/** What a live sit is given before it begins. */
+export interface SitSetup {
+  id: string;
+  practice: string;
+  minutes: number | null;
+  scene: SceneName;
+  hasPmd: boolean;
+  recordedBy: string;
+  deviceName: string;
+  firmware: string | null;
+}
+
+export type SitInput = 'heartRate' | 'pmdControl' | 'pmdData' | 'disconnected' | 'reconnected' | 'enter' | 'quit' | 'tick';
+
+export interface StreamSet {
+  ecg: boolean;
+  acc: boolean;
+}
+
+export type SitPhase =
+  | { phase: 'listening'; contactHint: boolean }
+  | { phase: 'startingStreams' }
+  | { phase: 'streamsUnavailable'; available: StreamSet }
+  | { phase: 'arrival'; streams: StreamSet }
+  | { phase: 'sitting'; streams: StreamSet }
+  | { phase: 'done' };
+
+/** What a live sit asks the page to do. */
+export type SitAction =
+  | { kind: 'send'; bytes: number[] }
+  | { kind: 'journal'; line: string }
+  | { kind: 'bell'; strike: 'opening' | 'closing' }
+  | { kind: 'ended'; endedAt: string; early: boolean }
+  | { kind: 'log'; message: string };
+
+/** One mark for a canvas: SVG path data in the unit square, stroked at `width` or filled. */
+export interface Stroke {
+  d: string;
+  width: number;
+  alpha: number;
+  fill: 'nonzero' | null;
+  /** A band's inner and outer radii, which it glows between; it has no path. */
+  band: [number, number] | null;
+}
+
+/** A scene's ending at one moment: its strokes, and how far a darkroom print has developed. */
+export interface RevealFrame {
+  strokes: Stroke[];
+  develop: number | null;
+}
+
+export interface SimPacket {
+  at: number;
+  kind: 'heartRate' | 'pmdData';
+  bytes: number[];
+}
+
+/** Whose sit an unfinished journal holds, and how far it got. */
+export interface JournalSummary {
+  id: string;
+  startedAt: string;
+  practice: string;
+  lastAt: number;
+}

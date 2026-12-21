@@ -3,6 +3,8 @@
 
 use std::f64::consts::TAU;
 
+use serde::Serialize;
+
 use crate::draw::{Drawing, Rgb, Shape, Wobble, point_at};
 use crate::palette::{HANKO, Theme, practice_ink};
 use crate::seal::{BOUNDARY_RADIUS, GUIDE_ALPHA, Seal};
@@ -68,6 +70,79 @@ pub fn shapes(drawing: &Drawing, ink: Rgb) -> String {
     }
     out.push_str("</g>");
     out
+}
+
+/// One mark of a drawing for a canvas: SVG path data in the unit square, wobble
+/// included, stroked at `width` or filled (with this rule) for dots. A band has
+/// no path: it glows between its inner and outer radii, strongest midway and
+/// fading softly to both edges, as the CLI draws it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Stroke {
+    pub d: String,
+    pub width: f64,
+    pub alpha: f64,
+    pub fill: Option<&'static str>,
+    pub band: Option<[f64; 2]>,
+}
+
+/// The marks `shapes` draws, one per shape, for a canvas to draw as `Path2D`s.
+pub fn strokes(drawing: &Drawing) -> Vec<Stroke> {
+    drawing
+        .shapes
+        .iter()
+        .map(|shape| mark(shape, drawing.wobble))
+        .collect()
+}
+
+fn mark(shape: &Shape, wobble: Option<Wobble>) -> Stroke {
+    let stroked = |d: String, width: f64, alpha: f64| Stroke {
+        d,
+        width,
+        alpha,
+        fill: None,
+        band: None,
+    };
+    match *shape {
+        Shape::Arc {
+            radius,
+            start,
+            end,
+            width,
+            alpha,
+        } => stroked(
+            path_data(&arc_points(radius, start, end, wobble), end - start >= TAU),
+            width,
+            alpha,
+        ),
+        Shape::Line {
+            from,
+            to,
+            width,
+            alpha,
+        } => stroked(
+            path_data(&line_points(from, to, wobble), false),
+            width,
+            alpha,
+        ),
+        Shape::Dot { at, radius, alpha } => Stroke {
+            d: path_data(&circle_points(place(at, wobble), radius, None), true),
+            width: 0.0,
+            alpha,
+            fill: Some("nonzero"),
+            band: None,
+        },
+        Shape::Band {
+            inner,
+            outer,
+            alpha,
+        } => Stroke {
+            d: String::new(),
+            width: 0.0,
+            alpha,
+            fill: None,
+            band: Some([inner, outer]),
+        },
+    }
 }
 
 fn element(shape: &Shape, wobble: Option<Wobble>, ink: Rgb) -> String {

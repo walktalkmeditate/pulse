@@ -16,6 +16,10 @@ use pulse_core::svg;
 use serde::Serialize;
 use wasm_bindgen::prelude::*;
 
+mod live;
+
+pub use live::{Simulated, Sitting, assemble_journal, read_journal};
+
 const MAX_PRACTICE_SEAL: usize = 2048;
 const EXAMPLE_SEED: u64 = 7;
 const EXAMPLE_SECS: f64 = 1200.0;

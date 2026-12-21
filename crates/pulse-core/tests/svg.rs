@@ -327,3 +327,53 @@ fn each_sit_stamps_with_its_own_grain() {
     assert_eq!(seed(&svg::hanko(&seal)), seed(&svg::hanko(&seal)));
     assert_ne!(seed(&svg::hanko(&seal)), seed(&svg::hanko(&other)));
 }
+
+#[test]
+fn a_drawing_gives_a_canvas_the_marks_its_svg_draws() {
+    let drawing = zazen().drawing();
+    let picture = svg::shapes(&drawing, INK);
+    let strokes = svg::strokes(&drawing);
+    assert_eq!(strokes.len(), drawing.shapes.len());
+    for (stroke, shape) in strokes.iter().zip(&drawing.shapes) {
+        match *shape {
+            Shape::Arc { width, alpha, .. } | Shape::Line { width, alpha, .. } => {
+                assert!(picture.contains(&format!(r#"d="{}""#, stroke.d)));
+                assert_eq!(
+                    (stroke.width, stroke.alpha, stroke.fill),
+                    (width, alpha, None)
+                );
+            }
+            Shape::Dot { alpha, .. } => {
+                assert!(stroke.d.ends_with('Z'));
+                assert_eq!((stroke.alpha, stroke.fill), (alpha, Some("nonzero")));
+            }
+            Shape::Band {
+                inner,
+                outer,
+                alpha,
+            } => {
+                assert_eq!(
+                    (stroke.alpha, stroke.fill, stroke.band),
+                    (alpha, None, Some([inner, outer]))
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_band_gives_a_canvas_the_rings_it_glows_between_as_the_cli_draws_it() {
+    let drawing = Drawing {
+        shapes: vec![Shape::Band {
+            inner: 0.2,
+            outer: 0.3,
+            alpha: 0.5,
+        }],
+        wobble: None,
+    };
+    let [band] = svg::strokes(&drawing).try_into().unwrap();
+    assert_eq!(
+        (band.band, band.fill, band.alpha),
+        (Some([0.2, 0.3]), None, 0.5)
+    );
+}
