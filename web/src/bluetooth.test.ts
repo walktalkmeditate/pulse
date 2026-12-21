@@ -17,11 +17,15 @@ class FakeCharacteristic extends EventTarget {
   notifying = false;
   refuses = false;
   writes: number[][] = [];
-  constructor(private readonly reading: number[] = []) {
+  constructor(
+    private readonly reading: number[] = [],
+    private readonly subscribing: () => void = () => {},
+  ) {
     super();
   }
   async startNotifications(): Promise<FakeCharacteristic> {
     if (this.refuses) throw new DOMException('GATT operation failed for unknown reason.', 'NetworkError');
+    this.subscribing();
     this.notifying = true;
     return this;
   }
@@ -37,16 +41,19 @@ class FakeCharacteristic extends EventTarget {
   }
 }
 
-/** A strap's GATT services, made afresh on every connection as a browser makes them. */
-function services(withPmd: boolean, withHeart = true): Map<string, Map<string, FakeCharacteristic>> {
+/**
+ * A strap's GATT services, made afresh for each new connection as a browser
+ * makes them; while the strap stays connected, the browser gives the same ones.
+ */
+function services(withPmd: boolean, withHeart: boolean, subscribing: () => void): Map<string, Map<string, FakeCharacteristic>> {
   const made = new Map<string, Map<string, FakeCharacteristic>>();
-  if (withHeart) made.set('heart_rate', new Map([['heart_rate_measurement', new FakeCharacteristic()]]));
+  if (withHeart) made.set('heart_rate', new Map([['heart_rate_measurement', new FakeCharacteristic([], subscribing)]]));
   if (withPmd) {
     made.set(
       PMD_SERVICE,
       new Map([
-        [PMD_CONTROL, new FakeCharacteristic()],
-        [PMD_DATA, new FakeCharacteristic()],
+        [PMD_CONTROL, new FakeCharacteristic([], subscribing)],
+        [PMD_DATA, new FakeCharacteristic([], subscribing)],
       ]),
     );
   }
@@ -61,7 +68,9 @@ class FakeDevice extends EventTarget implements DeviceLike {
   connections = 0;
   attempts: number[] = [];
   failures = 0;
-  current = services(true);
+  /** What goes wrong at the next subscriptions, one at a time: a failure, or a drop. */
+  trouble: ('fail' | 'drop')[] = [];
+  current = services(true, true, () => this.subscribing());
   disconnects = 0;
   constructor(
     readonly name: string,
@@ -79,9 +88,11 @@ class FakeDevice extends EventTarget implements DeviceLike {
         this.failures -= 1;
         throw new DOMException('Connection failed for unknown reason.', 'NetworkError');
       }
-      this.connections += 1;
-      this.current = services(this.withPmd, this.withHeart);
-      this.gatt.connected = true;
+      if (!this.gatt.connected) {
+        this.connections += 1;
+        this.current = services(this.withPmd, this.withHeart, () => this.subscribing());
+        this.gatt.connected = true;
+      }
       return this.server;
     },
     disconnect: () => {
@@ -105,6 +116,15 @@ class FakeDevice extends EventTarget implements DeviceLike {
   drop(): void {
     this.gatt.connected = false;
     this.dispatchEvent(new Event('gattserverdisconnected'));
+  }
+  private subscribing(): void {
+    if (!this.gatt.connected) throw new DOMException('GATT Server is disconnected.', 'NetworkError');
+    const next = this.trouble.shift();
+    if (next === 'fail') throw new DOMException('GATT operation failed for unknown reason.', 'NetworkError');
+    if (next === 'drop') {
+      this.drop();
+      throw new DOMException('GATT Server is disconnected.', 'NetworkError');
+    }
   }
   characteristic(service: string, id: string): FakeCharacteristic {
     const found = this.current.get(service)?.get(id);
@@ -295,6 +315,52 @@ describe('a connected strap', () => {
     device.characteristic('heart_rate', 'heart_rate_measurement').emit([16, 60, 0, 4]);
     // #then
     expect(device.attempts).toEqual([1, 3, 7, 15, 25, 35]);
+    expect(heard).toEqual([
+      ['disconnected', []],
+      ['reconnected', []],
+      ['heartRate', [16, 60, 0, 4]],
+    ]);
+  });
+
+  it('hears each packet once after a reconnect that took two tries', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    device.trouble = ['fail'];
+    // #when
+    device.drop();
+    for (let i = 0; i < 10; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    device.characteristic('heart_rate', 'heart_rate_measurement').emit([16, 60, 0, 4]);
+    // #then
+    expect(heard).toEqual([
+      ['disconnected', []],
+      ['reconnected', []],
+      ['heartRate', [16, 60, 0, 4]],
+    ]);
+  });
+
+  it('keeps to one reconnect when the strap drops again while it reconnects', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    device.trouble = ['drop'];
+    // #when
+    device.drop();
+    for (let i = 0; i < 10; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    device.characteristic('heart_rate', 'heart_rate_measurement').emit([16, 60, 0, 4]);
+    // #then
     expect(heard).toEqual([
       ['disconnected', []],
       ['reconnected', []],

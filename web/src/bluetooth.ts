@@ -89,9 +89,14 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
   const firmware = await firmwareOf(server);
   let events: StrapEvents | null = null;
   let closed = false;
+  let reconnecting = false;
+  let droppedAgain = false;
+  const heard = new WeakSet<CharacteristicLike>();
 
   const listen = (found: Links) => {
     for (const [kind, characteristic] of found.listened) {
+      if (heard.has(characteristic)) continue;
+      heard.add(characteristic);
       characteristic.addEventListener('characteristicvaluechanged', () => {
         const view = characteristic.value;
         if (view) events?.packet(kind, new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength)));
@@ -104,21 +109,29 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
   };
   const wait = (ms: number) => new Promise<void>((resolve) => clock.after(ms, resolve));
   const reconnect = async () => {
+    reconnecting = true;
     for (let attempt = 0; ; attempt += 1) {
       await wait(RETRY_MS[attempt] ?? RETRY_EVERY_MS);
-      if (closed || !gatt) return;
+      if (closed || !gatt) break;
+      droppedAgain = false;
       try {
         links = await linksOf(await gatt.connect());
         await subscribe(links);
+        if (droppedAgain) continue;
         events?.reconnected();
-        return;
+        break;
       } catch {
         // Keep trying until the strap comes back or the sit ends.
       }
     }
+    reconnecting = false;
   };
   const dropped = () => {
     if (closed) return;
+    if (reconnecting) {
+      droppedAgain = true;
+      return;
+    }
     events?.disconnected();
     void reconnect();
   };
