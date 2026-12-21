@@ -1,10 +1,11 @@
 /** The database the browser keeps sits in, and small promise wrappers over IndexedDB. */
 
 const DATABASE = 'pulse';
-const VERSION = 1;
+const VERSION = 2;
 export const SITS = 'sits';
 export const SUMMARIES = 'summaries';
 export const TRASH = 'trash';
+export const JOURNALS = 'journals';
 export const BY_ID = 'id';
 
 /** Another tab holds an older version of the database open, so this one can't update it. */
@@ -20,11 +21,13 @@ export function openDatabase(factory: IDBFactory, version = VERSION): Promise<ID
     const request = factory.open(DATABASE, version);
     request.onupgradeneeded = (event) => {
       const db = request.result;
-      if (event.oldVersion < 1) {
+      const step = (to: number) => event.oldVersion < to && version >= to;
+      if (step(1)) {
         db.createObjectStore(SITS, { keyPath: 'file' }).createIndex(BY_ID, 'id', { unique: true });
         db.createObjectStore(SUMMARIES, { keyPath: 'file' });
         db.createObjectStore(TRASH, { keyPath: 'file' });
       }
+      if (step(2)) db.createObjectStore(JOURNALS, { autoIncrement: true }).createIndex(BY_ID, 'id');
     };
     request.onblocked = () => reject(new UpgradeBlocked('another tab holds an older version of the database open'));
     request.onsuccess = () => {

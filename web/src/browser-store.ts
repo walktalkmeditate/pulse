@@ -47,6 +47,12 @@ export class BrowserStore implements SessionStore {
   importFile(file: File): Promise<ImportReport> {
     return importInto(this.shelf, this.core, file);
   }
+
+  /** Keeps a session recorded in this browser; answers its name, or nothing when it is already kept. */
+  async keepSit(session: string): Promise<string | null> {
+    const bytes = new TextEncoder().encode(session);
+    return this.shelf.keep(this.core.readSit(bytes), new Blob([bytes]));
+  }
 }
 
 /** `pulse-sits-YYYY-MM-DD.zip` for `day`'s local date. */
