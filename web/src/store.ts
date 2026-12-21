@@ -7,6 +7,8 @@ const TOO_LARGE = 'too large to import here (over 4 GB); use pulse import';
 export const GONE = 'That sit isn’t here anymore.';
 
 export interface SessionStore {
+  /** Whether sits live in a folder behind `pulse open`, or in this browser. */
+  readonly kind: 'folder' | 'browser';
   list(): Promise<Listing>;
   get(file: string): Promise<string>;
   trash(file: string): Promise<string>;
@@ -30,6 +32,7 @@ export class StoreError extends Error {
 
 /** Sits in the folder that `pulse open` serves on 127.0.0.1. */
 export class FolderStore implements SessionStore {
+  readonly kind = 'folder';
   private readonly fetcher: typeof fetch;
 
   constructor(
