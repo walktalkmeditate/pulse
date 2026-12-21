@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Write};
 use std::path::{Path, PathBuf};
 
 use pulse::export::export_all;
@@ -8,6 +8,7 @@ use pulse::store;
 use pulse_core::session::Session;
 use pulse_core::sim::simulated_session;
 use tempfile::tempdir;
+use zip::ZipArchive;
 use zip::write::{SimpleFileOptions, ZipWriter};
 
 fn sit_bytes(seed: u64, started_at: &str, practice: &str) -> Vec<u8> {
@@ -109,6 +110,34 @@ fn an_export_imported_into_an_empty_folder_gives_the_same_files() {
             fs::read(b.path().join(&name)).unwrap(),
             fs::read(a.path().join(&name)).unwrap()
         );
+    }
+}
+
+#[test]
+fn a_zip_written_by_the_page_imports_byte_for_byte() {
+    let zip = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/browser-export.zip");
+    let dir = tempdir().unwrap();
+    let report = import_files(dir.path(), &[&zip]).unwrap();
+    assert_eq!(
+        report.added,
+        [
+            "2026-12-15_0530_metta.pulse.json",
+            "2026-12-16_2110_breath.pulse.json",
+            "2026-12-17_0640_zazen.pulse.json",
+        ]
+    );
+    assert_eq!((report.skipped, report.invalid.len()), (0, 0));
+    let mut archive = ZipArchive::new(fs::File::open(&zip).unwrap()).unwrap();
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).unwrap();
+        let name = entry
+            .name()
+            .unwrap()
+            .trim_start_matches("sits/")
+            .to_string();
+        let mut bytes = Vec::new();
+        entry.read_to_end(&mut bytes).unwrap();
+        assert_eq!(fs::read(dir.path().join(name)).unwrap(), bytes);
     }
 }
 
