@@ -84,12 +84,13 @@ jobs:
     strategy:
       matrix:
         include:
-          - os: macos-14
+          # macos-latest, not meditate's macos-14, which GitHub no longer runs.
+          - os: macos-latest
             target: aarch64-apple-darwin
             archive: tar.gz
           # Cross-compiled on the arm64 runner: GitHub's Intel macOS runners
           # are scarce and being retired.
-          - os: macos-14
+          - os: macos-latest
             target: x86_64-apple-darwin
             archive: tar.gz
           - os: ubuntu-latest

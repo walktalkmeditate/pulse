@@ -29,7 +29,7 @@
 | **crates**: in the `release` environment, through Trusted Publishing; downloads the dashboard, then publishes `pilgrim-pulse-core` and then `pilgrim-pulse`, skipping any version already on crates.io | skipped | runs |
 | **homebrew**: renders `.github/pulse.rb.tpl` with the release's checksums | uploads the formula as a workflow artifact | pushes `Formula/pulse.rb` to `walktalkmeditate/homebrew-tap` |
 
-**The four targets**, as meditate builds them: `aarch64-apple-darwin` on `macos-14`; `x86_64-apple-darwin` cross-compiled on the same runner (GitHub's Intel macOS runners are scarce); `x86_64-unknown-linux-gnu` on `ubuntu-latest`, with `libdbus-1-dev libasound2-dev pkg-config` installed; `x86_64-pc-windows-msvc` on `windows-latest`.
+**The four targets**, as meditate builds them but on `macos-latest`, since GitHub no longer runs meditate's `macos-14`: `aarch64-apple-darwin`; `x86_64-apple-darwin` cross-compiled on the same runner (GitHub's Intel macOS runners are scarce); `x86_64-unknown-linux-gnu` on `ubuntu-latest`, with `libdbus-1-dev libasound2-dev pkg-config` installed; `x86_64-pc-windows-msvc` on `windows-latest`.
 
 **Archives:** `pulse-<target>.tar.gz` (`.zip` on Windows), each holding `pulse` (`pulse.exe`), `LICENSE` and `README.md`, with its SHA-256 beside it; `checksums.txt` gathers them.
 
