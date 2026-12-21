@@ -4,6 +4,7 @@ import '@fontsource/lato/400.css';
 import '@fontsource/lato/700.css';
 import './style.css';
 
+import { BrowserStore } from './browser-store';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
@@ -11,10 +12,11 @@ import { prefCookie, readPref } from './prefs';
 import { exposureSeals, type Practice, practicePage, practiceRow, practices } from './practices';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
+import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { legendText, metaLine, sitPage } from './sit';
-import { cantStart } from './start';
+import { cantKeep, cantStart, chooseStore } from './start';
 import type { Stretch } from './stretch';
-import { FolderStore, type SessionStore } from './store';
+import type { SessionStore } from './store';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
 import { captureToken } from './token';
 import { acceptDrops, couldntImport, exportAll, importFiles, type Show, transferControls } from './transfer';
@@ -22,6 +24,7 @@ import { type Feedback, trashWithUndo } from './trash';
 import type { ImportReport, Listing, Opened } from './types';
 import { KeptWall, wallPage } from './wall';
 import {
+  analysisVersion,
   braidPicture,
   cloudPicture,
   hankoPicture,
@@ -32,6 +35,7 @@ import {
   plotterPicture,
   portraitOf,
   practiceSealPixels,
+  readSit,
   sealPicture,
   weeksOf,
 } from './wasm';
@@ -53,6 +57,8 @@ interface Page {
   practiceSeals: Map<string, HTMLCanvasElement>;
   /** Files the last import couldn't read, shown once on the home page. */
   importProblems: ImportReport['invalid'];
+  /** Whether the home page says this browser may clear its sits. */
+  keepNote: boolean;
 }
 
 /** The sit on the page, kept so a new theme or stretch never analyzes it again. */
@@ -64,13 +70,25 @@ interface OpenedSit {
   stretch: Stretch | null;
 }
 
+/** Where this page's sits live, as far as is known yet; a page that can't start says what to try by it. */
+let kind: SessionStore['kind'] = 'browser';
+
 async function boot(): Promise<void> {
   const { token, route } = captureToken(location.hash, localStorage);
+  if (token) kind = 'folder';
   if (location.hash !== route) history.replaceState(null, '', route);
+  await loadCore();
+  let store: SessionStore;
+  try {
+    store = await chooseStore(token, () => BrowserStore.open(indexedDB, { readSit, analysisVersion }));
+  } catch (err) {
+    cantKeep(document.getElementById('app')!, err);
+    return;
+  }
   const system = matchMedia('(prefers-color-scheme: dark)');
   const saved = readPref(document.cookie, HEMISPHERE_KEY);
   const page: Page = {
-    store: new FolderStore(token),
+    store,
     theme: chosenTheme(readPref(document.cookie, THEME_KEY), system.matches),
     hemisphere:
       saved === 'north' || saved === 'south'
@@ -81,9 +99,9 @@ async function boot(): Promise<void> {
     sit: null,
     practiceSeals: new Map(),
     importProblems: [],
+    keepNote: store.kind === 'browser' && (await needsKeepNote(navigator.storage, localStorage, false)),
   };
   document.documentElement.dataset.theme = page.theme;
-  await loadCore();
   addEventListener('hashchange', () => void render(page));
   acceptDrops(window, (files, folders) => {
     if (parseRoute(location.hash).page === 'wall') void importInto(page, files, folders);
@@ -176,13 +194,31 @@ function home(page: Page, listing: Listing): { element: HTMLElement; paint: () =
     () => void exportAll(page.store, saveFile, progress),
     (files) => void importInto(page, files),
   );
-  return { element: el('div', { class: 'home' }, problems, row.element, wall, controls), paint: row.paint };
+  const note = keepNoteFor(page, listing);
+  return { element: el('div', { class: 'home' }, problems, note, row.element, wall, controls), paint: row.paint };
+}
+
+/** The note that this browser may clear its sits, while there are sits to lose and it hasn't been dismissed. */
+function keepNoteFor(page: Page, listing: Listing): HTMLElement | null {
+  if (!page.keepNote || listing.sits.length === 0) return null;
+  const note = keepNote(
+    () => void exportAll(page.store, saveFile, progress),
+    () => {
+      dismissKeepNote(localStorage);
+      page.keepNote = false;
+      note.remove();
+    },
+  );
+  return note;
 }
 
 /** Imports the files, then draws the home page again from a fresh listing. */
 async function importInto(page: Page, files: File[], folders: string[] = []): Promise<void> {
   const totals = await importFiles(page.store, files, progress, folders);
   page.importProblems = totals.invalid;
+  if (totals.added > 0 && page.store.kind === 'browser') {
+    page.keepNote = await needsKeepNote(navigator.storage, localStorage, true);
+  }
   page.kept.forget();
   page.showing = null;
   if (parseRoute(location.hash).page === 'wall') void render(page);
@@ -324,4 +360,4 @@ function footer(page: Page): HTMLElement {
   return el('footer', {}, `Seasons follow the ${page.hemisphere}ern hemisphere · `, flip);
 }
 
-boot().catch((err) => cantStart(document.getElementById('app')!, err));
+boot().catch((err) => cantStart(document.getElementById('app')!, err, kind));

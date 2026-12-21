@@ -330,6 +330,16 @@ footer {
   margin: 16px 0 8px;
 }
 
+.keep-note {
+  margin: 16px 0 8px;
+  color: var(--quiet);
+  font-size: 13px;
+}
+
+.keep-note button.link {
+  padding: 0;
+}
+
 .back {
   display: inline-block;
   margin: 12px 0;
