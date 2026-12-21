@@ -88,6 +88,20 @@ describe('the sit screen', () => {
     expect([sit.entered, calls]).toEqual([1, ['begin']]);
   });
 
+  it('leaves Enter on a focused button to the button: Stop stops without carrying on first', () => {
+    // #given
+    const { sit, step, view, calls } = screen();
+    sit.now = { phase: 'streamsUnavailable', available: { ecg: true, acc: false } };
+    step();
+    const stop = [...view.element.querySelectorAll('button')].find((b) => b.textContent === 'Stop');
+    // #when
+    stop?.focus();
+    stop?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    stop?.click();
+    // #then
+    expect([sit.entered, calls]).toEqual([0, ['stop']]);
+  });
+
   it('shows only the scene while sitting', () => {
     // #given
     const { sit, step, text, corner, drawn } = screen();

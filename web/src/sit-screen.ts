@@ -37,8 +37,8 @@ export interface ScreenDeps {
 /**
  * The screen during a sit: the scene fills it; before the sit, what the strap
  * is doing and Begin. While sitting, a key or a tap shows the time and "end
- * the sit" for three seconds, and ending takes that second step. Esc is the
- * browser's, to leave fullscreen.
+ * the sit" for three seconds, and ending takes that second step. Enter on a
+ * focused button is the button's own. Esc is the browser's, to leave fullscreen.
  */
 export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): void } {
   const { sit, clock } = deps;
@@ -97,6 +97,7 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
     if (event.key === 'Escape') return;
     const phase = sit.phase().phase;
     if (event.key === 'Enter') {
+      if (event.target instanceof HTMLButtonElement) return;
       if (phase === 'arrival') deps.begin();
       else if (phase === 'streamsUnavailable') sit.enter();
       else if (phase === 'sitting') {
