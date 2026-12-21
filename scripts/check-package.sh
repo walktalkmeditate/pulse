@@ -1,8 +1,9 @@
 #!/bin/sh
 # Packages both crates as `cargo publish` would, without publishing, and fails
-# unless pilgrim-pulse's package carries the built dashboard and none of the
-# web app's sources, so `cargo install pilgrim-pulse` gives a whole
-# `pulse open`. Run it after `npm run build` in web/.
+# unless each carries the LICENSE, which MIT asks every copy to keep, and
+# pilgrim-pulse's package carries the built dashboard and none of the web
+# app's sources, so `cargo install pilgrim-pulse` gives a whole `pulse open`.
+# Run it after `npm run build` in web/.
 #
 # The dashboard is built, not committed, so cargo counts it as uncommitted and
 # needs --allow-dirty; so every other packaged file must be committed, and the
@@ -37,6 +38,13 @@ if [ -n "$stray" ]; then
     printf '%s\n' "$stray" >&2
     exit 1
 fi
+
+for crate in pilgrim-pulse pilgrim-pulse-core; do
+    if ! cargo package -p "$crate" --list --locked --allow-dirty | grep -qx 'LICENSE'; then
+        echo "check-package: $crate's package doesn't carry the LICENSE" >&2
+        exit 1
+    fi
+done
 
 list="$(cargo package -p pilgrim-pulse --list --locked --allow-dirty)"
 if ! printf '%s\n' "$list" | grep -qx 'web/dist/index.html'; then
