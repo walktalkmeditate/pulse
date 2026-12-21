@@ -1,6 +1,6 @@
 # pulse installer (Windows). Downloads the latest release, checks it against
 # the release's checksums, and installs it to %LOCALAPPDATA%\Programs\pulse.
-# $env:PULSE_VERSION = "v0.1.0" installs that release instead of the latest.
+# $env:PULSE_VERSION = "v0.1.0" (or "0.1.0") installs that release instead of the latest.
 $ErrorActionPreference = "Stop"
 
 $repo = "walktalkmeditate/pulse"
@@ -13,7 +13,7 @@ $arch = switch ($env:PROCESSOR_ARCHITECTURE) {
 $target = "$arch-pc-windows-msvc"
 
 if ($env:PULSE_VERSION) {
-    $tag = $env:PULSE_VERSION
+    $tag = "v" + ($env:PULSE_VERSION -replace '^v', '')
 } else {
     $headers = @{}
     if ($env:GITHUB_TOKEN) { $headers["Authorization"] = "Bearer $($env:GITHUB_TOKEN)" }

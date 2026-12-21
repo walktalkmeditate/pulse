@@ -1,7 +1,7 @@
 #!/bin/sh
 # pulse installer (macOS / Linux). Downloads the latest release binary, checks
 # it against the release's checksums, and installs it to ~/.local/bin.
-# PULSE_VERSION=v0.1.0 installs that release instead of the latest.
+# PULSE_VERSION=v0.1.0 (or 0.1.0) installs that release instead of the latest.
 set -eu
 
 REPO="walktalkmeditate/pulse"
@@ -34,7 +34,7 @@ if [ "$target" = "aarch64-unknown-linux-gnu" ]; then
 fi
 
 if [ -n "${PULSE_VERSION:-}" ]; then
-    tag="$PULSE_VERSION"
+    tag="v${PULSE_VERSION#v}"
 else
     api="https://api.github.com/repos/${REPO}/releases/latest"
     # Quote the auth header as a single argument; an unquoted variable would
