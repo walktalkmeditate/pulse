@@ -144,7 +144,7 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
         deps.show(couldntKeep(err, read.name, whole));
       }
       resolve();
-    });
+    }, deps.touch);
     deps.show(note);
     note.querySelector('input')?.focus();
   });

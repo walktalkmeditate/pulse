@@ -30,6 +30,15 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 5; i += 1) await Promise.resolve();
 }
 
+const KEYS = false;
+const TOUCH = true;
+
+function button(screen: HTMLElement, label: string): HTMLButtonElement {
+  const found = [...screen.querySelectorAll('button')].find((b) => b.textContent === label);
+  if (!found) throw new Error(`no ${label}`);
+  return found;
+}
+
 describe('the reveal', () => {
   it('plays the scene’s ending from start to finish, then is done', async () => {
     // #given
@@ -67,7 +76,7 @@ describe('the note', () => {
   it('asks for a word under the seal, and keeps it on Enter', () => {
     // #given
     const notes: (string | null)[] = [];
-    const screen = noteScreen(SVG, 'Thursday 17 December 2026 · 6:40 am · zazen · 1 min', (note) => void notes.push(note));
+    const screen = noteScreen(SVG, 'Thursday 17 December 2026 · 6:40 am · zazen · 1 min', (note) => void notes.push(note), KEYS);
     const field = screen.querySelector('input');
     // #when
     if (field) field.value = '  rain on the roof ';
@@ -84,13 +93,39 @@ describe('the note', () => {
   it('keeps no note on Esc, or when the word is blank', () => {
     // #given
     const notes: (string | null)[] = [];
-    const escaped = noteScreen(SVG, '', (note) => void notes.push(note));
-    const blank = noteScreen(SVG, '', (note) => void notes.push(note));
+    const escaped = noteScreen(SVG, '', (note) => void notes.push(note), KEYS);
+    const blank = noteScreen(SVG, '', (note) => void notes.push(note), KEYS);
     // #when
     escaped.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     blank.querySelector('input')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
     // #then
     expect(notes).toEqual([null, null]);
+  });
+});
+
+describe('the note on a touch screen', () => {
+  it('keeps the word on Save, and none on Skip', () => {
+    // #given
+    const notes: (string | null)[] = [];
+    const saved = noteScreen(SVG, '', (note) => void notes.push(note), TOUCH);
+    const skipped = noteScreen(SVG, '', (note) => void notes.push(note), TOUCH);
+    const field = saved.querySelector('input');
+    if (field) field.value = ' rain on the roof ';
+    // #when
+    button(saved, 'Save').click();
+    button(skipped, 'Skip').click();
+    // #then
+    expect(notes).toEqual(['rain on the roof', null]);
+  });
+
+  it('names Enter and Esc only on a screen with keys', () => {
+    // #given
+    const keys = noteScreen(SVG, '', () => {}, KEYS);
+    const touch = noteScreen(SVG, '', () => {}, TOUCH);
+    // #when
+    const said = [keys, touch].map((screen) => screen.textContent?.includes('Enter to save · Esc to skip'));
+    // #then
+    expect(said).toEqual([true, false]);
   });
 });
 

@@ -41,8 +41,12 @@ export function playReveal(deps: RevealDeps, skipFrom: EventTarget): Promise<voi
   });
 }
 
-/** The finished sit's seal and caption, and "A word about this sit?": Enter keeps the word, Esc keeps none. */
-export function noteScreen(sealSvg: string, caption: string, done: (note: string | null) => void): HTMLElement {
+/**
+ * The finished sit's seal and caption, and "A word about this sit?": Save or
+ * Enter keeps the word, Skip or Esc keeps none. Enter and Esc are named only
+ * where there are keys.
+ */
+export function noteScreen(sealSvg: string, caption: string, done: (note: string | null) => void, touch: boolean): HTMLElement {
   const field = el('input', { type: 'text', class: 'note-field', 'aria-label': 'A word about this sit' });
   let answered = false;
   const answer = (note: string | null) => {
@@ -50,10 +54,15 @@ export function noteScreen(sealSvg: string, caption: string, done: (note: string
     answered = true;
     done(note);
   };
+  const written = () => field.value.trim() || null;
   field.addEventListener('keydown', (event) => {
-    if (event.key === 'Enter') answer(field.value.trim() || null);
+    if (event.key === 'Enter') answer(written());
     else if (event.key === 'Escape') answer(null);
   });
+  const save = el('button', { class: 'begin', type: 'button' }, 'Save');
+  save.addEventListener('click', () => answer(written()));
+  const skip = el('button', { class: 'link', type: 'button' }, 'Skip');
+  skip.addEventListener('click', () => answer(null));
   return el(
     'div',
     { class: 'sit-screen sit-end' },
@@ -61,7 +70,8 @@ export function noteScreen(sealSvg: string, caption: string, done: (note: string
     el('p', { class: 'end-caption' }, caption),
     el('p', {}, 'A word about this sit?'),
     field,
-    el('p', { class: 'small' }, 'Enter to save · Esc to skip'),
+    el('p', { class: 'actions' }, save, ' ', skip),
+    ...(touch ? [] : [el('p', { class: 'small' }, 'Enter to save · Esc to skip')]),
   );
 }
 
