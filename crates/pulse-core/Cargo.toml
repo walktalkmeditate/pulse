@@ -6,7 +6,7 @@ rust-version = "1.99"
 license = "MIT"
 description = "Pure, I/O-free core of pulse: Polar H10 decoding, the session format, and the sit engine."
 repository = "https://github.com/walktalkmeditate/pulse"
-include = ["/src/**"]
+include = ["/src/**", "/LICENSE"]
 
 [lib]
 name = "pulse_core"
