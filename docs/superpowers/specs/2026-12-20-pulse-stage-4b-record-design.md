@@ -1,0 +1,134 @@
+# pulse Stage 4b: Record — design
+
+Status: approved in conversation on 2026-12-20. Parent spec: `docs/superpowers/specs/2026-12-16-pilgrim-pulse-design.md` (sections 2 "Transports", 3 "Crash safety", 5 "The sit", 7 "Error handling", 9 "Shipping"). Builds on `docs/superpowers/specs/2026-12-20-pulse-stage-4a-keep-design.md` (the browser store, the first visit) and the CLI's sit (`src/sit.rs`, Stages 1 and 3a).
+
+## 1. What this stage delivers
+
+A whole sit in the browser, as `pulse sit` does it in the terminal, and then the launch of pulse.pilgrimapp.org.
+
+- **Recording** over Web Bluetooth in Chrome and Edge, on desktop and Android, with the core's own sit engine, analysis and scenes.
+- **A simulated strap** for anyone without an H10, in any browser; its sits aren't kept.
+- **Both scenes on canvas,** Corona and Darkroom, with their reveals; the CLI's bowl bell through Web Audio; fullscreen and a wake lock during the sit.
+- **Crash safety:** the sit is journaled into IndexedDB every two seconds, and an unfinished sit is offered for recovery on the next visit.
+- **The way in:** "Begin a sit" on the home page and the first visit, a setup page that remembers your last sit, and a plain note in browsers that can't record.
+- **The launch:** the Pages workflow runs on every push; the author's launch steps follow the merge.
+
+**Success:** a sit recorded in desktop Chrome and in Android Chrome saves, survives a closed tab mid-sit by recovering on the next visit, and exports a file `pulse import` reads. A simulated sit plays through both scenes, its bell, reveal and note, in headless Chrome, and leaves nothing behind.
+
+## 2. Decisions
+
+- **One stage,** launch at the end (both scenes come from the core as drawings, so there is no clean seam between them).
+- **A simulated strap for visitors:** offered next to "Connect the strap"; its sits are never kept.
+- **Setup (option C, "your last sit, again"):** one line with the last choices and one button; "change" opens all the choices; a very first sit shows them open.
+- **During the sit:** Esc only leaves fullscreen; any key or tap shows the time and "end the sit" for three seconds, and ending takes that second step; phones are told once to keep the page open.
+
+## 3. A live sit in the core
+
+The CLI's sit loop mixes pure decisions with input and output. The pure part moves into the core as `pulse_core::live::LiveSit`, so the browser drives exactly the CLI's sit and Rust tests can play whole sits with the simulator.
+
+- **It takes** a setup (sit id, practice, planned minutes, scene, whether the strap has PMD, who recorded it, the device) and then, one at a time, the engine's inputs (`Input`: heart-rate, PMD control and PMD data bytes, disconnected, reconnected, enter, quit, tick), each with the monotonic time in seconds and the local wall-clock time as RFC 3339.
+- **It answers** with what to do: PMD commands to send; journal lines to keep, in the CLI's JSON-lines journal format (a header, then entries); the opening and closing bells; that the sit has ended (with its end time, and whether it ended early); and log lines.
+- **It keeps** the engine's phase and elapsed time, the analyzer and the scene state, feeding them as `src/sit.rs` does: heart-rate and accelerometer entries through the analyzer into the scene, a disconnection into the scene, bells into the scene, each raw beat into the scene.
+- **It draws** the current frame (`SceneState::frame`) and, once the sit is assembled, its reveal (`SceneState::reveal`).
+- The CLI keeps its own loop for now; it can move onto `LiveSit` later.
+
+pulse-wasm gains:
+
+- **`LiveSit`** as a class, with the same calls.
+- **`Simulator`** as a class: seeded, `advance(until)` gives the packets due by then, `answer(command)` gives the control-point response, as `src/simulated.rs` uses it.
+- **`assembleJournal(text, endedAt, note)`**: a finished or unfinished journal becomes a session file, with the CLI's `parse_journal` and `assemble`. With no `endedAt`, the end is the last entry's time, as the CLI's recovery does.
+- **Frames as strokes:** a drawing becomes a list of strokes, each `{ d, width, alpha, fill }` with `d` the SVG path data `svg::shapes` already makes (wobble included), so the canvas and the SVG seals draw identical marks.
+
+## 4. The page's parts
+
+- **The strap.** One interface for the sit: its name, firmware and whether it has PMD; a stream of packets (heart rate, PMD control, PMD data); sending a command; disconnected and reconnected; closing.
+  - **Real:** Web Bluetooth. `requestDevice` filters for the heart-rate service and asks for the PMD service and Device Information as optional; heart-rate notifications from `0x2A37`; PMD control indications and data notifications; commands written with a response; the firmware read from `0x2A26` when present. A strap without PMD records heartbeats only.
+  - **Simulated:** the core's simulator, advanced every 100 ms against the clock, as `pulse sit --simulate` does.
+- **The painter.** Frames are drawn on a canvas sized to the screen and its pixel ratio, in the dark paper and the practice's ink, as the CLI's sit screen is. Strokes become `Path2D`s. The seal so far only changes once per breath, so it is drawn once and kept until it changes; only the corona's lines are redrawn each animation frame. Darkroom's faint dot glows with each beat, as in the CLI (on by default). Under `prefers-reduced-motion`, the scene uses the core's reduced motion, as the CLI does.
+- **The bell.** The CLI's bowl: the same five partials, decays and attack, made with Web Audio oscillators and gains. The audio is unlocked by the click on Begin. "none" rings nothing. The heart bell stays in Stage 5.
+- **Journals.** The database's version 2 adds a `journals` store. A sit's lines are kept in chunks, flushed every two seconds (the CLI's `FLUSH_EVERY_SECS`), each chunk its own record, so nothing written is rewritten. At the end the chunks become one text, `assembleJournal` makes the session file, the shelf keeps it, and only then is the journal deleted.
+- **The clock.** The sit advances its clock on every packet (about once a second) as well as on a 50 ms timer (the CLI's `TICK`), so a timed sit's closing bell stays on time when the browser slows the timers of a hidden tab.
+
+## 5. The pages and the flow
+
+### Where a sit begins
+
+- **Home page:** "Begin a sit", above the practice seals.
+- **First visit:** "Begin a sit" beside "Import sits", and under them "Recording needs a Polar H10 and Chrome or Edge."
+- Both appear only with the browser store. `pulse open` shows neither: its sits are recorded by `pulse sit`, and a sit recorded on its page would have nowhere to go.
+
+### Begin a sit (`#/begin`)
+
+- **The line:** "zazen · 20 min", then "corona · bowl · change", then **Connect the strap**, then "or try it with a simulated strap".
+- **"change"** opens four rows: practice (breath, zazen, metta, body scan, open awareness, and "other…", which takes a name, kept among your practices from then on); length (open, 10, 20, 30, 45, 60, "other…" in minutes); scene (corona, darkroom); bell (bowl, none). A very first sit shows the rows open.
+- **Remembered** in this browser: the last practice, length, scene and bell, and your own practices. A simulated sit never changes them.
+- **The hint:** "Wet the strap's electrodes and put it on first; it wakes on skin contact. Close Polar Beat or a watch that may be holding it."
+- **A browser without Web Bluetooth:** "Recording needs Chrome or Edge on a computer or Android, and a Polar H10. Everything else works here, and so does a simulated sit." Connect is gone; the simulated strap stays.
+- **Bluetooth off or missing** (the browser reports it unavailable): "Bluetooth is off or missing on this device." instead of the picker.
+
+### The sit (`#/sitting`)
+
+1. **Connect.** The browser's picker opens on the click. Cancelling it returns to Begin a sit without a word.
+2. **Listening:** the faint boundary and "listening for your heart…"; after 15 seconds without contact, "no skin contact yet. wet the strap's electrodes and wait a moment." Then "waking the strap's sensors…". If they don't start: "the strap didn't start breath sensing." (or ECG, or both), with **Continue** and **Stop**.
+3. **Arrival:** "zazen · 20 min" (with " · heartbeats only", " · no breath sensing" or " · no ECG" as in the CLI) and **Begin**, or Enter. On a touch screen, a line: "Keep this page open; the screen will stay on." A simulated sit adds " · simulated".
+4. **Begin** rings the opening bell, enters fullscreen and takes a screen wake lock, taken again if the page becomes visible again.
+5. **Sitting:** the scene only. Any key or tap shows, in a corner, the elapsed time and "end the sit" for three seconds, fading in and out in place. Ending takes clicking "end the sit", or Enter while it shows. Esc leaves fullscreen (the browser's own) and the sit carries on.
+6. **The end:** the timer's closing bell, or "end the sit" (recorded as ended early). The scene plays its reveal; a key or tap skips to its end. Fullscreen and the wake lock end.
+7. **The note:** the seal, its caption, and "A word about this sit?" with a text field; Enter saves, Esc saves without a note.
+8. **Saved:** the new sit's own page.
+
+**A simulated sit** runs the same flow, writes no journal, and ends after its reveal with "This was a simulated sit; it isn't kept.", **seal as PNG**, and **Begin a sit**.
+
+**What a sit records:** `recordedBy` is `"pulse 0.1.0 (web)"`; the device comes from the strap's advertised name and firmware, as the CLI makes it; the scene is the chosen one.
+
+## 6. Keeping a sit safe
+
+- **Disconnects:** the scene keeps moving gently and pulse reconnects in the background, trying after 1, 2, 4 and 8 seconds and then every 10 seconds until it connects or the sit ends; the engine records the events and restarts the PMD streams, as in the CLI. Lost contact is recorded the same way. Nothing appears on screen.
+- **A hidden page:** recording and journaling continue while the browser keeps the page running; drawing pauses on its own.
+- **Two tabs:** the tab that is sitting holds a Web Lock named for the sit. A journal whose lock is held belongs to a sit in progress and is never offered for recovery.
+- **Recovery:** on the home page, each unfinished journal whose lock is free brings a note above the wall: "An unfinished zazen sit from Thursday 17 December, 6:40 am. Recover it · Discard". Recover assembles it (ending at its last entry), keeps it, and says "Recovered the zazen sit from 6:40 am." Discard deletes the journal; leaving it keeps the note for next time. A journal that can't be read says so, with Discard.
+- **A save that fails** (a full browser): the sit is offered at once as a session-file download, and its journal stays, to recover next time.
+- **Before the sit,** problems are said plainly: no Web Bluetooth, Bluetooth off, a strap that won't connect ("Couldn't connect to Polar H10 A1B2C3D4 (…). Is it on and damp? Close Polar Beat or a watch that may be holding it." with **Try again**), a device without heart rate ("That device doesn't send heart rate."). **During the sit,** nothing appears; problems are recorded and logged to the console. A refused wake lock, fullscreen or sound changes nothing else.
+
+## 7. Errors
+
+| Situation | What happens |
+|---|---|
+| No Web Bluetooth | The note on Begin a sit; the simulated strap stays. |
+| Bluetooth off or missing | "Bluetooth is off or missing on this device." |
+| The picker is cancelled | Back to Begin a sit, without a word. |
+| The strap won't connect | "Couldn't connect to <name> (<reason>). Is it on and damp? Close Polar Beat or a watch that may be holding it." · Try again |
+| A device without heart rate | "That device doesn't send heart rate." |
+| PMD streams don't start | The engine's own step: Continue with what's available, or Stop. |
+| The strap drops or loses contact mid-sit | Recorded; reconnects in the background; nothing on screen. |
+| Wake lock, fullscreen or sound refused | The sit goes on. |
+| The tab closes mid-sit | The journal is offered for recovery on the next visit. |
+| Saving fails | The session file is offered as a download; the journal stays. |
+
+## 8. The launch
+
+- `.github/workflows/pages.yml` runs on every push to `main` as well as by hand.
+- After the merge, the author follows the launch steps under Stage 4b in `IMPLEMENTATION_PLAN.md`: create the repository and push, set Pages' source and custom domain, add the DNS record, turn on HTTPS.
+
+## 9. Testing
+
+- **Rust:**
+  - `LiveSit` plays whole simulated sits: the journal lines assemble into a session whose heartbeats and accelerometer frames are those the simulator sent; the opening bell comes at Begin; a timed sit ends on time with the closing bell; "quit" ends early with an `ended-early` event; a disconnect and reconnect are recorded and the scene notes them; frames have strokes; a strap without PMD records heartbeats only.
+  - The WASM classes and functions answer as specified; `assembleJournal` gives the CLI's own session for the same journal, with and without an end time.
+- **Vitest** (the web tests load the real WASM as an inline asset, as they load the zip fixtures):
+  - The Web Bluetooth strap over a fake `navigator.bluetooth`: services, notifications, commands, the firmware, no PMD, a connection failure, cancelling the picker, and reconnecting with its backoff.
+  - The simulated strap against a stepped clock.
+  - The whole sit: a simulated strap through the page's sit code with a stepped clock into `fake-indexeddb`, from listening to saved, matching the journal; ending early; a sit with a closing bell; the clock advanced by packets when timers stall.
+  - Journals and recovery: chunks flushed every two seconds; recovery of an unfinished journal; a locked journal not offered; discard; a failed save keeping the journal and offering the file.
+  - The setup line and its rows, what is remembered, the unsupported note; the corner's time and "end the sit"; Enter and Esc; the painter's strokes on a recording 2D context; the bell's oscillators on a fake audio context.
+- **By eye in headless Chrome against the built site:** a one-minute simulated sit with each scene, from Begin a sit to the reveal and the end, keys and taps, ending early; the unsupported note (with Web Bluetooth removed); recovery of an unfinished journal placed in IndexedDB by hand (a simulated sit's journal lines, since simulated sits write none).
+- **By the author with the real H10:** desktop Chrome and Android Chrome: connect, a timed sit, a disconnect (strap off and on), ending early, a closed tab and its recovery, exporting and `pulse import`.
+
+**Review focus:** a strap that drops and comes back; a hidden or backgrounded tab; two tabs at once; a full browser at the end of a sit; Android Chrome's screen and wake lock.
+
+## 10. Not in 4b
+
+- Wet paper, Lantern and Night sky; the heart bell; replay (Stage 5).
+- Remembering a strap between sits without the picker (the browser's picker opens each time).
+- Moving the CLI onto `LiveSit`.
+- Working offline or installing as an app.

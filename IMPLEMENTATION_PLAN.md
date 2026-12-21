@@ -63,7 +63,8 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Goal**: Recording in the browser: Web Bluetooth transport, the shared sit engine through WASM, journals in IndexedDB and crash recovery, unsupported-browser note, fullscreen and wake lock, scenes on canvas, Web Audio bell, "Begin a sit" on the first visit. pulse.pilgrimapp.org goes live on GitHub Pages.
 **Success Criteria**: A sit recorded in desktop Chrome and Android Chrome saves, survives a tab crash, and exports a file the CLI reads.
 **Tests**: Fake Web Bluetooth device replaying captured or simulated packets; journals and recovery in Vitest; cross-compatibility with CLI files.
-**Status**: Not Started
+**Spec**: `docs/superpowers/specs/2026-12-20-pulse-stage-4b-record-design.md`
+**Status**: In Progress (spec written)
 **Launch** (by the author, once 4b is done):
 1. Create `walktalkmeditate/pilgrim-pulse` on GitHub and push `main`.
 2. In the repository's Settings → Pages, set the source to GitHub Actions and the custom domain to `pulse.pilgrimapp.org`.
