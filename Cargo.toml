@@ -11,6 +11,9 @@ description = "Record a Polar H10 while you meditate and turn each sit into art 
 repository = "https://github.com/walktalkmeditate/pulse"
 keywords = ["meditation", "heart-rate", "hrv", "polar", "cli"]
 categories = ["command-line-utilities"]
+# The built dashboard (web/dist) ships in the package, so `cargo install` gives
+# a whole `pulse open`; the web app's sources and the tests stay out.
+include = ["/src/**", "/build.rs", "/README.md", "/LICENSE", "/web/dist/**"]
 
 [features]
 default = ["audio"]
