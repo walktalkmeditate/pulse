@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { cantKeep, cantStart, chooseStore } from './start';
+import { cantKeep, cantStart, chooseStore, servedByPulseOpen } from './start';
 import type { SessionStore } from './store';
 
 describe('a dashboard that could not start', () => {
@@ -39,18 +39,53 @@ describe('a browser that won’t keep sits', () => {
 });
 
 describe('the store the page uses', () => {
-  it('is pulse open’s folder when the page has its key, and this browser’s storage otherwise', async () => {
+  const kept = { kind: 'browser' } as SessionStore;
+
+  it('is pulse open’s folder wherever pulse open serves the page, with its key or without', async () => {
     // #given
-    const kept = { kind: 'browser' } as SessionStore;
+    const servedHere = async () => true;
+    const browser = async () => kept;
+    // #when
+    const stores = [await chooseStore('key', servedHere, browser), await chooseStore(null, servedHere, browser)];
+    // #then
+    expect(stores.map((store) => store.kind)).toEqual(['folder', 'folder']);
+  });
+
+  it('is this browser’s storage anywhere else, even when the address carries a key', async () => {
+    // #given
+    const elsewhere = async () => false;
     let opened = 0;
     const browser = async () => {
       opened += 1;
       return kept;
     };
     // #when
-    const stores = [await chooseStore('key', browser), await chooseStore(null, browser)];
+    const stores = [await chooseStore(null, elsewhere, browser), await chooseStore('stray', elsewhere, browser)];
     // #then
-    expect(stores.map((store) => store.kind)).toEqual(['folder', 'browser']);
-    expect([stores[1] === kept, opened]).toEqual([true, 1]);
+    expect([stores[0] === kept, stores[1] === kept, opened]).toEqual([true, true, 2]);
+  });
+});
+
+describe('telling whether pulse open serves the page', () => {
+  it('is pulse open when its API asks for the key', async () => {
+    // #given
+    const answers = [401, 404, 200];
+    // #when
+    const served = await Promise.all(
+      answers.map((status) => servedByPulseOpen((async () => new Response('', { status })) as typeof fetch)),
+    );
+    // #then
+    expect(served).toEqual([true, false, false]);
+  });
+
+  it('isn’t pulse open when nothing answers', async () => {
+    // #given
+    const offline = (async () => {
+      throw new TypeError('Failed to fetch');
+    }) as typeof fetch;
+    // #when
+    const served = await servedByPulseOpen(offline);
+    // #then
+    expect(served).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { legendText, metaLine, sitPage } from './sit';
-import { cantKeep, cantStart, chooseStore } from './start';
+import { cantKeep, cantStart, chooseStore, servedByPulseOpen } from './start';
 import type { Stretch } from './stretch';
 import type { SessionStore } from './store';
 import { chosenTheme, otherTheme, PAPER, TEXT, type Theme, THEME_KEY } from './theme';
@@ -77,17 +77,22 @@ interface OpenedSit {
 let kind: SessionStore['kind'] = 'browser';
 
 async function boot(): Promise<void> {
-  const { token, route } = captureToken(location.hash, localStorage);
+  const { token, route } = captureToken(location.hash, () => localStorage);
   if (token) kind = 'folder';
   if (location.hash !== route) history.replaceState(null, '', route);
   await loadCore();
   let store: SessionStore;
   try {
-    store = await chooseStore(token, () => BrowserStore.open(indexedDB, { readSit, analysisVersion }));
+    store = await chooseStore(
+      token,
+      () => servedByPulseOpen(),
+      () => BrowserStore.open(indexedDB, { readSit, analysisVersion }),
+    );
   } catch (err) {
     cantKeep(document.getElementById('app')!, err);
     return;
   }
+  kind = store.kind;
   const system = matchMedia('(prefers-color-scheme: dark)');
   const saved = readPref(document.cookie, HEMISPHERE_KEY);
   const page: Page = {

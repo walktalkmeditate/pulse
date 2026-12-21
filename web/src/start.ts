@@ -1,9 +1,29 @@
 import { el, prose } from './dom';
 import { FolderStore, type SessionStore } from './store';
 
-/** `pulse open`'s folder when the page has its key; otherwise this browser's own storage. */
-export async function chooseStore(token: string | null, browser: () => Promise<SessionStore>): Promise<SessionStore> {
-  return token ? new FolderStore(token) : browser();
+const SITS_API = '/api/sits';
+const UNAUTHORIZED = 401;
+
+/**
+ * `pulse open`'s folder wherever pulse open serves the page, with its key or
+ * without (then the page says the key no longer works); this browser's own
+ * storage anywhere else, whatever the address carries.
+ */
+export async function chooseStore(
+  token: string | null,
+  servedByPulseOpen: () => Promise<boolean>,
+  browser: () => Promise<SessionStore>,
+): Promise<SessionStore> {
+  return (await servedByPulseOpen()) ? new FolderStore(token) : browser();
+}
+
+/** Whether pulse open serves this page: only its API answers a call without the key by asking for one. */
+export async function servedByPulseOpen(fetcher: typeof fetch = fetch.bind(globalThis)): Promise<boolean> {
+  try {
+    return (await fetcher(SITS_API)).status === UNAUTHORIZED;
+  } catch {
+    return false;
+  }
 }
 
 /**
