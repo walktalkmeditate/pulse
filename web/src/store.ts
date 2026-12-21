@@ -4,6 +4,7 @@ const EXPORT_NAME = 'pulse-sits.zip';
 /** The most pulse open takes in one upload. */
 const UPLOAD_LIMIT = 4 * 1024 ** 3;
 const TOO_LARGE = 'too large to import here (over 4 GB); use pulse import';
+export const GONE = 'That sit isn’t here anymore.';
 
 export interface SessionStore {
   list(): Promise<Listing>;
@@ -83,7 +84,7 @@ export class FolderStore implements SessionStore {
       throw new StoreError('key', "This page's key no longer works. Run `pulse open` again.");
     }
     if (response.status === 404) {
-      throw new StoreError('missing', 'That sit isn’t here anymore.');
+      throw new StoreError('missing', GONE);
     }
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
