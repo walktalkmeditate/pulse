@@ -46,7 +46,7 @@ pulse-wasm gains:
   - **Simulated:** the core's simulator, advanced every 100 ms against the clock, as `pulse sit --simulate` does.
 - **The painter.** Frames are drawn on a canvas sized to the screen and its pixel ratio, in the dark paper and the practice's ink, as the CLI's sit screen is. Strokes become `Path2D`s; a band becomes a radial gradient. Frames are drawn at up to 30 a second: a mid-sit Corona frame (about 200 strokes) costs about 2 ms in the core, so the whole frame is redrawn each time; the seal so far keeps growing through its open in-breath, so nothing is cached. Darkroom's faint dot glows with each beat, as in the CLI (on by default). Under `prefers-reduced-motion`, the scene uses the core's reduced motion, as the CLI does.
 - **The bell.** The CLI's bowl: the same five partials, decays and attack, made with Web Audio oscillators and gains. The audio is unlocked by the click on Begin. "none" rings nothing. The heart bell stays in Stage 5.
-- **Journals.** The database's version 2 adds a `journals` store. A sit's lines are kept in chunks, flushed every two seconds (the CLI's `FLUSH_EVERY_SECS`), each chunk its own record, so nothing written is rewritten. At the end the chunks become one text, `assembleJournal` makes the session file, the shelf keeps it, and only then is the journal deleted.
+- **Journals.** The database's version 2 adds a `journals` store. A sit's lines are kept in chunks, flushed every two seconds (the CLI's `FLUSH_EVERY_SECS`), each chunk its own record, so nothing written is rewritten; lines the browser refuses are kept with the next flush. At the end the chunks become one text, `assembleJournal` makes the session file, the shelf keeps it, and only then is the journal deleted.
 - **The clock.** The sit advances its clock on every packet (about once a second) as well as on a 50 ms timer (the CLI's `TICK`), so a timed sit's closing bell stays on time when the browser slows the timers of a hidden tab.
 
 ## 5. The pages and the flow
@@ -68,7 +68,7 @@ pulse-wasm gains:
 
 ### The sit (on `#/begin`, so a reload or a reopened tab comes back to Begin a sit)
 
-1. **Connect.** The browser's picker opens on the click. Cancelling it returns to Begin a sit without a word.
+1. **Connect.** The browser's picker opens on the click. Cancelling it returns to Begin a sit without a word. While the strap connects, Begin a sit says "Connecting to the strap…" and both ways in wait; only one sit runs at a time.
 2. **Listening:** the faint boundary and "listening for your heart…"; after 15 seconds without contact, "no skin contact yet. wet the strap's electrodes and wait a moment." Then "waking the strap's sensors…". If they don't start: "the strap didn't start breath sensing." (or ECG, or both), with **Continue** and **Stop**.
 3. **Arrival:** "zazen · 20 min" (with " · heartbeats only", " · no breath sensing" or " · no ECG" as in the CLI) and **Begin**, or Enter. On a touch screen, a line: "Keep this page open; the screen will stay on." A simulated sit adds " · simulated".
 4. **Begin** rings the opening bell, enters fullscreen and takes a screen wake lock, taken again if the page becomes visible again.
@@ -83,11 +83,11 @@ pulse-wasm gains:
 
 ## 6. Keeping a sit safe
 
-- **Disconnects:** the scene keeps moving gently and pulse reconnects in the background, trying after 1, 2, 4 and 8 seconds and then every 10 seconds until it connects or the sit ends; the engine records the events and restarts the PMD streams, as in the CLI. Lost contact is recorded the same way. Nothing appears on screen.
+- **Disconnects:** the scene keeps moving gently and pulse reconnects in the background (one reconnect at a time, each packet heard once), trying after 1, 2, 4 and 8 seconds and then every 10 seconds until it connects or the sit ends; the engine records the events and restarts the PMD streams, as in the CLI. Lost contact is recorded the same way. Nothing appears on screen.
 - **A hidden page:** recording and journaling continue while the browser keeps the page running; drawing pauses on its own.
 - **Two tabs:** the tab that is sitting holds a Web Lock named for the sit. A journal whose lock is held belongs to a sit in progress and is never offered for recovery.
 - **Recovery:** on the home page and on Begin a sit (where a tab reopened after a crash comes back), each unfinished journal whose lock is free brings a note at the top: "An unfinished zazen sit from Thursday 17 December, 6:40 am. Recover it · Discard". Recover assembles it (ending at its last entry), keeps it, and says "Recovered the zazen sit from 6:40 am." Discard deletes the journal; leaving it keeps the note for next time. A journal that can't be read says so, with Discard.
-- **A save that fails** (a full browser): the sit is offered at once as a session-file download, and its journal stays, to recover next time.
+- **A save that fails** (a full browser): the sit is offered at once as a session-file download, and its journal stays, to recover next time. If the journal couldn't keep every line either, the page says to import the downloaded file instead, and the short journal goes, so it can't come back as a shorter copy of the same sit.
 - **Before the sit,** problems are said plainly: no Web Bluetooth, Bluetooth off, a strap that won't connect, or connects and won't start sending ("Couldn't connect to Polar H10 A1B2C3D4 (…). Is it on and damp? Close Polar Beat or a watch that may be holding it." with **Try again**, back on Begin a sit with the strap let go), a device without heart rate ("That device doesn't send heart rate."). **During the sit,** nothing appears; problems are recorded and logged to the console. A refused wake lock, fullscreen or sound changes nothing else.
 
 ## 7. Errors
@@ -103,7 +103,7 @@ pulse-wasm gains:
 | The strap drops or loses contact mid-sit | Recorded; reconnects in the background; nothing on screen. |
 | Wake lock, fullscreen or sound refused | The sit goes on. |
 | The tab closes mid-sit | The journal is offered for recovery on the next visit. |
-| Saving fails | The session file is offered as a download; the journal stays. |
+| Saving fails | The session file is offered as a download; the journal stays (or, when it is short, goes, and the page says to import the file). |
 
 ## 8. The launch
 
