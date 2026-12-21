@@ -35,7 +35,7 @@
 
 ## 3. What people install
 
-- **crates.io.** `pilgrim-pulse-core` first, then `pilgrim-pulse`, whose command is `pulse`. `pulse-wasm` stays unpublished (`publish = false`). `pilgrim-pulse` carries the built dashboard, so `cargo install` gives a whole `pulse`, `pulse open` included: an explicit `include` list names its Rust sources, `build.rs`, `README.md`, `LICENSE` and `web/dist/**`, and leaves out the web sources, `node_modules`, the docs and the tests' fixtures. (Today, with no list, the package holds the web sources but not `web/dist`, which git ignores.) The core crate gets its own `include` list of its sources. Whether `cargo publish` needs `--allow-dirty` for the built dashboard is settled while the plan is built, and written into the workflow and the release-day steps.
+- **crates.io.** `pilgrim-pulse-core` first, then `pilgrim-pulse`, whose command is `pulse`. `pulse-wasm` stays unpublished (`publish = false`). `pilgrim-pulse` carries the built dashboard, so `cargo install` gives a whole `pulse`, `pulse open` included: an explicit `include` list names its Rust sources, `build.rs`, `README.md`, `LICENSE` and `web/dist/**`, and leaves out the web sources, `node_modules`, the docs and the tests' fixtures. (Today, with no list, the package holds the web sources but not `web/dist`, which git ignores.) The core crate gets its own `include` list of its sources and the `LICENSE`. Whether `cargo publish` needs `--allow-dirty` for the built dashboard is settled while the plan is built, and written into the workflow and the release-day steps.
 - **`install.sh`** (macOS and Linux) is meditate's script with pulse's names: it finds the latest release (GitHub's "latest" skips drafts and pre-releases), refuses an archive whose checksum doesn't match, installs to `~/.local/bin`, and says when that folder isn't on `PATH`. `PULSE_VERSION=<tag>` installs a chosen release instead.
 - **`install.ps1`** (Windows) does the same into `%LOCALAPPDATA%\Programs\pulse`, with `$env:PULSE_VERSION` for a chosen release.
 - **Homebrew.** `.github/pulse.rb.tpl` becomes `Formula/pulse.rb`: macOS on Apple silicon and Intel, and Linux on x86_64; `desc "Meditation recorder for the Polar H10: every sit leaves a seal"`; `homepage "https://pulse.pilgrimapp.org"`; `license "MIT"`; its test runs `pulse --version`.
@@ -68,15 +68,15 @@ Then the pre-release is deleted; the tag stays.
 
 Once the real-strap checks pass:
 
-1. **The author, once:**
+1. One commit, not pushed yet: the README's install section takes the siblings' order (Homebrew, Cargo, the one-line installers, from source), says Linux needs libdbus and ALSA at run time (desktops have both) and that Windows is built and tested in CI but not yet tried with a strap. It comes first because crates.io keeps a version's README for good and the release archives copy it; the release is tagged on this commit.
+2. **The author, once:**
    - Give `walktalkmeditate/pulse` access to the organization's `HOMEBREW_TAP_TOKEN` (organization Settings → Secrets and variables → Actions → the secret → Repository access), or add the same secret to the repository if it isn't the organization's.
-   - Publish both crates the first time from this machine, logged in to crates.io with a token from the author's account: with the dashboard built, `cargo publish -p pilgrim-pulse-core`, then `cargo publish -p pilgrim-pulse`, exactly as the plan writes them out. (If crates.io by then accepts a Trusted Publisher for a crate that doesn't exist yet, this step is dropped.)
+   - Publish both crates the first time from a clean checkout of that commit, logged in to crates.io with a token from the author's account: with the dashboard built, `cargo publish -p pilgrim-pulse-core`, then `cargo publish -p pilgrim-pulse`, exactly as the plan writes them out. (If crates.io by then accepts a Trusted Publisher for a crate that doesn't exist yet, this step is dropped.)
    - Add a Trusted Publisher on crates.io for each crate: repository `walktalkmeditate/pulse`, workflow `release.yml`, environment `release`.
-2. Tag `v0.1.0` and push it. The workflow builds, makes the release, skips the crates already on crates.io, and pushes the formula.
-3. Check the release page and the formula in the tap; `install.sh` into a scratch home folder; `cargo install --locked pilgrim-pulse` into a scratch folder. The author runs `brew install walktalkmeditate/tap/pulse`, which changes their own machine, if they want it checked too.
-4. Once those checks pass, one commit: the README's install section takes the siblings' order (Homebrew, Cargo, the one-line installers, from source), says Linux needs libdbus and ALSA at run time (desktops have both) and that Windows is built and tested in CI but not yet tried with a strap; `IMPLEMENTATION_PLAN.md` records the release.
+3. Push `main`, then tag `v0.1.0` and push it. The workflow builds, makes the release, skips the crates already on crates.io, and pushes the formula.
+4. Check the release page and the formula in the tap; `install.sh` into a scratch home folder; `cargo install --locked pilgrim-pulse` into a scratch folder. The author runs `brew install walktalkmeditate/tap/pulse`, which changes their own machine, if they want it checked too. `IMPLEMENTATION_PLAN.md` then records the release.
 
-Until release day the README keeps "From source for now", so it never shows an install that doesn't work yet.
+Until release day the README keeps "From source for now", so it never shows an install that doesn't work yet; on release day the new section is pushed with the tag.
 
 **Before the release, this stage also:** creates the repository's `release` environment (through the API), and splits Stage 5 in `IMPLEMENTATION_PLAN.md` into 5a and 5b, with these release-day steps as 5a's launch.
 
