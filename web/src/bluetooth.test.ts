@@ -70,6 +70,8 @@ class FakeDevice extends EventTarget implements DeviceLike {
   failures = 0;
   /** What goes wrong at the next subscriptions, one at a time: a failure, or a drop. */
   trouble: ('fail' | 'drop')[] = [];
+  /** Services whose next lookup fails, as lookups on a busy connection can. */
+  busy: string[] = [];
   current = services(true, true, () => this.subscribing());
   disconnects = 0;
   constructor(
@@ -102,6 +104,11 @@ class FakeDevice extends EventTarget implements DeviceLike {
   };
   server = {
     getPrimaryService: async (uuid: string) => {
+      const busy = this.busy.indexOf(uuid);
+      if (busy >= 0) {
+        this.busy.splice(busy, 1);
+        throw new DOMException('GATT operation failed for unknown reason.', 'NetworkError');
+      }
       const service = this.current.get(uuid);
       if (!service) throw new DOMException(`No service ${uuid}.`, 'NotFoundError');
       return {
@@ -258,6 +265,19 @@ describe('connecting a strap', () => {
     const said = await problem(connectStrap(bluetooth(device), clock));
     // #then
     expect(said).toBe('That device doesn’t send heart rate.');
+  });
+
+  it('says it couldn’t connect, not that there is no heart rate, when looking for it fails', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    device.busy = ['heart_rate'];
+    // #when
+    const said = await problem(connectStrap(bluetooth(device), clock));
+    // #then
+    expect(said).toBe(
+      'Couldn’t connect to Polar H10 A1B2C3D4 (GATT operation failed for unknown reason.). Is it on and damp? Close Polar Beat or a watch that may be holding it.',
+    );
   });
 });
 

@@ -84,7 +84,7 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
     links = await linksOf(server);
   } catch (err) {
     gatt.disconnect();
-    throw err;
+    throw err instanceof StrapProblem ? err : couldntConnect(name, err);
   }
   const firmware = await firmwareOf(server);
   let events: StrapEvents | null = null;
@@ -178,8 +178,9 @@ async function linksOf(server: ServerLike): Promise<Links> {
   let measurement: CharacteristicLike;
   try {
     measurement = await (await server.getPrimaryService(HEART_RATE)).getCharacteristic(MEASUREMENT);
-  } catch {
-    throw new StrapProblem('That device doesn’t send heart rate.');
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'NotFoundError') throw new StrapProblem('That device doesn’t send heart rate.');
+    throw err;
   }
   const listened: [PacketKind, CharacteristicLike][] = [['heartRate', measurement]];
   try {
