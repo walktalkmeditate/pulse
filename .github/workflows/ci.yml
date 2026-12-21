@@ -1,13 +1,17 @@
 name: ci
 
-# Every push runs it, on any branch, so a branch is checked (on Windows too)
-# before it merges.
+# Every push to a branch runs it, so a branch is checked (on Windows too)
+# before it merges. Tags don't: the release workflow builds them, and needs
+# the macOS runners. A pull request runs it only from a fork, as a branch here
+# has already run it on push.
 on:
   push:
+    branches: ["**"]
   pull_request:
 
 jobs:
   gate:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -23,6 +27,7 @@ jobs:
       - run: shellcheck install.sh scripts/*.sh web/scripts/*.sh
 
   macos:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v6
@@ -32,6 +37,7 @@ jobs:
       - run: cargo test --workspace --locked
 
   windows:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v6
@@ -47,6 +53,7 @@ jobs:
       - run: cargo test --workspace --locked
 
   wasm:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -57,6 +64,7 @@ jobs:
       - run: cargo build --locked -p pilgrim-pulse-core --target wasm32-unknown-unknown
 
   web:
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
