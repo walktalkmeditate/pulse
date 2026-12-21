@@ -2,7 +2,7 @@
 
 Spec: `docs/superpowers/specs/2026-12-16-pilgrim-pulse-design.md`
 
-The spec's six delivery stages are merged into five here: release work joins the scenes stage. Stage 3 is split into 3a, 3b, and 3c, each with its own spec and plan. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
+The spec's six delivery stages are merged into five here: release work joins the scenes stage. Stage 3 is split into 3a, 3b, and 3c, and Stage 4 into 4a and 4b, each with its own spec and plan. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
 
 ## Stage 1: Record
 **Goal**: `pulse devices` remembers a strap. `pulse sit` records a real H10 sit (heartbeats, ECG, accelerometer, events) to a `.pulse.json` file, using the Darkroom screen (a dot beating with your heart), plain bells, crash recovery, and `--raw-log` capture.
@@ -51,10 +51,17 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Plan**: `docs/superpowers/plans/2026-12-17-pulse-stage-3c-export-import.md`
 **Status**: Complete (checked on simulated sits through the CLI and in headless Chrome; a real browser's download and drop, and real sits, still to try)
 
-## Stage 4: Web recording and launch
-**Goal**: Recording in the browser: Web Bluetooth transport, the shared sit engine through WASM, IndexedDB storage and crash recovery, persistent-storage request, unsupported-browser note, fullscreen and wake lock, Darkroom on canvas, Web Audio bell. pulse.pilgrimapp.org goes live on GitHub Pages.
+## Stage 4a: Keep
+**Goal**: The web app keeps sits in the browser: `BrowserStore` over IndexedDB (listing, trash with undo, export and import of zips on the browser's own Deflate), the persistent-storage request and its one-time note, the website's first visit, a "How to read a seal" key on the first visit and every sit page, and the hosted site made ready (content policy, a Pages workflow started by hand, a web CI job, the launch steps).
+**Success Criteria**: `pulse export` → the built site → its export → `pulse import` leaves the same sits, byte for byte. The first visit and the seal key read correctly in light and dark.
+**Tests**: `BrowserStore` over fake-indexeddb; the zip reader and writer against zips from `pulse export`, Finder (`ditto`) and a zip64 tool; `pulse import` of a browser-written zip; the seal key's lines per kind of sit; the round trip in headless Chrome.
+**Spec**: `docs/superpowers/specs/2026-12-20-pulse-stage-4a-keep-design.md`
+**Status**: In Progress (spec written)
+
+## Stage 4b: Record
+**Goal**: Recording in the browser: Web Bluetooth transport, the shared sit engine through WASM, journals in IndexedDB and crash recovery, unsupported-browser note, fullscreen and wake lock, scenes on canvas, Web Audio bell, "Begin a sit" on the first visit. pulse.pilgrimapp.org goes live on GitHub Pages.
 **Success Criteria**: A sit recorded in desktop Chrome and Android Chrome saves, survives a tab crash, and exports a file the CLI reads.
-**Tests**: Fake Web Bluetooth device replaying the Stage 1 fixtures; storage and recovery in Vitest; cross-compatibility with CLI files.
+**Tests**: Fake Web Bluetooth device replaying captured or simulated packets; journals and recovery in Vitest; cross-compatibility with CLI files.
 **Status**: Not Started
 
 ## Stage 5: Scenes and release
