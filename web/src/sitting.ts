@@ -96,9 +96,13 @@ export class Sit {
     return this.deps.core.reveal(seal, t, reduced);
   }
 
-  /** Resolves once every journal line so far is kept, as it must be before the journal is let go. */
-  journalKept(): Promise<void> {
-    return this.journaled;
+  /**
+   * Settles once the last journal flush has, as it must before the journal is
+   * let go: whether every line is in the journal (always, for a sit without one).
+   */
+  async journalKept(): Promise<boolean> {
+    await this.journaled;
+    return this.deps.journal?.complete ?? true;
   }
 
   /** Frees the core once the page is done with the sit. */

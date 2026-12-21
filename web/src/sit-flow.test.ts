@@ -8,6 +8,7 @@ import type { SitChoices } from './choices';
 import { Journals } from './journal';
 import { type Locks, sitLock } from './locks';
 import { loadRealCore } from './real-core';
+import { journalsWithRoom, type Room } from './roomy-journals';
 import { browserScreen, type FlowDeps, runSit } from './sit-flow';
 import { SteppedClock } from './stepped-clock';
 import { simulatedStrap, type Strap } from './strap';
@@ -32,10 +33,10 @@ function recordedStrap(clock: SteppedClock): Strap {
   return { ...simulatedStrap(simulator(7), clock), simulated: false };
 }
 
-async function flow(keepFails = false) {
+async function flow(keepFails = false, room: Room | null = null) {
   const factory = new IDBFactory();
   const store = await BrowserStore.open(factory, { readSit, analysisVersion });
-  const journals = await Journals.open(factory);
+  const journals = room ? await journalsWithRoom(factory, room) : await Journals.open(factory);
   const clock = new SteppedClock();
   const held = locks();
   const went: string[] = [];
@@ -143,6 +144,22 @@ describe('a sit from strap to keeping', () => {
     await settle();
     // #then
     expect([went, held.now.size]).toEqual([['#/begin'], 0]);
+  });
+
+  it('says to import the downloaded sit when the browser could keep neither it nor all its journal', async () => {
+    // #given
+    const { deps, journals, clock, saved } = await flow(true, { left: 1 });
+    void runSit(recordedStrap(clock), CHOICES, deps);
+    await step(clock, 15, () => document.body.textContent?.includes('Begin') ?? false);
+    click('Begin');
+    await step(clock, 75, () => document.querySelector('input') !== null);
+    // #when
+    writeNote('');
+    await landed();
+    // #then
+    expect(saved).toEqual([expect.stringMatching(/^2026-12-17_0640_zazen\.pulse\.json$/)]);
+    expect(await journals.ids()).toEqual([]);
+    expect(document.body.textContent).toContain('; import that file to keep it.');
   });
 
   it('lets the strap, the lock and the screen go when the strap won’t start, and says why', async () => {

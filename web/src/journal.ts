@@ -70,17 +70,27 @@ export class JournalWriter {
     this.pending.push(line);
   }
 
-  /** Keeps the lines added since the last flush as one chunk; resolves once every chunk so far is kept. */
+  /**
+   * Keeps the lines not kept yet as one chunk, after every chunk before it;
+   * resolves once they are kept. Lines the browser refused stay, to be kept
+   * with the next flush.
+   */
   flush(): Promise<void> {
-    if (this.pending.length > 0) {
-      const chunk: Chunk = { id: this.id, text: this.pending.join('\n') };
-      this.pending = [];
-      this.writing = this.writing.then(() =>
-        transact(this.db, [JOURNALS], 'readwrite', async (tx) => {
-          await requested(tx.objectStore(JOURNALS).add(chunk));
-        }),
-      );
-    }
-    return this.writing;
+    const kept = this.writing.then(async () => {
+      const count = this.pending.length;
+      if (count === 0) return;
+      const chunk: Chunk = { id: this.id, text: this.pending.slice(0, count).join('\n') };
+      await transact(this.db, [JOURNALS], 'readwrite', async (tx) => {
+        await requested(tx.objectStore(JOURNALS).add(chunk));
+      });
+      this.pending.splice(0, count);
+    });
+    this.writing = kept.catch(() => undefined);
+    return kept;
+  }
+
+  /** Whether every line added so far is kept; ask once the last flush has settled. */
+  get complete(): boolean {
+    return this.pending.length === 0;
   }
 }

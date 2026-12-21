@@ -137,9 +137,11 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
         release();
         deps.goTo(kept ? sitHref(kept) : '#/');
       } catch (err) {
-        release();
         deps.saveSession(session, read.name);
-        deps.show(couldntKeep(err, read.name));
+        const whole = await sit.journalKept();
+        if (!whole) await deps.journals.remove(id).catch((gone: unknown) => deps.log(`couldn’t let the journal go: ${gone}`));
+        release();
+        deps.show(couldntKeep(err, read.name, whole));
       }
       resolve();
     });
@@ -148,16 +150,18 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
   });
 }
 
-function couldntKeep(err: unknown, name: string): HTMLElement {
+/**
+ * Says where a sit the browser wouldn't keep went: downloaded, and offered
+ * again from its journal when the journal holds all of it; when it doesn't,
+ * the partial journal has gone, so it can't come back as a shorter copy.
+ */
+function couldntKeep(err: unknown, name: string, journaled: boolean): HTMLElement {
   const reason = err instanceof Error || err instanceof DOMException ? err.message : String(err);
+  const then = journaled ? `, and will be offered again on your next visit.` : `; import that file to keep it.`;
   return el(
     'div',
     { class: 'home' },
-    el(
-      'p',
-      { class: 'notice' },
-      `This browser couldn’t keep the sit (${reason}). It was downloaded as ${name}, and will be offered again on your next visit.`,
-    ),
+    el('p', { class: 'notice' }, `This browser couldn’t keep the sit (${reason}). It was downloaded as ${name}${then}`),
     el('a', { class: 'back', href: '#/' }, '← all sits'),
   );
 }

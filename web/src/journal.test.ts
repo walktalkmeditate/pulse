@@ -6,6 +6,7 @@ import { type Locks, sitLock } from './locks';
 import { journalLines, playSimulatedSit } from './played-sit';
 import { loadRealCore } from './real-core';
 import { recoverSit, unfinishedSits } from './recovery';
+import { journalsWithRoom } from './roomy-journals';
 import { analysisVersion, assembleJournal, readJournal, readSit } from './wasm';
 
 const CORE = { readSit, analysisVersion };
@@ -54,6 +55,24 @@ describe('a sit’s journal', () => {
     await writer.flush();
     // #then
     expect(await journals.text('sit-a')).toBe('{"header":1}\n{"entry":1}\n{"entry":2}');
+  });
+
+  it('keeps the lines a full browser refused with the next flush, in order, once there is room', async () => {
+    // #given
+    const room = { left: 0 };
+    const journals = await journalsWithRoom(new IDBFactory(), room);
+    const writer = journals.writer('played-sit');
+    writer.add('header');
+    const refused = await writer.flush().then(
+      () => 'kept',
+      (err: DOMException) => err.name,
+    );
+    // #when
+    room.left = 10;
+    writer.add('heartbeat');
+    await writer.flush();
+    // #then
+    expect([refused, await journals.text('played-sit'), writer.complete]).toEqual(['QuotaExceededError', 'header\nheartbeat', true]);
   });
 
   it('lists each journal once, and removes only the one asked for', async () => {
