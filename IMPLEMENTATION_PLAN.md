@@ -76,12 +76,12 @@ Everything so far was checked against a simulated strap; the checks that need th
 **Tests**: One version across the crates and the web app (Rust and Vitest); `scripts/check-package.sh` in CI, packaging both crates and checking the dashboard is in; the tests on Windows in CI; the installers through shellcheck and PowerShell's parser; `scripts/render-formula.sh`; the rehearsal.
 **Spec**: `docs/superpowers/specs/2026-12-21-pulse-stage-5a-release-design.md`
 **Plan**: `docs/superpowers/plans/2026-12-21-pulse-stage-5a-release.md`
-**Status**: In Progress
+**Status**: Rehearsed (`v0.1.0-rc.2`, after `v0.1.0-rc.1` found GitHub no longer runs `macos-14`: the workflow, a re-run over the existing release, the installer and the formula; nothing reached crates.io or the tap, and the pre-release was deleted after); ships on release day
 **Release day** (once `docs/real-strap-checks.md` passes):
 1. The author gives `walktalkmeditate/pulse` access to the organization's `HOMEBREW_TAP_TOKEN` (organization Settings → Secrets and variables → Actions → the secret → Repository access), or adds the same secret to the repository.
 2. The author publishes both crates the first time from a clean checkout of the release commit, logged in to crates.io with a token from their account: `(cd web && npm ci && npm run build)`, `sh scripts/check-package.sh`, then `cargo publish -p pilgrim-pulse-core --locked --allow-dirty` and `cargo publish -p pilgrim-pulse --locked --allow-dirty`. (If crates.io by then accepts a Trusted Publisher for a crate that doesn't exist yet, this step is dropped.)
 3. The author adds a Trusted Publisher on crates.io for each crate: repository `walktalkmeditate/pulse`, workflow `release.yml`, environment `release`.
-4. Tag `v0.1.0` and push it. The workflow builds, makes the release, skips the crates already on crates.io, and pushes the formula.
+4. Tag `v0.1.0` with a message (the author's tags are signed: `git tag -m "pulse 0.1.0" v0.1.0`) and push it. The workflow builds, makes the release, skips the crates already on crates.io, and pushes the formula. If GitHub doesn't place a macOS build ("not acquired by Runner"), re-run the failed jobs; nothing publishes until all four builds pass.
 5. Check the release page and the formula in the tap, `install.sh` into a scratch home folder, and `cargo install --locked pilgrim-pulse` into a scratch folder; the author runs `brew install walktalkmeditate/tap/pulse` to check it on their own machine.
 6. One commit: the README's install section takes the siblings' order (Homebrew, Cargo, the one-line installers, from source), says Linux needs libdbus and ALSA at run time and that Windows is built and tested in CI but not yet tried with a strap; this stage's status becomes Complete.
 
