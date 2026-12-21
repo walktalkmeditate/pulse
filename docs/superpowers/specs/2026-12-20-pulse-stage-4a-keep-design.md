@@ -23,7 +23,7 @@ Stage 4 is split in two. 4a, "Keep", lets the web app hold sits in the browser. 
 
 ## 3. Which store
 
-The page uses `FolderStore` when it has a `pulse open` token (from the address, or kept in the origin's storage, as now) and `BrowserStore` otherwise. The website and the Vite dev server never have a token. The page knows which store it has, because the first visit, the persistence request and the empty-wall message differ.
+The page uses `FolderStore` wherever `pulse open` serves it, and `BrowserStore` anywhere else. It tells by one call at boot, `GET /api/sits` without the key, which only `pulse open` answers with 401. Under `pulse open` a page without its key says "This page's key no longer works. Run `pulse open` again.", as in 3b; elsewhere a `#token=` in the address is ignored. A browser that blocks site data still reads the key from the address. The page knows which store it has, because the first visit, the persistence request and the empty-wall message differ.
 
 ## 4. Browser storage
 
@@ -141,18 +141,19 @@ When the store is the browser's and it holds no sits, the home page shows, in th
 One key, built in one place, shown in two:
 
 - **First visit:** "How to read a seal ▾" unfolds every line, each beside a small drawn mark.
-- **Sit page:** "How to read this seal ▾", folded, between the note and "Each ring is five minutes of the sit; choose one to look closer." It lists only the marks that sit has.
+- **Sit page:** "How to read this seal ▾", folded, between the note and "Each ring is five minutes of the sit; choose one to look closer." It lists only the marks that sit's seal draws, read from the seal itself (its strokes, settling line and dots), so it never claims a mark the seal doesn't draw.
 
 | Line | On the first visit | On a sit page |
 |---|---|---|
 | A ring for every five minutes, from the outside in. | always | always, with its own ring length and count: "A ring for every five minutes, from the outside in: nine here." |
-| A dash for every in-breath; the gap after it is the out-breath. | always | when breath was recorded |
-| Heavier rings where your heart beat faster. | always | when breath and heartbeats were recorded |
-| No breath was recorded, so each ring is a solid line, heavier where your heart beat faster. | never | heart but no breath |
-| No heartbeat or breath was recorded, so only the rings’ outlines are drawn. | never | neither heart nor breath |
-| Bold where your heart and breath moved together. | always | when some breaths were in step |
-| A line where your heart settled. | always | when the sit settled |
-| A dot where you moved. | always | when there were movements |
+| A dash for every in-breath; the gap after it is the out-breath. | always | when the seal draws breath dashes |
+| Heavier rings where your heart beat faster. | always | when it draws dashes and heartbeats were recorded |
+| No breath was recorded, so each ring is a solid line, heavier where your heart beat faster. | never | when it draws arcs of the heart |
+| No full breath was recorded, so only the rings’ outlines are drawn. | never | when it draws no marks, though heartbeats were recorded |
+| No heartbeat or full breath was recorded, so only the rings’ outlines are drawn. | never | when it draws no marks, and no heartbeats were recorded |
+| Bold where your heart and breath moved together. | always | when some dashes are bold |
+| A line where your heart settled. | always | when it has a settling line |
+| A dot where you moved. | always | when it has movement dots |
 | The gap is where the hour hand was when you began. The ink is your practice's color. | always | always, naming the practice: "The ink is metta's color." |
 
 Ring length reads as words where it can ("five", "ten", "twenty", "forty"), as the ring sentence already does. The key describes; it never grades.
@@ -182,7 +183,7 @@ Every page, in both the browser and `pulse open`, gains "pulse is not a medical 
 
 | Situation | What happens |
 |---|---|
-| IndexedDB won't open (blocked site data, a browser that refuses it) | "pulse can’t keep sits in this browser (<reason>). It may be blocking sites from storing data: allow it for this site, or try another browser." |
+| IndexedDB won't open (blocked site data, a browser that refuses it), or storage can't be reached at all | "pulse can’t keep sits in this browser (<reason>). It may be blocking sites from storing data: allow it for this site, or try another browser." |
 | The website can't start (its WASM won't load, say) | "pulse couldn't start in this browser (<reason>). Reload the page, or try another browser." `pulse open` keeps its own message, which names the address it printed. |
 | Storage runs out during an import | The sits already added stay; the page names them and says "This browser has no more room for sits."; no half-written sit. |
 | A sit opened by address is gone | "That sit isn't here anymore.", as now. |
