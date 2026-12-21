@@ -133,10 +133,29 @@ describe('the end of a simulated sit', () => {
   it('says it isn’t kept, and offers its seal and another sit', () => {
     // #given
     const done: string[] = [];
-    const screen = simulatedEnd(SVG, { png: () => void done.push('png'), again: () => void done.push('again') });
+    const screen = simulatedEnd(SVG, {
+      png: () => void done.push('png'),
+      again: () => void done.push('again'),
+      home: () => void done.push('home'),
+    });
     // #when
-    for (const button of screen.querySelectorAll('button')) button.click();
+    button(screen, 'seal as PNG').click();
+    button(screen, 'Begin a sit').click();
     // #then
     expect([screen.textContent?.includes('This was a simulated sit; it isn’t kept.'), done]).toEqual([true, ['png', 'again']]);
+  });
+
+  it('offers a way back to all sits', () => {
+    // #given
+    const done: string[] = [];
+    const screen = simulatedEnd(SVG, {
+      png: () => void done.push('png'),
+      again: () => void done.push('again'),
+      home: () => void done.push('home'),
+    });
+    // #when
+    button(screen, '← all sits').click();
+    // #then
+    expect(done).toEqual(['home']);
   });
 });

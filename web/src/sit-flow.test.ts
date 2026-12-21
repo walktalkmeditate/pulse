@@ -134,6 +134,19 @@ describe('a sit from strap to keeping', () => {
     expect([(await store.list()).sits, await journals.ids(), saved, held.now.size]).toEqual([[], [], ['png'], 0]);
   });
 
+  it('goes back to all sits from the end of a simulated sit', async () => {
+    // #given
+    const { deps, clock, went } = await flow();
+    void runSit(simulatedStrap(simulator(7), clock), CHOICES, deps);
+    await step(clock, 15, () => document.body.textContent?.includes('Begin') ?? false);
+    click('Begin');
+    await step(clock, 75, () => document.body.textContent?.includes('isn’t kept') ?? false);
+    // #when
+    click('← all sits');
+    // #then
+    expect(went).toEqual(['#/']);
+  });
+
   it('goes back to Begin a sit when stopped before it begins', async () => {
     // #given
     const { deps, clock, went, held } = await flow();

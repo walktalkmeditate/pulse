@@ -121,7 +121,13 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
 
   if (strap.simulated) {
     sit.release();
-    deps.show(simulatedEnd(deps.sealSvg(read.seal), { png: () => deps.savePng(read.seal), again: () => deps.goTo('#/begin') }));
+    deps.show(
+      simulatedEnd(deps.sealSvg(read.seal), {
+        png: () => deps.savePng(read.seal),
+        again: () => deps.goTo('#/begin'),
+        home: () => deps.goTo('#/'),
+      }),
+    );
     return;
   }
 

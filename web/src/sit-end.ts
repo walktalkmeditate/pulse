@@ -75,17 +75,20 @@ export function noteScreen(sealSvg: string, caption: string, done: (note: string
   );
 }
 
-/** How a simulated sit ends: not kept, with its seal to keep as a picture, and another sit. */
-export function simulatedEnd(sealSvg: string, actions: { png(): void; again(): void }): HTMLElement {
+/** How a simulated sit ends: not kept, with its seal to keep as a picture, another sit, and the way back to all sits. */
+export function simulatedEnd(sealSvg: string, actions: { png(): void; again(): void; home(): void }): HTMLElement {
   const png = el('button', { class: 'link', type: 'button' }, 'seal as PNG');
   png.addEventListener('click', actions.png);
   const again = el('button', { class: 'begin', type: 'button' }, 'Begin a sit');
   again.addEventListener('click', actions.again);
+  const home = el('button', { class: 'link', type: 'button' }, '← all sits');
+  home.addEventListener('click', actions.home);
   return el(
     'div',
     { class: 'sit-screen sit-end' },
     picture(sealSvg, 'end-seal'),
     el('p', {}, 'This was a simulated sit; it isn’t kept.'),
     el('p', { class: 'actions' }, png, ' ', again),
+    el('p', {}, home),
   );
 }
