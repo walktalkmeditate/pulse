@@ -8,6 +8,7 @@ import { BrowserStore } from './browser-store';
 import { colophon } from './colophon';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
+import { firstVisit } from './first-visit';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { prefCookie, readPref } from './prefs';
 import { exposureSeals, type Practice, practicePage, practiceRow, practices } from './practices';
@@ -28,6 +29,7 @@ import {
   analysisVersion,
   braidPicture,
   cloudPicture,
+  exampleSeal,
   hankoPicture,
   inkOf,
   inkScrollPicture,
@@ -183,13 +185,18 @@ async function render(page: Page): Promise<void> {
 }
 
 function home(page: Page, listing: Listing): { element: HTMLElement; paint: () => void } {
+  const problems = couldntImport(page.importProblems);
+  if (page.store.kind === 'browser' && listing.sits.length === 0 && listing.problems.length === 0) {
+    page.importProblems = [];
+    const welcome = firstVisit(sealPicture(exampleSeal(), page.theme), (files) => void importInto(page, files));
+    return { element: el('div', { class: 'home' }, problems, welcome), paint: () => {} };
+  }
   const row = practiceRow(practices(listing), (practice) => practiceCanvas(page, practice, ROW_SEAL_PX));
   const wall = wallPage(listing, {
     theme: page.theme,
     hemisphere: page.hemisphere,
     draw: (sit, theme) => sealPicture(sit.seal, theme),
   });
-  const problems = couldntImport(page.importProblems);
   page.importProblems = [];
   const controls = transferControls(
     () => void exportAll(page.store, saveFile, progress),

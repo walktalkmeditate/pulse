@@ -103,6 +103,11 @@ export function acceptDrops(target: EventTarget, onDrop: (files: File[], folders
 export function transferControls(onExport: () => void, onImport: (files: File[]) => void): HTMLElement {
   const exportButton = el('button', { class: 'link', type: 'button' }, 'export all sits');
   exportButton.addEventListener('click', onExport);
+  return el('p', { class: 'transfer' }, exportButton, ' · ', ...importButton('import sits', 'link', onImport));
+}
+
+/** A button that opens a picker for zips and session files, several at once, and the picker. */
+export function importButton(label: string, className: string, onImport: (files: File[]) => void): HTMLElement[] {
   const picker = el('input', { type: 'file', accept: ACCEPT, hidden: '' });
   picker.multiple = true;
   picker.addEventListener('change', () => {
@@ -110,7 +115,7 @@ export function transferControls(onExport: () => void, onImport: (files: File[])
     picker.value = '';
     if (files.length > 0) onImport(files);
   });
-  const importButton = el('button', { class: 'link', type: 'button' }, 'import sits');
-  importButton.addEventListener('click', () => picker.click());
-  return el('p', { class: 'transfer' }, exportButton, ' · ', importButton, picker);
+  const button = el('button', { class: className, type: 'button' }, label);
+  button.addEventListener('click', () => picker.click());
+  return [button, picker];
 }
