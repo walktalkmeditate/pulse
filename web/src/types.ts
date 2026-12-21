@@ -24,7 +24,19 @@ export interface Caption {
 export interface Seal {
   practice: string;
   caption: Caption;
+  ringSecs: number;
   startAngle: number;
+  marks: SealMark[];
+  settling: number | null;
+  movements: number[];
+}
+
+/** One stroke the seal draws on a ring: a breath's dash, bold when in step, or an arc of the heart. */
+export interface SealMark {
+  ring: number;
+  start: number;
+  end: number;
+  stroke: 'breath' | 'inStep' | 'heart';
 }
 
 export interface Row {

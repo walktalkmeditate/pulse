@@ -7,6 +7,7 @@ const SIT: Marks = {
   ringSecs: 300,
   rings: 9,
   breath: true,
+  solid: false,
   heart: true,
   inStep: true,
   settled: true,
@@ -75,7 +76,7 @@ describe('the seal key', () => {
 
   it('says a seal without breath is drawn in solid rings of the heart', () => {
     // #given
-    const heartOnly = { ...SIT, breath: false, inStep: false };
+    const heartOnly = { ...SIT, breath: false, solid: true, inStep: false };
     // #when
     const lines = texts(heartOnly);
     // #then
@@ -97,24 +98,26 @@ describe('the seal key', () => {
     ]);
   });
 
-  it('says a seal with neither heart nor breath is only outlines', () => {
+  it('says a seal with no marks is only outlines, and why', () => {
     // #given
-    const empty = { ...SIT, breath: false, heart: false, inStep: false, settled: false, moved: false };
+    const empty = { ...SIT, breath: false, solid: false, heart: false, inStep: false, settled: false, moved: false };
+    const heartButNoFullBreath = { ...empty, heart: true };
     // #when
-    const lines = texts(empty);
+    const lines = [texts(empty)[1], texts(heartButNoFullBreath)[1]];
     // #then
-    expect(lines.slice(1)).toEqual([
-      'No heartbeat or breath was recorded, so only the rings’ outlines are drawn.',
-      'The gap is where the hour hand was when you began. The ink is metta’s color.',
+    expect(lines).toEqual([
+      'No heartbeat or full breath was recorded, so only the rings’ outlines are drawn.',
+      'No full breath was recorded, so only the rings’ outlines are drawn.',
     ]);
   });
 
-  it('reads the marks from an opened sit', () => {
+  it('reads the marks from the seal it describes', () => {
     // #given
     const opened = {
       summary: { practice: 'zazen' },
       rings: [{}, {}, {}, {}],
-      reading: { ringSecs: 300, breaths: [{}], beats: [{}], inStep: [], settling: null, movements: [[3, 4]] },
+      seal: { ringSecs: 300, marks: [{ stroke: 'breath' }, { stroke: 'inStep' }], settling: null, movements: [42] },
+      reading: { beats: [{}] },
     } as unknown as Opened;
     // #when
     const marks = marksOf(opened);
@@ -123,12 +126,31 @@ describe('the seal key', () => {
       ringSecs: 300,
       rings: 4,
       breath: true,
+      solid: false,
       heart: true,
-      inStep: false,
+      inStep: true,
       settled: false,
       moved: true,
       practice: 'zazen',
     });
+  });
+
+  it('claims no mark the seal doesn’t draw, as for a sit stopped before its first full breath', () => {
+    // #given
+    const opened = {
+      summary: { practice: 'zazen' },
+      rings: [{}],
+      seal: { ringSecs: 300, marks: [], settling: null, movements: [] },
+      reading: { ringSecs: 300, breaths: [{}], beats: [{}], inStep: [[1, 2]], settling: 5, movements: [[3, 4]] },
+    } as unknown as Opened;
+    // #when
+    const lines = keyLines(marksOf(opened)).map((line) => line.text);
+    // #then
+    expect(lines).toEqual([
+      'A ring for every five minutes, from the outside in: one here.',
+      'No full breath was recorded, so only the rings’ outlines are drawn.',
+      'The gap is where the hour hand was when you began. The ink is zazen’s color.',
+    ]);
   });
 
   it('folds the lines away under its title, each beside its mark', () => {

@@ -32,7 +32,15 @@ function opened(note: string | null): Opened {
   return {
     summary: { startedAt: '2026-12-17T06:40:00+09:00', practice: MARKUP, durationSecs: 1200 },
     rows: [{ label: 'movement', value: '<i>1 moment</i>', explanation: '' }],
-    seal: { practice: 'zazen', startAngle: 0, caption: { minutes: 20, practice: 'zazen', startedAt: '', note } },
+    seal: {
+      practice: 'zazen',
+      startAngle: 0,
+      caption: { minutes: 20, practice: 'zazen', startedAt: '', note },
+      ringSecs: 600,
+      marks: [],
+      settling: null,
+      movements: [],
+    },
     legend: { radius: 0.494, start: 0, sweep: 6 },
     rings: [{ radius: 0.392, reach: 0.02, from: 0, to: 600 }],
     reading: {

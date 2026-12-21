@@ -35,7 +35,15 @@ export class FakeCore implements Core {
         breathRate: 'tooShort',
         rmssdMs: 'tooShort',
       },
-      seal: { practice, caption: { minutes: 10, practice, startedAt, note: null }, startAngle: 0 },
+      seal: {
+        practice,
+        caption: { minutes: 10, practice, startedAt, note: null },
+        ringSecs: 300,
+        startAngle: 0,
+        marks: [],
+        settling: null,
+        movements: [],
+      },
       curve: [],
     };
   }

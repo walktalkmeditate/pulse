@@ -7,12 +7,16 @@ const COUNTS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 
 const GLYPH_WIDTH = 18;
 const GLYPH_HEIGHT = 14;
 
-/** What a seal shows, which decides the lines of its key. */
+/** What a seal draws, which decides the lines of its key. */
 export interface Marks {
   ringSecs: number;
   /** How many rings the seal has; none on the first visit, where the key is general. */
   rings: number | null;
+  /** Breath dashes are drawn. */
   breath: boolean;
+  /** Solid arcs of the heart are drawn, as on a seal without breath. */
+  solid: boolean;
+  /** Heartbeats were recorded, which give the rings their weight. */
   heart: boolean;
   inStep: boolean;
   settled: boolean;
@@ -25,6 +29,7 @@ export const EVERY_MARK: Marks = {
   ringSecs: 300,
   rings: null,
   breath: true,
+  solid: false,
   heart: true,
   inStep: true,
   settled: true,
@@ -39,16 +44,19 @@ export interface KeyLine {
   text: string;
 }
 
+/** The marks the sit's seal draws, read from the seal itself so the key never claims one it doesn't. */
 export function marksOf(opened: Opened): Marks {
-  const { reading } = opened;
+  const { seal } = opened;
+  const strokes = new Set(seal.marks.map((mark) => mark.stroke));
   return {
-    ringSecs: reading.ringSecs,
+    ringSecs: seal.ringSecs,
     rings: opened.rings.length,
-    breath: reading.breaths.length > 0,
-    heart: reading.beats.length > 0,
-    inStep: reading.inStep.length > 0,
-    settled: reading.settling !== null,
-    moved: reading.movements.length > 0,
+    breath: strokes.has('breath') || strokes.has('inStep'),
+    solid: strokes.has('heart'),
+    heart: opened.reading.beats.length > 0,
+    inStep: strokes.has('inStep'),
+    settled: seal.settling !== null,
+    moved: seal.movements.length > 0,
     practice: opened.summary.practice,
   };
 }
@@ -62,13 +70,14 @@ export function keyLines(marks: Marks): KeyLine[] {
   if (marks.breath) {
     lines.push({ glyph: 'dash', text: 'A dash for every in-breath; the gap after it is the out-breath.' });
     if (marks.heart) lines.push({ glyph: 'weight', text: 'Heavier rings where your heart beat faster.' });
-  } else if (marks.heart) {
+  } else if (marks.solid) {
     lines.push({
       glyph: 'solid',
       text: 'No breath was recorded, so each ring is a solid line, heavier where your heart beat faster.',
     });
   } else {
-    lines.push({ glyph: 'outline', text: 'No heartbeat or breath was recorded, so only the rings’ outlines are drawn.' });
+    const missing = marks.heart ? 'No full breath was recorded' : 'No heartbeat or full breath was recorded';
+    lines.push({ glyph: 'outline', text: `${missing}, so only the rings’ outlines are drawn.` });
   }
   if (marks.inStep) lines.push({ glyph: 'bold', text: 'Bold where your heart and breath moved together.' });
   if (marks.settled) lines.push({ glyph: 'settle', text: 'A line where your heart settled.' });
