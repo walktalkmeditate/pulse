@@ -1,0 +1,199 @@
+// @vitest-environment jsdom
+import { describe, expect, it } from 'vitest';
+import { type ScreenSit, sitScreen } from './sit-screen';
+import { SteppedClock } from './stepped-clock';
+import type { SitPhase, Stroke } from './types';
+
+const BOTH = { ecg: true, acc: true };
+const STROKES: Stroke[] = [{ d: 'M0 0L1 1', width: 0.01, alpha: 1, fill: null, band: null }];
+
+class FakeSit implements ScreenSit {
+  now: SitPhase = { phase: 'listening', contactHint: false };
+  entered = 0;
+  quit_ = 0;
+  phase(): SitPhase {
+    return this.now;
+  }
+  elapsed(): number | null {
+    return this.now.phase === 'sitting' ? 470 : null;
+  }
+  glow(): number {
+    return 0.75;
+  }
+  frame(): Stroke[] {
+    return STROKES;
+  }
+  enter(): void {
+    this.entered += 1;
+  }
+  quit(): void {
+    this.quit_ += 1;
+  }
+}
+
+function screen(scene: 'corona' | 'darkroom' = 'corona', touch = false) {
+  const clock = new SteppedClock();
+  const sit = new FakeSit();
+  const calls: string[] = [];
+  const drawn: [Stroke[], number | null][] = [];
+  const view = sitScreen({
+    sit,
+    clock,
+    about: { practice: 'zazen', minutes: 20, simulated: false, touch },
+    scene,
+    reduced: false,
+    frames: (draw) => clock.every(33, draw),
+    draw: (_canvas, strokes, glow) => void drawn.push([strokes, glow]),
+    begin: () => void calls.push('begin'),
+    stop: () => void calls.push('stop'),
+  });
+  document.body.replaceChildren(view.element);
+  const step = (secs = 0.05) => clock.advance(secs);
+  const text = (selector: string) => view.element.querySelector(selector)?.textContent ?? null;
+  const press = (key: string) => document.dispatchEvent(new KeyboardEvent('keydown', { key }));
+  const click = (label: string) => {
+    const button = [...view.element.querySelectorAll('button')].find((b) => b.textContent === label);
+    if (!button) throw new Error(`no ${label}`);
+    button.click();
+  };
+  const corner = () => view.element.querySelector<HTMLElement>('.sit-corner');
+  return { view, sit, calls, drawn, step, text, press, click, corner, clock };
+}
+
+describe('the sit screen', () => {
+  it('says what the strap is doing, then names the sit with Begin at arrival', () => {
+    // #given
+    const { sit, step, text, click, calls } = screen();
+    step();
+    const listening = text('.sit-captions');
+    // #when
+    sit.now = { phase: 'arrival', streams: BOTH };
+    step();
+    click('Begin');
+    // #then
+    expect([listening, text('.sit-captions'), calls]).toEqual(['listening for your heart…Stop', 'zazen · 20 minBeginStop', ['begin']]);
+  });
+
+  it('begins on Enter at arrival, and carries on with Enter when a stream didn’t start', () => {
+    // #given
+    const { sit, step, press, calls } = screen();
+    sit.now = { phase: 'streamsUnavailable', available: { ecg: true, acc: false } };
+    step();
+    press('Enter');
+    // #when
+    sit.now = { phase: 'arrival', streams: BOTH };
+    step();
+    press('Enter');
+    // #then
+    expect([sit.entered, calls]).toEqual([1, ['begin']]);
+  });
+
+  it('shows only the scene while sitting', () => {
+    // #given
+    const { sit, step, text, corner, drawn } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    // #when
+    step(0.1);
+    // #then
+    expect([text('.sit-captions'), corner()?.hidden, drawn.at(-1)]).toEqual(['', true, [STROKES, null]]);
+  });
+
+  it('shows the time and "end the sit" for three seconds on a key or a tap', () => {
+    // #given
+    const { sit, step, press, corner, view, text } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    // #when
+    press('a');
+    step();
+    const shown = [corner()?.hidden, text('.sit-corner')];
+    step(3.1);
+    const after = corner()?.hidden;
+    view.element.dispatchEvent(new Event('pointerdown'));
+    // #then
+    expect([shown, after, corner()?.hidden]).toEqual([[false, '7:50 · end the sit'], true, false]);
+  });
+
+  it('ends the sit only on a second step: "end the sit", or Enter while it shows', () => {
+    // #given
+    const { sit, step, press, click } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    // #when
+    press('Enter');
+    const afterFirst = sit.quit_;
+    press('Enter');
+    click('end the sit');
+    // #then
+    expect([afterFirst, sit.quit_]).toEqual([0, 2]);
+  });
+
+  it('carries on when Esc leaves fullscreen', () => {
+    // #given
+    const { sit, step, press } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    // #when
+    press('Escape');
+    press('Escape');
+    // #then
+    expect(sit.quit_).toBe(0);
+  });
+
+  it('stops before the sit begins when asked', () => {
+    // #given
+    const { step, click, calls } = screen();
+    step();
+    // #when
+    click('Stop');
+    // #then
+    expect(calls).toEqual(['stop']);
+  });
+
+  it('asks a touch screen to keep the page open at arrival', () => {
+    // #given
+    const { sit, step, text } = screen('corona', true);
+    // #when
+    sit.now = { phase: 'arrival', streams: BOTH };
+    step();
+    // #then
+    expect(text('.sit-captions')).toBe('zazen · 20 minKeep this page open; the screen will stay on.BeginStop');
+  });
+
+  it('glows Darkroom’s dot with the heart while sitting', () => {
+    // #given
+    const { sit, step, drawn } = screen('darkroom');
+    // #when
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step(0.1);
+    // #then
+    expect(drawn.at(-1)).toEqual([STROKES, 0.75]);
+  });
+
+  it('leaves only the scene for the reveal once put away, even with the corner showing', () => {
+    // #given
+    const { view, sit, step, press, corner } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    press('t');
+    // #when
+    view.destroy();
+    // #then
+    expect(corner()?.hidden).toBe(true);
+  });
+
+  it('stops drawing and listening once it is put away', () => {
+    // #given
+    const { view, sit, step, press, drawn } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    const before = drawn.length;
+    // #when
+    view.destroy();
+    step(1);
+    press('Enter');
+    press('Enter');
+    // #then
+    expect([drawn.length, sit.quit_]).toEqual([before, 0]);
+  });
+});

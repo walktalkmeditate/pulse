@@ -1,0 +1,163 @@
+import type { Clock } from './clock';
+import { el } from './dom';
+import { paintDot, paintStrokes, sceneSquare } from './painter';
+import { type About, type Caption, type Choice, captionFor, clockText } from './sit-captions';
+import { PAPER } from './theme';
+import type { SceneName, SitPhase, Stroke } from './types';
+
+const CORNER_MS = 3000;
+const FRAME_MS = 1000 / 30;
+const LABELS: Record<Choice, string> = { begin: 'Begin', continue: 'Continue', stop: 'Stop' };
+
+/** What the screen needs of a sit. */
+export interface ScreenSit {
+  phase(): SitPhase;
+  elapsed(): number | null;
+  glow(): number;
+  frame(reduced: boolean): Stroke[];
+  enter(): void;
+  quit(): void;
+}
+
+export interface ScreenDeps {
+  sit: ScreenSit;
+  clock: Clock;
+  about: About;
+  scene: SceneName;
+  reduced: boolean;
+  /** Calls `draw` for each frame to show, at up to 30 a second, until the returned function is called. */
+  frames: (draw: () => void) => () => void;
+  /** Draws the scene's strokes, and Darkroom's dot at `glow` when there is one. */
+  draw: (canvas: HTMLCanvasElement, strokes: Stroke[], glow: number | null) => void;
+  /** Begins the sit, on a click or a key: the bell, fullscreen and the wake lock, then the sit. */
+  begin: () => void;
+  stop: () => void;
+}
+
+/**
+ * The screen during a sit: the scene fills it; before the sit, what the strap
+ * is doing and Begin. While sitting, a key or a tap shows the time and "end
+ * the sit" for three seconds, and ending takes that second step. Esc is the
+ * browser's, to leave fullscreen.
+ */
+export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): void } {
+  const { sit, clock } = deps;
+  const canvas = el('canvas', { class: 'sit-canvas', 'aria-hidden': 'true' });
+  const captions = el('div', { class: 'sit-captions', role: 'status' });
+  const time = el('span', {});
+  const end = el('button', { class: 'link', type: 'button' }, 'end the sit');
+  end.addEventListener('click', () => sit.quit());
+  const corner = el('div', { class: 'sit-corner' }, time, ' · ', end);
+  corner.hidden = true;
+  const element = el('div', { class: 'sit-screen' }, canvas, captions, corner);
+  let said = '';
+  let hideCorner: (() => void) | null = null;
+
+  const sitting = () => sit.phase().phase === 'sitting';
+  const showTime = () => {
+    time.textContent = clockText(sit.elapsed() ?? 0);
+  };
+  const showCorner = () => {
+    if (!sitting()) return;
+    corner.hidden = false;
+    showTime();
+    hideCorner?.();
+    hideCorner = clock.after(CORNER_MS, () => {
+      corner.hidden = true;
+      hideCorner = null;
+    });
+  };
+  const choose = (choice: Choice) => {
+    if (choice === 'begin') deps.begin();
+    else if (choice === 'continue') sit.enter();
+    else deps.stop();
+  };
+  const say = (caption: Caption) => {
+    const key = JSON.stringify(caption);
+    if (key === said) return;
+    said = key;
+    const buttons = caption.choices.map((choice) => {
+      const node = el('button', { class: choice === 'begin' ? 'begin' : 'link', type: 'button' }, LABELS[choice]);
+      node.addEventListener('click', () => choose(choice));
+      return node;
+    });
+    captions.replaceChildren(
+      ...caption.lines.map((line) => el('p', {}, line)),
+      ...(buttons.length > 0 ? [el('p', { class: 'actions' }, ...buttons)] : []),
+    );
+  };
+  const drawFrame = () => {
+    const phase = sit.phase();
+    say(captionFor(phase, deps.about));
+    if (!corner.hidden) showTime();
+    const glow = deps.scene === 'darkroom' && phase.phase === 'sitting' ? sit.glow() : null;
+    deps.draw(canvas, sit.frame(deps.reduced), glow);
+  };
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') return;
+    const phase = sit.phase().phase;
+    if (event.key === 'Enter') {
+      if (phase === 'arrival') deps.begin();
+      else if (phase === 'streamsUnavailable') sit.enter();
+      else if (phase === 'sitting') {
+        if (corner.hidden) showCorner();
+        else sit.quit();
+      }
+      return;
+    }
+    showCorner();
+  };
+  const onPointer = (event: Event) => {
+    if (event.target instanceof Node && corner.contains(event.target)) return;
+    showCorner();
+  };
+
+  const stopFrames = deps.frames(drawFrame);
+  document.addEventListener('keydown', onKey);
+  element.addEventListener('pointerdown', onPointer);
+  return {
+    element,
+    destroy() {
+      stopFrames();
+      hideCorner?.();
+      corner.hidden = true;
+      document.removeEventListener('keydown', onKey);
+      element.removeEventListener('pointerdown', onPointer);
+    },
+  };
+}
+
+/** Frames from the browser, at most 30 a second; they pause on their own in a hidden tab. */
+export function browserFrames(draw: () => void): () => void {
+  let last = Number.NEGATIVE_INFINITY;
+  let id = requestAnimationFrame(function frame(now) {
+    if (now - last >= FRAME_MS - 1) {
+      last = now;
+      draw();
+    }
+    id = requestAnimationFrame(frame);
+  });
+  return () => cancelAnimationFrame(id);
+}
+
+/** Draws a frame on a canvas sized to its box and the screen's pixels, on the CLI's dark paper. */
+export function canvasDrawer(ink: string): ScreenDeps['draw'] {
+  return (canvas, strokes, glow) => {
+    const context = sizedContext(canvas);
+    if (!context) return;
+    paintStrokes(context, strokes, { ink, paper: PAPER.dark, develop: null });
+    if (glow !== null) paintDot(context, glow, sceneSquare(canvas.width, canvas.height));
+  };
+}
+
+/** The canvas's 2D context, its size kept to its box at the screen's pixel ratio. */
+export function sizedContext(canvas: HTMLCanvasElement): CanvasRenderingContext2D | null {
+  const ratio = window.devicePixelRatio || 1;
+  const width = Math.round(canvas.clientWidth * ratio);
+  const height = Math.round(canvas.clientHeight * ratio);
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+  }
+  return canvas.getContext('2d');
+}

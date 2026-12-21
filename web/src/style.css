@@ -478,6 +478,65 @@ button.chip[aria-pressed='true'] {
   margin: 16px 0 8px;
 }
 
+.sit-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: #12161d;
+  color: #e8e1d5;
+  font-family: var(--ui);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+.sit-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.sit-captions {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6%;
+  padding: 0 16px;
+  text-align: center;
+  color: rgba(232, 225, 213, 0.72);
+  font-size: 14px;
+}
+
+.sit-captions p {
+  margin: 6px 0;
+}
+
+.sit-captions p:first-child {
+  font-family: var(--display);
+  font-size: 22px;
+  color: #e8e1d5;
+}
+
+.sit-captions button.link,
+.sit-corner button.link {
+  color: rgba(232, 225, 213, 0.72);
+}
+
+.sit-captions button.begin {
+  background: #e8e1d5;
+  border-color: #e8e1d5;
+  color: #12161d;
+  margin-right: 12px;
+}
+
+.sit-corner {
+  position: absolute;
+  top: 12px;
+  right: 16px;
+  color: rgba(232, 225, 213, 0.6);
+  font-size: 13px;
+}
+
 .keep-note {
   margin: 16px 0 8px;
   color: var(--quiet);
