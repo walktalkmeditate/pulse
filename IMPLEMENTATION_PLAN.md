@@ -4,6 +4,8 @@ Spec: `docs/superpowers/specs/2026-12-16-pilgrim-pulse-design.md`
 
 The spec's six delivery stages are merged into five here: release work joins the scenes stage. Stage 3 is split into 3a, 3b, and 3c, and Stage 4 into 4a and 4b, each with its own spec and plan. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
 
+Everything so far was checked against a simulated strap; the checks that need the real H10, from every stage, are gathered in `docs/real-strap-checks.md`.
+
 ## Stage 1: Record
 **Goal**: `pulse devices` remembers a strap. `pulse sit` records a real H10 sit (heartbeats, ECG, accelerometer, events) to a `.pulse.json` file, using the Darkroom screen (a dot beating with your heart), plain bells, crash recovery, and `--raw-log` capture.
 **Success Criteria**: A 20-minute sit with the real strap produces a valid session file with all three streams and both bells. Killing the terminal mid-sit and running `pulse sit` again offers recovery. CI is green on Linux, macOS, and the wasm build of the core.
