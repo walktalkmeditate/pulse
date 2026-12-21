@@ -12,13 +12,13 @@ use pulse_core::sit::{Action, Input, Phase, SitConfig, SitEngine};
 use tokio::sync::mpsc;
 use tokio::time::{Instant, MissedTickBehavior, interval};
 
-use crate::beat::BeatPulse;
 use crate::bell::Bell;
 use crate::config::SitSettings;
 use crate::device::DeviceLink;
 use crate::diagnostics::Diagnostics;
 use crate::journal::JournalWriter;
 use crate::note::{NoteEditor, NoteStatus};
+use pulse_core::beat::BeatPulse;
 
 pub const TICK: Duration = Duration::from_millis(50);
 const FLUSH_EVERY_SECS: f64 = 2.0;

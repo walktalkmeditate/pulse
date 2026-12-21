@@ -1,4 +1,4 @@
-use pulse::beat::BeatPulse;
+use pulse_core::beat::BeatPulse;
 
 #[test]
 fn there_is_no_glow_before_any_beat() {

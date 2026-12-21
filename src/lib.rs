@@ -1,6 +1,5 @@
 #[cfg(feature = "audio")]
 pub mod audio;
-pub mod beat;
 pub mod bell;
 pub mod ble;
 pub mod canvas;
