@@ -209,10 +209,19 @@ function widened(entry: ZipEntry, extra: Uint8Array): ZipEntry {
   throw new ZipError(BAD_DIRECTORY);
 }
 
-/** Everything `stream` holds, or nothing once it holds more than `size` bytes. */
+/**
+ * Everything `stream` holds, read straight into one buffer of `size` bytes, so
+ * an entry is never in memory twice; nothing once it holds more, or when this
+ * device can't hold that much at once.
+ */
 async function gathered(stream: ReadableStream<Uint8Array>, size: number): Promise<Bytes | null> {
+  let bytes: Bytes;
+  try {
+    bytes = new Uint8Array(size);
+  } catch {
+    return null;
+  }
   const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
   let length = 0;
   for (;;) {
     let read: ReadableStreamReadResult<Uint8Array>;
@@ -221,21 +230,14 @@ async function gathered(stream: ReadableStream<Uint8Array>, size: number): Promi
     } catch {
       throw new EntryError(DAMAGED);
     }
-    if (read.done) break;
-    length += read.value.length;
-    if (length > size) {
+    if (read.done) return bytes.subarray(0, length);
+    if (length + read.value.length > size) {
       await reader.cancel().catch(() => undefined);
       return null;
     }
-    chunks.push(read.value);
+    bytes.set(read.value, length);
+    length += read.value.length;
   }
-  const bytes = new Uint8Array(length);
-  let at = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, at);
-    at += chunk.length;
-  }
-  return bytes;
 }
 
 async function deflated(data: Blob): Promise<{ compressed: Blob; crc: number; size: number }> {
