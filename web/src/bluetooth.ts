@@ -87,6 +87,7 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
     throw err instanceof StrapProblem ? err : couldntConnect(name, err);
   }
   const firmware = await firmwareOf(server);
+  const hasPmd = links.control !== null;
   let events: StrapEvents | null = null;
   let closed = false;
   let reconnecting = false;
@@ -115,7 +116,9 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
       if (closed || !gatt) break;
       droppedAgain = false;
       try {
-        links = await linksOf(await gatt.connect());
+        const found = await linksOf(await gatt.connect());
+        if (hasPmd && found.control === null) continue;
+        links = found;
         await subscribe(links);
         if (droppedAgain) continue;
         events?.reconnected();
@@ -139,7 +142,7 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
   return {
     name,
     firmware,
-    hasPmd: links.control !== null,
+    hasPmd,
     simulated: false,
     async start(listener) {
       events = listener;

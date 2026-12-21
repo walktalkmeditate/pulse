@@ -388,6 +388,29 @@ describe('a connected strap', () => {
     ]);
   });
 
+  it('keeps trying after a reconnect that finds heart rate but not yet PMD, so breath and ECG come back too', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    device.busy = [PMD_SERVICE];
+    // #when
+    device.drop();
+    for (let i = 0; i < 10; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    device.characteristic(PMD_SERVICE, PMD_DATA).emit([2, 1, 2, 3]);
+    // #then
+    expect(heard).toEqual([
+      ['disconnected', []],
+      ['reconnected', []],
+      ['pmdData', [2, 1, 2, 3]],
+    ]);
+  });
+
   it('stops trying to reconnect once closed', async () => {
     // #given
     const clock = new SteppedClock();
