@@ -308,9 +308,9 @@ function beginView(page: Page, browser: Browser): HTMLElement {
         first,
         state,
         {
-          connect: (made) => void connect(page, browser, made),
+          connect: (made) => connect(page, browser, made),
           simulate: (made) =>
-            void startSit(page, browser, simulatedStrap(simulator(Math.floor(Math.random() * 2 ** 32)), browserClock), made),
+            startSit(page, browser, simulatedStrap(simulator(Math.floor(Math.random() * 2 ** 32)), browserClock), made),
         },
         problem,
       ),
@@ -336,6 +336,10 @@ async function connect(page: Page, browser: Browser, choices: SitChoices): Promi
 }
 
 async function startSit(page: Page, browser: Browser, strap: Strap, choices: SitChoices): Promise<void> {
+  if (page.sitting) {
+    strap.close();
+    return;
+  }
   page.sitting = true;
   page.showing = null;
   const deps = flowDeps(page, browser, document.getElementById('app')!);

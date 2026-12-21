@@ -5,15 +5,27 @@ import { DEFAULT_CHOICES, type SitChoices } from './choices';
 
 const LAST: SitChoices = { practice: 'zazen', minutes: 20, scene: 'corona', bell: 'bowl', practices: [] };
 
-function page(choices: SitChoices, first = false, state: 'ready' | 'missing' | 'off' = 'ready', problem: string | null = null) {
+function page(
+  choices: SitChoices,
+  first = false,
+  state: 'ready' | 'missing' | 'off' = 'ready',
+  problem: string | null = null,
+  settled: () => Promise<void> = async () => {},
+) {
   const started: [string, SitChoices][] = [];
   const element = beginPage(
     choices,
     first,
     state,
     {
-      connect: (made) => void started.push(['connect', made]),
-      simulate: (made) => void started.push(['simulate', made]),
+      connect: (made) => {
+        started.push(['connect', made]);
+        return settled();
+      },
+      simulate: (made) => {
+        started.push(['simulate', made]);
+        return settled();
+      },
     },
     problem,
   );
@@ -66,15 +78,38 @@ describe('Begin a sit', () => {
 
   it('connects the strap with the choices made, or tries a simulated one with them', () => {
     // #given
-    const { click, started } = page(LAST);
+    const strap = page(LAST);
+    const simulated = page(LAST);
+    // #when
+    strap.click('Connect the strap');
+    simulated.click('or try it with a simulated strap');
+    // #then
+    expect([strap.started, simulated.started]).toEqual([[['connect', LAST]], [['simulate', LAST]]]);
+  });
+
+  it('says it is connecting, and starts nothing more until the strap is connected or not', async () => {
+    // #given
+    let done = () => {};
+    const connecting = new Promise<void>((resolve) => {
+      done = resolve;
+    });
+    const { element, click, started, text } = page(LAST, false, 'ready', null, () => connecting);
+    const ways = () =>
+      [...element.querySelectorAll('button')].filter((way) =>
+        ['Connect the strap', 'or try it with a simulated strap'].includes(way.textContent ?? ''),
+      );
     // #when
     click('Connect the strap');
+    click('Connect the strap');
     click('or try it with a simulated strap');
+    const waiting = [text('.begin-status'), ways().map((way) => way.disabled)];
+    done();
+    await connecting;
+    await Promise.resolve();
     // #then
-    expect(started).toEqual([
-      ['connect', LAST],
-      ['simulate', LAST],
-    ]);
+    expect(started).toEqual([['connect', LAST]]);
+    expect(waiting).toEqual(['Connecting to the strap…', [true, true]]);
+    expect([text('.begin-status'), ways().map((way) => way.disabled)]).toEqual(['', [false, false]]);
   });
 
   it('takes a practice of your own, and keeps it among your practices', () => {

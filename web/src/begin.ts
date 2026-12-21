@@ -9,10 +9,12 @@ const HINT =
 const NO_BLUETOOTH =
   'Recording needs Chrome or Edge on a computer or Android, and a Polar H10. Everything else works here, and so does a simulated sit.';
 const BLUETOOTH_OFF = 'Bluetooth is off or missing on this device.';
+const CONNECTING = 'Connecting to the strap…';
 
+/** The ways into a sit; each settles once its strap's sit is over, or once there is no strap. */
 export interface BeginActions {
-  connect(choices: SitChoices): void;
-  simulate(choices: SitChoices): void;
+  connect(choices: SitChoices): Promise<void>;
+  simulate(choices: SitChoices): Promise<void>;
 }
 
 /**
@@ -104,22 +106,36 @@ export function beginPage(
     return node;
   }
 
+  const status = el('p', { class: 'begin-status', role: 'status' });
+  const starts: HTMLButtonElement[] = [];
+  let starting = false;
+  const start = (go: () => Promise<void>, waiting: string) => {
+    if (starting) return;
+    starting = true;
+    status.textContent = waiting;
+    for (const way of starts) way.disabled = true;
+    const done = () => {
+      starting = false;
+      status.textContent = '';
+      for (const way of starts) way.disabled = false;
+    };
+    go().then(done, done);
+  };
+
   const ways: Node[] = [];
   if (problem !== null) ways.push(el('p', { class: 'begin-problem' }, problem));
   if (state === 'ready') {
-    ways.push(
-      el(
-        'p',
-        { class: 'actions' },
-        button(problem === null ? 'Connect the strap' : 'Try again', 'begin', () => actions.connect(withOwnPractice(choices))),
-      ),
+    const connect = button(problem === null ? 'Connect the strap' : 'Try again', 'begin', () =>
+      start(() => actions.connect(withOwnPractice(choices)), CONNECTING),
     );
+    starts.push(connect);
+    ways.push(el('p', { class: 'actions' }, connect), status);
   } else {
     ways.push(el('p', { class: 'begin-note' }, state === 'missing' ? NO_BLUETOOTH : BLUETOOTH_OFF));
   }
-  ways.push(
-    el('p', {}, button('or try it with a simulated strap', 'link', () => actions.simulate({ ...choices }))),
-  );
+  const simulate = button('or try it with a simulated strap', 'link', () => start(() => actions.simulate({ ...choices }), ''));
+  starts.push(simulate);
+  ways.push(el('p', {}, simulate));
   if (state === 'ready') ways.push(el('p', { class: 'small' }, HINT));
 
   redraw();
