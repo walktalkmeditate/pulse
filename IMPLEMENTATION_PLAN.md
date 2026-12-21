@@ -56,7 +56,8 @@ The spec's six delivery stages are merged into five here: release work joins the
 **Success Criteria**: `pulse export` → the built site → its export → `pulse import` leaves the same sits, byte for byte. The first visit and the seal key read correctly in light and dark.
 **Tests**: `BrowserStore` over fake-indexeddb; the zip reader and writer against zips from `pulse export`, Finder (`ditto`) and a zip64 tool; `pulse import` of a browser-written zip; the seal key's lines per kind of sit; the round trip in headless Chrome.
 **Spec**: `docs/superpowers/specs/2026-12-20-pulse-stage-4a-keep-design.md`
-**Status**: In Progress (spec written)
+**Plan**: `docs/superpowers/plans/2026-12-20-pulse-stage-4a-keep.md`
+**Status**: Complete (checked on simulated sits: CLI → built site → CLI byte for byte, and the first visit, key, trash and note in headless Chrome; a real browser's storage prompt, Safari, and real sits still to try)
 
 ## Stage 4b: Record
 **Goal**: Recording in the browser: Web Bluetooth transport, the shared sit engine through WASM, journals in IndexedDB and crash recovery, unsupported-browser note, fullscreen and wake lock, scenes on canvas, Web Audio bell, "Begin a sit" on the first visit. pulse.pilgrimapp.org goes live on GitHub Pages.
