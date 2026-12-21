@@ -11,7 +11,7 @@
 **When it ships.** Nothing has run against a real H10 yet, and a crates.io version can never be taken back. So the pipeline is built now and rehearsed with a pre-release tag (`v0.1.0-rc.1`) that publishes nothing outside GitHub; `v0.1.0` is tagged for real once the checks in `docs/real-strap-checks.md` pass.
 
 **Success:**
-- `v0.1.0-rc.1` leaves a draft pre-release holding four archives and `checksums.txt`. On this Mac, `install.sh` installs it from that tag into a scratch home folder; `pulse --version` says 0.1.0, and `pulse open --no-browser` serves the dashboard.
+- `v0.1.0-rc.1` leaves a pre-release holding four archives and `checksums.txt`. On this Mac, `install.sh` installs it from that tag into a scratch home folder; `pulse --version` says 0.1.0, and `pulse open --no-browser` serves the dashboard.
 - On release day, `v0.1.0` puts both crates on crates.io, a release on GitHub with generated notes, and `Formula/pulse.rb` in the tap; the installers and `cargo install` give a working `pulse`.
 
 **Out of scope:** the scenes of Stage 5b; an aarch64 Linux binary; signing or notarizing the macOS binaries; a changelog file.
@@ -25,7 +25,7 @@
 | **versions**: the tag, `Cargo.toml`'s version and `web/package.json`'s agree, or the run fails before anything is built | runs | runs |
 | **web**: builds the WebAssembly (wasm-bindgen 0.2.130, cached as in `pages.yml`) and the dashboard once (Node 24, `npm ci`, `npm run build`) and uploads `web/dist` | runs | runs |
 | **build**: four targets, each downloading the dashboard into `web/dist` and running `cargo build --release --locked --target <target>` with Rust 1.99.1 | runs | runs |
-| **release**: gathers the archives and `checksums.txt` into a GitHub release | a **draft pre-release** | a release with GitHub's generated notes |
+| **release**: gathers the archives and `checksums.txt` into a GitHub release, with GitHub's generated notes | a **pre-release**, published so its files can be downloaded (GitHub serves a draft's files only to the repository's members), but never "latest" | a release |
 | **crates**: in the `release` environment, through Trusted Publishing; downloads the dashboard, then publishes `pilgrim-pulse-core` and then `pilgrim-pulse`, skipping any version already on crates.io | skipped | runs |
 | **homebrew**: renders `.github/pulse.rb.tpl` with the release's checksums | uploads the formula as a workflow artifact | pushes `Formula/pulse.rb` to `walktalkmeditate/homebrew-tap` |
 
@@ -55,12 +55,14 @@
 
 Tag and push `v0.1.0-rc.1`, then check, on this Mac:
 
-1. The workflow passes; the draft pre-release holds the four archives and `checksums.txt`.
+1. The workflow passes; the pre-release holds the four archives and `checksums.txt`, and the crates.io job was skipped and the tap left alone.
 2. `PULSE_VERSION=v0.1.0-rc.1 sh install.sh`, with `HOME` pointed at a scratch folder, installs `pulse` there after its checksum check.
 3. The installed `pulse --version` says `pulse 0.1.0`, and `pulse open --no-browser`, with its data folders in the scratch folder, serves the dashboard's page.
 4. The formula artifact reads as a working formula, with the rehearsal's checksums.
 
-Then the draft release is deleted; the tag stays.
+5. Run again, the workflow passes once more, replacing the pre-release's files rather than failing on them, as a release re-run after a failed job must.
+
+Then the pre-release is deleted; the tag stays.
 
 ## 7. Release day
 
