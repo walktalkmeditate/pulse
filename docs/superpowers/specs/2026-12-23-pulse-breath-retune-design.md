@@ -28,13 +28,13 @@ The session format doesn't change: marks live beside the sit, not in it. pulse 0
 
 ## 3. Fixtures and the score
 
-**Fixture builder.** `cargo run --example breath_fixture -- <sit file> <name>`, beside the existing `examples/zip_fixtures.rs`, reads a marked sit and its marks file and writes `crates/pulse-core/tests/fixtures/breath/<name>.json`, holding only the accelerometer's rate and range, its frames (time and samples) and the marks. No heartbeats, no ECG, no date, note, practice or device id. A ten-minute sit makes about 400 KB. The author consented to committing these to the public repository (2026-12-23).
+**Fixture builder.** `cargo run --example breath_fixture -- <sit file> <name>`, beside the existing `examples/zip_fixtures.rs`, reads a marked sit and its marks file and writes `crates/pulse-core/tests/fixtures/breath/<name>.json`, holding only the sit's length, the accelerometer's rate and range and its frames (time and samples), the heart-rate samples (time, bpm, beat-to-beat intervals, contact) and the marks. No ECG, no date, note, practice or device id. The heart-rate stream is there because the breath stage uses heartbeats to decide which direction of chest motion is an in-breath: on the first real sit, 11 of 71 inhales moved without it, so a motion-only fixture wouldn't replay what pulse does on a real sit. A ten-minute sit makes about 430 KB. The author consented to committing these to the public repository (2026-12-23), heart-rate stream included.
 
 **The sits.** Three, each about ten minutes, still, marking every in-breath: `natural` (breathing as it comes), `slow` (deliberately slow, around 5 a minute) and `shifting` (natural, with a few shifts of posture, so movement handling is checked against real movement).
 
 **The score.** A pure function in `pulse-core` takes the detected inhales and the marks and, after the first 60 seconds, pairs each mark with at most one detected inhale within 2 seconds (which absorbs the sitter's reaction time). It reports matched, missed and extra counts, and the marked breath rate beside pulse's reported breath rate. The marked rate is the median of 60 ÷ the gap between consecutive marks, over gaps of 1.5–20 s that don't overlap a movement pulse detected: the same rule and the same stretches pulse uses for its own rate, so the two rates measure the same breaths.
 
-**Tests.** `crates/pulse-core/tests/breath_fixtures.rs` holds the bar in §1, one test per fixture, building a session from the fixture's motion alone. Against today's detector they are expected to fail, at least on `slow`; that failure is the tuning's starting point.
+**Tests.** `crates/pulse-core/tests/breath_fixtures.rs` holds the bar in §1, one test per fixture, building a session from the fixture's motion and heart rate. Against today's detector they are expected to fail, at least on `slow`; that failure is the tuning's starting point.
 
 **Report.** `cargo run -p pilgrim-pulse-core --example breath_score` prints each fixture's numbers, so each change is judged by how it moves them, not only by pass or fail.
 
