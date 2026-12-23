@@ -36,11 +36,13 @@ export class Journals {
     return transact(this.db, [JOURNALS], 'readonly', (tx) => {
       const ids: string[] = [];
       return new Promise<string[]>((resolve, reject) => {
-        const request = tx.objectStore(JOURNALS).index(BY_ID).openKeyCursor(null, 'nextunique');
+        // Not a 'nextunique' cursor, which Safari can't open on an empty index.
+        const request = tx.objectStore(JOURNALS).index(BY_ID).openKeyCursor();
         request.onsuccess = () => {
           const cursor = request.result;
           if (!cursor) return resolve(ids);
-          ids.push(String(cursor.key));
+          const id = String(cursor.key);
+          if (ids.at(-1) !== id) ids.push(id);
           cursor.continue();
         };
         request.onerror = () => reject(request.error);

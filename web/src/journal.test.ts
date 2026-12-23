@@ -1,4 +1,4 @@
-import { IDBFactory } from 'fake-indexeddb';
+import { IDBFactory, IDBIndex } from 'fake-indexeddb';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BrowserStore } from './browser-store';
 import { Journals } from './journal';
@@ -89,6 +89,26 @@ describe('a sit’s journal', () => {
     await journals.remove('sit-a');
     // #then
     expect([await journals.ids(), await journals.text('sit-a')]).toEqual([['sit-b'], '']);
+  });
+
+  it('lists none, rather than failing, in Safari, which can’t open a unique cursor on an empty index', async () => {
+    // #given
+    const { journals } = await opened();
+    const openKeyCursor = IDBIndex.prototype.openKeyCursor;
+    // Safari fails such a request with "UnknownError: Unable to open cursor"; refusing outright stands in for it.
+    IDBIndex.prototype.openKeyCursor = function (this: IDBIndex, ...args: Parameters<typeof openKeyCursor>) {
+      if (args[1]?.endsWith('unique')) throw new DOMException('Unable to open cursor', 'UnknownError');
+      return openKeyCursor.apply(this, args);
+    };
+    // #when
+    let ids: string[];
+    try {
+      ids = await journals.ids();
+    } finally {
+      IDBIndex.prototype.openKeyCursor = openKeyCursor;
+    }
+    // #then
+    expect(ids).toEqual([]);
   });
 });
 
