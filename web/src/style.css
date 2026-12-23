@@ -518,8 +518,17 @@ button.chip[aria-pressed='true'] {
 }
 
 .sit-captions button.link,
-.sit-corner button.link {
+.sit-corner button.link,
+.sit-lost button.link {
   color: rgba(232, 225, 213, 0.72);
+}
+
+.sit-lost {
+  position: absolute;
+  top: 36px;
+  right: 16px;
+  color: rgba(232, 225, 213, 0.6);
+  font-size: 13px;
 }
 
 .sit-captions button.begin {

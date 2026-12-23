@@ -10,6 +10,8 @@ const DEVICE_INFORMATION = 'device_information';
 const FIRMWARE = 'firmware_revision_string';
 const RETRY_MS = [1000, 2000, 4000, 8000];
 const RETRY_EVERY_MS = 10_000;
+const CONNECT_LIMIT_MS = 10_000;
+const PICK = { filters: [{ services: [HEART_RATE] }], optionalServices: [PMD_SERVICE, DEVICE_INFORMATION] };
 const UNNAMED = 'the strap';
 
 /** The few parts of Web Bluetooth a strap needs; TypeScript's DOM types don't include it. */
@@ -20,7 +22,12 @@ export interface BluetoothLike {
 
 export interface DeviceLike extends EventTarget {
   readonly name?: string;
-  readonly gatt?: { connect(): Promise<ServerLike>; disconnect(): void };
+  readonly gatt?: GattLike;
+}
+
+interface GattLike {
+  connect(): Promise<ServerLike>;
+  disconnect(): void;
 }
 
 interface ServerLike {
@@ -62,19 +69,17 @@ export async function bluetoothState(bluetooth: BluetoothLike | null): Promise<B
 export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Promise<Strap | null> {
   let device: DeviceLike;
   try {
-    device = await bluetooth.requestDevice({
-      filters: [{ services: [HEART_RATE] }],
-      optionalServices: [PMD_SERVICE, DEVICE_INFORMATION],
-    });
+    device = await bluetooth.requestDevice(PICK);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'NotFoundError') return null;
     throw new StrapProblem(`Couldn’t open the strap picker (${reasonOf(err)}).`);
   }
   const name = device.name ?? UNNAMED;
-  const gatt = device.gatt;
+  const offered = device.gatt;
+  if (!offered) throw couldntConnect(name, new Error('it offers no connection'));
+  let gatt: GattLike = offered;
   let server: ServerLike;
   try {
-    if (!gatt) throw new Error('it offers no connection');
     server = await gatt.connect();
   } catch (err) {
     throw couldntConnect(name, err);
@@ -92,6 +97,8 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
   let closed = false;
   let reconnecting = false;
   let droppedAgain = false;
+  // Each drop's reconnecting, and each pick, is a new generation; tries left over from an older one stand down.
+  let generation = 0;
   const heard = new WeakSet<CharacteristicLike>();
 
   const listen = (found: Links) => {
@@ -109,14 +116,39 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
     for (const [, characteristic] of found.listened) await characteristic.startNotifications();
   };
   const wait = (ms: number) => new Promise<void>((resolve) => clock.after(ms, resolve));
+  /**
+   * `trying`'s connection, or a failure after CONNECT_LIMIT_MS: after Bluetooth
+   * restarts, Chrome's connect can wait for good. A try of an older generation
+   * leaves the connection alone, since the picker may give back the same device.
+   */
+  const connected = (trying: GattLike, mine: number) =>
+    new Promise<ServerLike>((resolve, reject) => {
+      const cancel = clock.after(CONNECT_LIMIT_MS, () => {
+        if (mine === generation) trying.disconnect();
+        reject(new Error('the strap didn’t answer'));
+      });
+      trying.connect().then(
+        (answer) => {
+          cancel();
+          resolve(answer);
+        },
+        (err: unknown) => {
+          cancel();
+          reject(err);
+        },
+      );
+    });
   const reconnect = async () => {
     reconnecting = true;
+    generation += 1;
+    const mine = generation;
     for (let attempt = 0; ; attempt += 1) {
       await wait(RETRY_MS[attempt] ?? RETRY_EVERY_MS);
-      if (closed || !gatt) break;
+      if (closed || mine !== generation) break;
       droppedAgain = false;
       try {
-        const found = await linksOf(await gatt.connect());
+        const found = await linksOf(await connected(gatt, mine));
+        if (mine !== generation) break;
         if (hasPmd && found.control === null) continue;
         links = found;
         await subscribe(links);
@@ -124,10 +156,10 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
         events?.reconnected();
         break;
       } catch {
-        // Keep trying until the strap comes back or the sit ends.
+        // Keep trying until the strap comes back, is picked again, or the sit ends.
       }
     }
-    reconnecting = false;
+    if (mine === generation) reconnecting = false;
   };
   const dropped = () => {
     if (closed) return;
@@ -152,6 +184,34 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
       } catch (err) {
         throw couldntConnect(name, err);
       }
+    },
+    async pickAgain() {
+      let picked: DeviceLike;
+      try {
+        picked = await bluetooth.requestDevice(PICK);
+      } catch {
+        return false;
+      }
+      const offer = picked.gatt;
+      if (!offer || closed) return false;
+      generation += 1;
+      const mine = generation;
+      try {
+        const found = await linksOf(await connected(offer, mine));
+        if (closed || mine !== generation) return false;
+        device.removeEventListener('gattserverdisconnected', dropped);
+        device = picked;
+        gatt = offer;
+        device.addEventListener('gattserverdisconnected', dropped);
+        links = found;
+        await subscribe(links);
+      } catch {
+        if (mine === generation && !closed) void reconnect();
+        return false;
+      }
+      reconnecting = false;
+      events?.reconnected();
+      return true;
     },
     async send(command) {
       if (!links.control) throw new Error(`${name} has no PMD control point`);

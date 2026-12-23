@@ -19,6 +19,12 @@ export interface Strap {
   start(events: StrapEvents): Promise<void>;
   /** Writes a command to the PMD control point; its answer arrives as a `pmdControl` packet. */
   send(command: Uint8Array): Promise<void>;
+  /**
+   * Opens the browser's strap picker again, for a strap that dropped and won't
+   * come back by itself; call it on a click or a key. True once the strap is
+   * back, with `reconnected` sent; false if the picker closed or it couldn't connect.
+   */
+  pickAgain?(): Promise<boolean>;
   close(): void;
 }
 

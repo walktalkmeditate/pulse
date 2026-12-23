@@ -15,8 +15,21 @@ class HandStrap implements Strap {
   readonly hasPmd = true;
   readonly simulated = false;
   closed = false;
+  picks = 0;
+  /** Asked for when the strap is gone for good; a strap that can't be picked again has none. */
+  readonly pickAgain?: () => Promise<boolean>;
   private events: StrapEvents | null = null;
-  constructor(private readonly sim: SimCore) {}
+  constructor(
+    private readonly sim: SimCore,
+    pickable = true,
+  ) {
+    if (pickable) {
+      this.pickAgain = async () => {
+        this.picks += 1;
+        return true;
+      };
+    }
+  }
   async start(events: StrapEvents): Promise<void> {
     this.events = events;
   }
@@ -192,5 +205,40 @@ describe('a sit', () => {
     // #then
     const kinds = JSON.parse(run.sit.session(null)).events.map((event: { type: string }) => event.type);
     expect(kinds).toEqual(expect.arrayContaining(['disconnected', 'reconnected']));
+  });
+
+  it('says how long the strap has been gone, and nothing once it’s back', async () => {
+    // #given
+    const strap = new HandStrap(simulator(7));
+    const run = await running(() => strap, null);
+    // #when
+    strap.drop();
+    run.clock.advance(12);
+    const gone = run.sit.lostStrap();
+    strap.back();
+    // #then
+    expect([gone, run.sit.lostStrap()]).toEqual([12, null]);
+  });
+
+  it('opens the strap’s picker at once when asked, as the browser allows only during the click or key', async () => {
+    // #given
+    const strap = new HandStrap(simulator(7));
+    const run = await running(() => strap, null);
+    strap.drop();
+    // #when
+    run.sit.pickStrap();
+    // #then
+    expect(strap.picks).toBe(1);
+  });
+
+  it('says nothing of a gone strap that can’t be picked again', async () => {
+    // #given
+    const strap = new HandStrap(simulator(7), false);
+    const run = await running(() => strap, null);
+    // #when
+    strap.drop();
+    run.clock.advance(60);
+    // #then
+    expect(run.sit.lostStrap()).toBeNull();
   });
 });

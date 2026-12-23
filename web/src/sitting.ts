@@ -35,6 +35,7 @@ export class Sit {
   private endedAt: string | null = null;
   private over = false;
   private journaled: Promise<void> = Promise.resolve();
+  private goneSince: number | null = null;
 
   constructor(private readonly deps: SitDeps) {
     this.ended = new Promise((resolve) => {
@@ -50,8 +51,14 @@ export class Sit {
         this.feed(kind, bytes);
         this.feed('tick');
       },
-      disconnected: () => this.feed('disconnected'),
-      reconnected: () => this.feed('reconnected'),
+      disconnected: () => {
+        this.goneSince ??= clock.now();
+        this.feed('disconnected');
+      },
+      reconnected: () => {
+        this.goneSince = null;
+        this.feed('reconnected');
+      },
     });
     this.stopTicking = clock.every(TICK_MS, () => this.feed('tick'));
   }
@@ -75,6 +82,17 @@ export class Sit {
   /** Begins the sit at arrival, or carries on when the strap didn't start every stream. */
   enter(): void {
     this.feed('enter');
+  }
+
+  /** Seconds since the strap dropped, while it's gone and can be picked again; null otherwise. */
+  lostStrap(): number | null {
+    if (this.goneSince === null || !this.deps.strap.pickAgain) return null;
+    return this.deps.clock.now() - this.goneSince;
+  }
+
+  /** Opens the strap picker for a strap that's gone; call it on a click or a key, as the picker must be. */
+  pickStrap(): void {
+    this.deps.strap.pickAgain?.().catch((err: unknown) => this.deps.log(`couldn’t pick the strap again: ${String(err)}`));
   }
 
   /** Ends the sit early, or stops it before it began. */

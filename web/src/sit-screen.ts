@@ -6,6 +6,8 @@ import { PAPER } from './theme';
 import type { SceneName, SitPhase, Stroke } from './types';
 
 const CORNER_MS = 3000;
+/** How long the strap has been gone before the screen offers to pick it again: until then it may come back by itself. */
+const LOST_AFTER_SECS = 30;
 const FRAME_MS = 1000 / 30;
 const LABELS: Record<Choice, string> = { begin: 'Begin', continue: 'Continue', stop: 'Stop' };
 
@@ -17,6 +19,10 @@ export interface ScreenSit {
   frame(reduced: boolean): Stroke[];
   enter(): void;
   quit(): void;
+  /** Seconds the strap has been gone, while it can be picked again; null otherwise. */
+  lostStrap(): number | null;
+  /** Opens the strap picker; called on the click or key that asks for it. */
+  pickStrap(): void;
 }
 
 export interface ScreenDeps {
@@ -39,8 +45,9 @@ export interface ScreenDeps {
  * is doing and Begin. While sitting, a key or a tap shows the time and "end
  * the sit" for three seconds, and ending takes that second step: "end the
  * sit", or Enter or q while it shows. Before the sit, q stops, as Stop does.
- * Enter on a focused button is the button's own. Esc is the browser's, to
- * leave fullscreen.
+ * Once the strap has been gone 30 seconds, a line says so and offers to
+ * reconnect, on a click or r. Enter on a focused button is the button's own.
+ * Esc is the browser's, to leave fullscreen.
  */
 export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): void } {
   const { sit, clock } = deps;
@@ -51,7 +58,11 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
   end.addEventListener('click', () => sit.quit());
   const corner = el('div', { class: 'sit-corner' }, time, ' · ', end);
   corner.hidden = true;
-  const element = el('div', { class: 'sit-screen' }, canvas, captions, corner);
+  const reconnect = el('button', { class: 'link', type: 'button' }, 'reconnect');
+  reconnect.addEventListener('click', () => sit.pickStrap());
+  const lost = el('div', { class: 'sit-lost' }, 'the strap is gone · ', reconnect);
+  lost.hidden = true;
+  const element = el('div', { class: 'sit-screen' }, canvas, captions, corner, lost);
   let said = '';
   let hideCorner: (() => void) | null = null;
 
@@ -91,6 +102,7 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
   const drawFrame = () => {
     const phase = sit.phase();
     say(captionFor(phase, deps.about));
+    lost.hidden = !(phase.phase === 'sitting' && (sit.lostStrap() ?? 0) >= LOST_AFTER_SECS);
     if (!corner.hidden) showTime();
     const glow = deps.scene === 'darkroom' && phase.phase === 'sitting' ? sit.glow() : null;
     deps.draw(canvas, sit.frame(deps.reduced), glow);
@@ -109,6 +121,10 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
       else if (phase.phase === 'sitting') secondStep();
       return;
     }
+    if (isReconnect(event) && !lost.hidden) {
+      sit.pickStrap();
+      return;
+    }
     if (isQuit(event)) {
       if (phase.phase === 'sitting') secondStep();
       else if (captionFor(phase, deps.about).choices.includes('stop')) deps.stop();
@@ -117,7 +133,7 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
     showCorner();
   };
   const onPointer = (event: Event) => {
-    if (event.target instanceof Node && corner.contains(event.target)) return;
+    if (event.target instanceof Node && (corner.contains(event.target) || lost.contains(event.target))) return;
     showCorner();
   };
 
@@ -130,10 +146,16 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
       stopFrames();
       hideCorner?.();
       corner.hidden = true;
+      lost.hidden = true;
       document.removeEventListener('keydown', onKey);
       element.removeEventListener('pointerdown', onPointer);
     },
   };
+}
+
+/** r on its own, to pick a strap that's gone again. */
+function isReconnect(event: KeyboardEvent): boolean {
+  return event.key.toLowerCase() === 'r' && !event.ctrlKey && !event.metaKey && !event.altKey;
 }
 
 /** The terminal's quit key, q, on its own. */

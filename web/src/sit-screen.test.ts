@@ -11,6 +11,8 @@ class FakeSit implements ScreenSit {
   now: SitPhase = { phase: 'listening', contactHint: false };
   entered = 0;
   quit_ = 0;
+  gone: number | null = null;
+  picks = 0;
   phase(): SitPhase {
     return this.now;
   }
@@ -28,6 +30,12 @@ class FakeSit implements ScreenSit {
   }
   quit(): void {
     this.quit_ += 1;
+  }
+  lostStrap(): number | null {
+    return this.gone;
+  }
+  pickStrap(): void {
+    this.picks += 1;
   }
 }
 
@@ -57,7 +65,11 @@ function screen(scene: 'corona' | 'darkroom' = 'corona', touch = false) {
     button.click();
   };
   const corner = () => view.element.querySelector<HTMLElement>('.sit-corner');
-  return { view, sit, calls, drawn, step, text, press, click, corner, clock };
+  const lost = () => {
+    const line = view.element.querySelector<HTMLElement>('.sit-lost');
+    return line && !line.hidden ? line.textContent : null;
+  };
+  return { view, sit, calls, drawn, step, text, press, click, corner, lost, clock };
 }
 
 describe('the sit screen', () => {
@@ -184,6 +196,47 @@ describe('the sit screen', () => {
     press('q');
     // #then
     expect([afterFirst, sit.quit_]).toEqual([[0, false], 1]);
+  });
+
+  it('says the strap is gone, offering to reconnect, once it has been gone 30 seconds, and not once it’s back', () => {
+    // #given
+    const { sit, step, lost } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    sit.gone = 29;
+    step();
+    const early = lost();
+    // #when
+    sit.gone = 30;
+    step();
+    const said = lost();
+    sit.gone = null;
+    step();
+    // #then
+    expect([early, said, lost()]).toEqual([null, 'the strap is gone · reconnect', null]);
+  });
+
+  it('reconnects on r, or on "reconnect", while the strap is gone', () => {
+    // #given
+    const { sit, step, press, click } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    sit.gone = 45;
+    step();
+    // #when
+    press('r');
+    click('reconnect');
+    // #then
+    expect(sit.picks).toBe(2);
+  });
+
+  it('leaves r to show the corner while the strap is there', () => {
+    // #given
+    const { sit, step, press, corner } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    // #when
+    press('r');
+    // #then
+    expect([sit.picks, corner()?.hidden]).toEqual([0, false]);
   });
 
   it('stops before the sit begins when asked', () => {

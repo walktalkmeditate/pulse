@@ -68,6 +68,8 @@ class FakeDevice extends EventTarget implements DeviceLike {
   connections = 0;
   attempts: number[] = [];
   failures = 0;
+  /** Connections that never answer, as Chrome's can after Bluetooth restarts. */
+  hangs = 0;
   /** What goes wrong at the next subscriptions, one at a time: a failure, or a drop. */
   trouble: ('fail' | 'drop')[] = [];
   /** Services whose next lookup fails, as lookups on a busy connection can. */
@@ -86,6 +88,10 @@ class FakeDevice extends EventTarget implements DeviceLike {
     connected: false,
     connect: async () => {
       this.attempts.push(this.clock.now());
+      if (this.hangs > 0) {
+        this.hangs -= 1;
+        return new Promise<never>(() => {});
+      }
       if (this.failures > 0) {
         this.failures -= 1;
         throw new DOMException('Connection failed for unknown reason.', 'NetworkError');
@@ -140,12 +146,15 @@ class FakeDevice extends EventTarget implements DeviceLike {
   }
 }
 
-function bluetooth(device: FakeDevice | Error): BluetoothLike & { asked: unknown[] } {
+/** A browser whose picker gives each of `picks` in turn, the last one from then on. */
+function bluetooth(...picks: (FakeDevice | Error)[]): BluetoothLike & { asked: unknown[] } {
   const asked: unknown[] = [];
   return {
     asked,
     getAvailability: async () => true,
     requestDevice: async (options) => {
+      const device = picks[Math.min(asked.length, picks.length - 1)];
+      if (!device) throw new Error('nothing to pick');
       asked.push(options);
       if (device instanceof Error) throw device;
       return device;
@@ -409,6 +418,110 @@ describe('a connected strap', () => {
       ['reconnected', []],
       ['pmdData', [2, 1, 2, 3]],
     ]);
+  });
+
+  it('gives up on an attempt that never answers, as Chrome’s can after Bluetooth restarts, and tries again', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    device.hangs = 1;
+    device.attempts = [];
+    // #when
+    device.drop();
+    for (let i = 0; i < 30; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    // #then
+    expect([device.attempts, heard]).toEqual([
+      [1, 13],
+      [
+        ['disconnected', []],
+        ['reconnected', []],
+      ],
+    ]);
+  });
+
+  it('picks the strap again when asked, carrying on the sit and leaving the stuck tries alone', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const before = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const again = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(before, again), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    before.hangs = Number.POSITIVE_INFINITY;
+    before.attempts = [];
+    before.drop();
+    clock.advance(1);
+    await settle();
+    // #when
+    const back = await strap?.pickAgain?.();
+    for (let i = 0; i < 30; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    again.characteristic('heart_rate', 'heart_rate_measurement').emit([16, 60, 0, 4]);
+    // #then
+    expect([back, before.attempts, again.disconnects, heard]).toEqual([
+      true,
+      [1],
+      0,
+      [
+        ['disconnected', []],
+        ['reconnected', []],
+        ['heartRate', [16, 60, 0, 4]],
+      ],
+    ]);
+  });
+
+  it('keeps a strap picked again when the picker gives back the same device a stuck try is waiting on', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const device = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const strap = await connectStrap(bluetooth(device), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    device.hangs = 1;
+    device.drop();
+    clock.advance(1);
+    await settle();
+    // #when
+    await strap?.pickAgain?.();
+    for (let i = 0; i < 30; i += 1) {
+      clock.advance(1);
+      await settle();
+    }
+    // #then
+    expect([device.disconnects, device.gatt.connected, heard]).toEqual([
+      0,
+      true,
+      [
+        ['disconnected', []],
+        ['reconnected', []],
+      ],
+    ]);
+  });
+
+  it('stays gone when the picker is closed without choosing a strap', async () => {
+    // #given
+    const clock = new SteppedClock();
+    const before = new FakeDevice('Polar H10 A1B2C3D4', clock);
+    const closed = new DOMException('User cancelled the requestDevice() chooser.', 'NotFoundError');
+    const strap = await connectStrap(bluetooth(before, closed), clock);
+    const { heard, events } = listener();
+    await strap?.start(events);
+    before.hangs = Number.POSITIVE_INFINITY;
+    before.drop();
+    clock.advance(1);
+    await settle();
+    // #when
+    const back = await strap?.pickAgain?.();
+    // #then
+    expect([back, heard]).toEqual([false, [['disconnected', []]]]);
   });
 
   it('stops trying to reconnect once closed', async () => {
