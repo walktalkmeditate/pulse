@@ -10,10 +10,10 @@ pulse's breath detection was tuned only on simulated sits, whose chest motion is
 
 This retune gets ground truth from the sitter, who marks each in-breath with a key during a few still sits, then tunes the detector until it agrees with the marks. Every sit keeps its raw data, so once the analysis version changes, old sits are re-read and their seals redraw.
 
-**Success**, for each marked sit, after its first minute:
-- pulse's breath rate is within 0.5 breaths a minute of the marked rate (the bar the simulator tests already hold);
-- at least 90% of the marks are matched by a detected inhale within 2 seconds;
-- no more than 10% of detected inhales match no mark;
+**Success**, for each marked sit:
+- pulse's breath rate is within 0.5 breaths a minute of the marked rate, both over the whole sit (the bar the simulator tests already hold);
+- after the sit's first minute, at least 90% of the marks are matched by a detected inhale within 2 seconds;
+- after the sit's first minute, no more than 10% of detected inhales match no mark;
 - the simulator's truth tests (`crates/pulse-core/tests/analysis_truth.rs`) still pass.
 
 **Out of scope:** marking breaths in the browser; breathing derived from the ECG; marking out-breaths as well; choosing a real sit as the website's example seal (a small follow-up once 0.1.1 is out).
