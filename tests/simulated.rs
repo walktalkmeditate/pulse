@@ -38,6 +38,7 @@ async fn a_simulated_strap_records_a_full_sit() {
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
         motion: Motion::Full,
+        marks: None,
     };
     let keys = tokio::spawn(async move {
         sleep(Duration::from_secs(6)).await;

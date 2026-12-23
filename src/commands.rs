@@ -93,6 +93,9 @@ pub async fn sit(args: SitArgs) -> Result<()> {
     };
     let bell = make_bell(settings.bell);
     let caps = Caps::detect(&SystemEnv);
+    let marks = args
+        .mark_breaths
+        .then(|| layout.marks.join(format!("{id}.jsonl")));
     let setup = SitSetup {
         id,
         settings,
@@ -103,6 +106,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
         } else {
             Motion::Full
         },
+        marks,
     };
 
     let (outcome, key_task) = {

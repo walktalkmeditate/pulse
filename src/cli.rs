@@ -104,6 +104,9 @@ pub struct SitArgs {
     /// Save raw Bluetooth bytes for building test fixtures.
     #[arg(long, hide = true)]
     pub raw_log: bool,
+    /// Mark each in-breath with Space, for tuning breath detection against.
+    #[arg(long, hide = true)]
+    pub mark_breaths: bool,
     /// Sit with a simulated strap instead of Bluetooth. Simulated sits are saved apart from real ones.
     #[arg(long)]
     pub simulate: bool,

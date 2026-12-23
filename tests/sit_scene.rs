@@ -97,6 +97,7 @@ fn setup(dir: &std::path::Path, scene: Scene, minutes: u32) -> SitSetup {
         journal_dir: dir.join("journal"),
         clock: fixed_clock,
         motion: Motion::Full,
+        marks: None,
     }
 }
 

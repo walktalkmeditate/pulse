@@ -22,6 +22,7 @@ fn frame(phase: Phase) -> Frame<'static> {
         scene: &SCENE,
         scene_now: 0.0,
         motion: Motion::Full,
+        marking: false,
     }
 }
 
@@ -78,6 +79,15 @@ fn arrival_shows_practice_length_and_what_will_be_recorded() {
         caption(&open_ended)[0],
         "metta · open-ended · heartbeats only"
     );
+}
+
+#[test]
+fn arrival_says_when_breaths_are_being_marked() {
+    let mut marking = frame(Phase::Arrival {
+        streams: StreamSet::BOTH,
+    });
+    marking.marking = true;
+    assert_eq!(caption(&marking)[0], "metta · 20 min · marking breaths");
 }
 
 #[test]

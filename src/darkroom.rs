@@ -55,7 +55,7 @@ pub fn caption(frame: &Frame<'_>) -> Vec<String> {
             "enter to continue with what's available · q to quit".to_string(),
         ],
         Phase::Arrival { streams } => vec![
-            arrival_line(frame.practice, frame.minutes, streams),
+            arrival_line(frame.practice, frame.minutes, streams, frame.marking),
             "enter to begin · q to quit".to_string(),
         ],
         Phase::Sitting { .. } if frame.show_time => frame
@@ -75,7 +75,7 @@ fn missing(available: StreamSet) -> &'static str {
     }
 }
 
-fn arrival_line(practice: &str, minutes: Option<u32>, streams: StreamSet) -> String {
+fn arrival_line(practice: &str, minutes: Option<u32>, streams: StreamSet, marking: bool) -> String {
     let length = minutes.map_or_else(|| "open-ended".to_string(), |m| format!("{m} min"));
     let recording = match (streams.ecg, streams.acc) {
         (true, true) => "",
@@ -83,7 +83,8 @@ fn arrival_line(practice: &str, minutes: Option<u32>, streams: StreamSet) -> Str
         (true, false) => " · no breath sensing",
         (false, true) => " · no ECG",
     };
-    format!("{practice} · {length}{recording}")
+    let marking = if marking { " · marking breaths" } else { "" };
+    format!("{practice} · {length}{recording}{marking}")
 }
 
 fn clock_text(elapsed: f64) -> String {

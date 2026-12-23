@@ -7,6 +7,7 @@ use pulse::cli::{BellMode, Scene};
 use pulse::config::SitSettings;
 use pulse::device::{DeviceEvent, DeviceInfo, DeviceLink};
 use pulse::diagnostics::Diagnostics;
+use pulse::marks::read_marks;
 use pulse::sit::{NullView, SitKey, SitOutcome, SitSetup, run_sit, sit_key};
 use pulse::store;
 use pulse_core::pmd::{start_acc_command, start_ecg_command};
@@ -56,6 +57,7 @@ fn keys_map_to_sit_controls() {
         Some(SitKey::Quit)
     );
     assert_eq!(sit_key(&press(KeyCode::Char('t'))), Some(SitKey::PeekTime));
+    assert_eq!(sit_key(&press(KeyCode::Char(' '))), Some(SitKey::Mark));
     assert_eq!(sit_key(&press(KeyCode::Char('x'))), None);
 }
 
@@ -80,6 +82,7 @@ async fn records_a_timed_sit_from_signal_to_saved_file() {
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
         motion: Motion::Full,
+        marks: None,
     };
 
     let strap = tokio::spawn(async move {
@@ -195,6 +198,7 @@ async fn quitting_before_the_bell_saves_nothing() {
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
         motion: Motion::Full,
+        marks: None,
     };
     let strap = tokio::spawn(async move {
         for _ in 0..3 {
@@ -256,6 +260,7 @@ async fn bell_problems_are_noted_for_after_the_sit_not_printed() {
         journal_dir: dir.path().join("journal"),
         clock: fixed_clock,
         motion: Motion::Full,
+        marks: None,
     };
     let bell = TroubledBell {
         problem: RefCell::new(Some("the audio device went away".into())),
@@ -278,5 +283,80 @@ async fn bell_problems_are_noted_for_after_the_sit_not_printed() {
     assert_eq!(
         diag.summary(),
         vec!["1 × bell: the audio device went away".to_string()]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn space_marks_breaths_while_sitting_and_only_then() {
+    let dir = tempdir().unwrap();
+    let marks = dir.path().join("marks").join("marked-sit.jsonl");
+    let (strap_tx, strap_rx) = mpsc::channel(64);
+    let (command_tx, mut command_rx) = mpsc::channel(8);
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let link = DeviceLink {
+        info: DeviceInfo {
+            name: "Polar H10 A1B2C3D4".into(),
+            has_pmd: true,
+            firmware: None,
+        },
+        events: strap_rx,
+        commands: command_tx,
+    };
+    let setup = SitSetup {
+        id: "marked-sit".into(),
+        settings: settings(Some(1)),
+        journal_dir: dir.path().join("journal"),
+        clock: fixed_clock,
+        motion: Motion::Full,
+        marks: Some(marks.clone()),
+    };
+
+    let strap = tokio::spawn(async move {
+        for _ in 0..3 {
+            strap_tx
+                .send(DeviceEvent::HeartRate(hr_packet()))
+                .await
+                .unwrap();
+            sleep(Duration::from_secs(1)).await;
+        }
+        assert_eq!(command_rx.recv().await.unwrap(), start_ecg_command());
+        strap_tx
+            .send(DeviceEvent::PmdControl(vec![0xF0, 0x02, 0x00, 0x00, 0x00]))
+            .await
+            .unwrap();
+        assert_eq!(command_rx.recv().await.unwrap(), start_acc_command());
+        strap_tx
+            .send(DeviceEvent::PmdControl(vec![0xF0, 0x02, 0x02, 0x00, 0x00]))
+            .await
+            .unwrap();
+        sleep(Duration::from_millis(200)).await;
+        key_tx.send(press(KeyCode::Char(' '))).await.unwrap();
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(4)).await;
+        key_tx.send(press(KeyCode::Char(' '))).await.unwrap();
+        sleep(Duration::from_secs(5)).await;
+        key_tx.send(press(KeyCode::Char(' '))).await.unwrap();
+        sleep(Duration::from_secs(60)).await;
+        key_tx.send(press(KeyCode::Char(' '))).await.unwrap();
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+    });
+
+    let outcome = run_sit(
+        &setup,
+        link,
+        key_rx,
+        &mut NullView,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    strap.await.unwrap();
+
+    assert!(matches!(outcome, SitOutcome::Saved { .. }), "{outcome:?}");
+    let kept = read_marks(&marks).unwrap();
+    assert!(
+        kept.len() == 2 && (kept[0] - 4.0).abs() < 0.2 && (kept[1] - 9.0).abs() < 0.2,
+        "{kept:?}"
     );
 }

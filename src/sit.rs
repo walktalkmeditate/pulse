@@ -17,6 +17,7 @@ use crate::config::SitSettings;
 use crate::device::DeviceLink;
 use crate::diagnostics::Diagnostics;
 use crate::journal::JournalWriter;
+use crate::marks::MarkWriter;
 use crate::note::{NoteEditor, NoteStatus};
 use pulse_core::beat::BeatPulse;
 
@@ -30,6 +31,8 @@ pub struct SitSetup {
     pub journal_dir: PathBuf,
     pub clock: fn() -> String,
     pub motion: Motion,
+    /// Where Space keeps marked in-breaths (`--mark-breaths`); none when not marking.
+    pub marks: Option<PathBuf>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -53,6 +56,7 @@ pub struct Frame<'a> {
     pub scene: &'a SceneState,
     pub scene_now: f64,
     pub motion: Motion,
+    pub marking: bool,
 }
 
 pub struct RevealFrame<'a> {
@@ -89,6 +93,7 @@ pub enum SitKey {
     Enter,
     Quit,
     PeekTime,
+    Mark,
 }
 
 pub fn sit_key(key: &KeyEvent) -> Option<SitKey> {
@@ -97,6 +102,7 @@ pub fn sit_key(key: &KeyEvent) -> Option<SitKey> {
         KeyCode::Esc | KeyCode::Char('q') => Some(SitKey::Quit),
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => Some(SitKey::Quit),
         KeyCode::Char('t') => Some(SitKey::PeekTime),
+        KeyCode::Char(' ') => Some(SitKey::Mark),
         _ => None,
     }
 }
@@ -131,6 +137,7 @@ pub async fn run_sit(
     let mut scene = SceneState::new(kind, scene_input(setup, ""));
     let mut analyzer: Option<Analyzer> = None;
     let mut began_at: Option<f64> = None;
+    let mut marks = setup.marks.clone().map(MarkWriter::new);
 
     while engine.phase() != Phase::Done {
         let input = tokio::select! {
@@ -159,6 +166,15 @@ pub async fn run_sit(
                     Some(SitKey::Quit) => Some(Input::Quit),
                     Some(SitKey::PeekTime) => {
                         peek_until = seconds(clock) + PEEK_SECS;
+                        None
+                    }
+                    Some(SitKey::Mark) => {
+                        if let (Some(writer), Some(at)) =
+                            (marks.as_mut(), engine.elapsed(seconds(clock)))
+                            && let Err(err) = writer.mark(at)
+                        {
+                            diag.line(&format!("couldn't keep a marked breath: {err:#}"));
+                        }
                         None
                     }
                     None => None,
@@ -257,6 +273,7 @@ pub async fn run_sit(
             scene: &scene,
             scene_now: began_at.map_or(0.0, |began| now - began),
             motion: setup.motion,
+            marking: setup.marks.is_some(),
         })?;
     }
 
