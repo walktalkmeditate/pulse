@@ -70,6 +70,8 @@ class FakeDevice extends EventTarget implements DeviceLike {
   failures = 0;
   /** Connections that never answer, as Chrome's can after Bluetooth restarts. */
   hangs = 0;
+  /** A connection under way, which Chrome has every later connect wait on until a disconnect calls it off. */
+  private pending: { promise: Promise<never>; abort: () => void } | null = null;
   /** What goes wrong at the next subscriptions, one at a time: a failure, or a drop. */
   trouble: ('fail' | 'drop')[] = [];
   /** Services whose next lookup fails, as lookups on a busy connection can. */
@@ -88,9 +90,15 @@ class FakeDevice extends EventTarget implements DeviceLike {
     connected: false,
     connect: async () => {
       this.attempts.push(this.clock.now());
+      if (this.pending) return this.pending.promise;
       if (this.hangs > 0) {
         this.hangs -= 1;
-        return new Promise<never>(() => {});
+        let abort = () => {};
+        const promise = new Promise<never>((_, reject) => {
+          abort = () => reject(new DOMException('Connection attempt was aborted.', 'AbortError'));
+        });
+        this.pending = { promise, abort };
+        return promise;
       }
       if (this.failures > 0) {
         this.failures -= 1;
@@ -106,6 +114,8 @@ class FakeDevice extends EventTarget implements DeviceLike {
     disconnect: () => {
       this.disconnects += 1;
       this.gatt.connected = false;
+      this.pending?.abort();
+      this.pending = null;
     },
   };
   server = {
@@ -466,10 +476,10 @@ describe('a connected strap', () => {
     }
     again.characteristic('heart_rate', 'heart_rate_measurement').emit([16, 60, 0, 4]);
     // #then
-    expect([back, before.attempts, again.disconnects, heard]).toEqual([
+    expect([back, before.attempts, again.gatt.connected, heard]).toEqual([
       true,
       [1],
-      0,
+      true,
       [
         ['disconnected', []],
         ['reconnected', []],
@@ -496,8 +506,7 @@ describe('a connected strap', () => {
       await settle();
     }
     // #then
-    expect([device.disconnects, device.gatt.connected, heard]).toEqual([
-      0,
+    expect([device.gatt.connected, heard]).toEqual([
       true,
       [
         ['disconnected', []],

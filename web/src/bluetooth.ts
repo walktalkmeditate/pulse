@@ -196,6 +196,8 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
       if (!offer || closed) return false;
       generation += 1;
       const mine = generation;
+      // Chrome may give back the device a stuck try is connecting; that try is called off first, or this connect waits on it.
+      offer.disconnect();
       try {
         const found = await linksOf(await connected(offer, mine));
         if (closed || mine !== generation) return false;
