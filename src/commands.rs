@@ -3,7 +3,7 @@ use std::io::{self, IsTerminal, Write};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
-use chrono::SecondsFormat;
+use chrono::{DateTime, SecondsFormat};
 use pulse_core::analysis::summary::Summary;
 use pulse_core::analysis::{analyze, session_duration};
 use pulse_core::scene::Motion;
@@ -325,6 +325,16 @@ pub async fn devices() -> Result<()> {
     Ok(())
 }
 
+pub fn recovery_prompt(practice: &str, started_at: &str) -> String {
+    let when = DateTime::parse_from_rfc3339(started_at).map_or_else(
+        |_| started_at.to_string(),
+        |t| t.format("%A %-d %B, %-I:%M %P").to_string(),
+    );
+    format!(
+        "found an unfinished {practice} sit from {when}. recover it? [Y]es / [d]iscard / [l]ater: "
+    )
+}
+
 fn recover_unfinished(layout: &Layout) -> Result<()> {
     for path in journal::unfinished(&layout.journal)? {
         let header = match journal::read(&path) {
@@ -334,10 +344,7 @@ fn recover_unfinished(layout: &Layout) -> Result<()> {
                 continue;
             }
         };
-        let prompt = format!(
-            "found an unfinished {} sit from {}. recover it? [Y]es / [d]iscard / [l]ater: ",
-            header.practice, header.started_at
-        );
+        let prompt = recovery_prompt(&header.practice, &header.started_at);
         match parse_recovery(&ask(&prompt)?) {
             Recovery::Recover => {
                 let saved = store::finalize(&path, &layout.sits, None, None)?;

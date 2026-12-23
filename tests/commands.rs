@@ -1,4 +1,4 @@
-use pulse::commands::{Recovery, parse_choice, parse_recovery, parse_yes};
+use pulse::commands::{Recovery, parse_choice, parse_recovery, parse_yes, recovery_prompt};
 
 #[test]
 fn recovery_defaults_to_recovering() {
@@ -22,4 +22,12 @@ fn yes_is_the_default() {
     assert!(parse_yes(""));
     assert!(parse_yes("yes"));
     assert!(!parse_yes("n"));
+}
+
+#[test]
+fn the_recovery_prompt_names_the_sits_day_and_time_as_the_web_app_does() {
+    assert_eq!(
+        recovery_prompt("breath", "2026-12-23T14:04:39-06:00"),
+        "found an unfinished breath sit from Wednesday 23 December, 2:04 pm. recover it? [Y]es / [d]iscard / [l]ater: "
+    );
 }
