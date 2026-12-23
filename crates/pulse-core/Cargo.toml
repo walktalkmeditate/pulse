@@ -4,8 +4,10 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
-description = "Pure, I/O-free core of pulse: Polar H10 decoding, the session format, and the sit engine."
+description = "The I/O-free core of pulse: Polar H10 decoding, the session format, the sit engine, the analysis and the seal."
+homepage = "https://pulse.pilgrimapp.org"
 repository = "https://github.com/walktalkmeditate/pulse"
+keywords = ["polar", "heart-rate", "hrv", "ecg", "meditation"]
 include = ["/src/**", "/LICENSE"]
 
 [lib]

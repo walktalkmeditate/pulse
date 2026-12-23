@@ -5,6 +5,7 @@ records your heart and your breath, then leaves the sit behind as a seal: rings 
 from what your body did, one dash for every breath. It runs in your browser or your
 terminal. There's no account and no score, and nothing leaves your device.
 
+[![Release](https://img.shields.io/github/v/release/walktalkmeditate/pulse?color=9A6420&label=release)](https://github.com/walktalkmeditate/pulse/releases)
 [![CI](https://github.com/walktalkmeditate/pulse/actions/workflows/ci.yml/badge.svg)](https://github.com/walktalkmeditate/pulse/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-9A6420.svg)](LICENSE)
 [![Sit in your browser](https://img.shields.io/badge/%E2%96%B6%20sit%20in%20your%20browser-pulse.pilgrimapp.org-9A6420)](https://pulse.pilgrimapp.org)
@@ -21,6 +22,9 @@ terminal. There's no account and no score, and nothing leaves your device.
 **[▶ Open pulse.pilgrimapp.org](https://pulse.pilgrimapp.org)** to record a sit
 straight from the page in Chrome or Edge, on a computer or on Android. No strap? Try
 a simulated one. There's nothing to install, and your sits stay in your browser.
+
+Or sit in your terminal: `brew install walktalkmeditate/tap/pulse`, or see
+[Install](#install) for Cargo, the one-line installers and Windows.
 
 Sibling to [`meditate`](https://github.com/walktalkmeditate/meditate-cli) (breathe)
 and [`talk`](https://github.com/walktalkmeditate/talk-cli) (reflect). `meditate` paces
@@ -65,7 +69,8 @@ with your heart; at the end, the seal develops out of the paper like a print in 
 
 Nothing interrupts. If the strap drops out or loses contact, pulse records it and
 reconnects quietly in the background. In the browser, a key or a tap shows the time and
-a way to end the sit, which takes a second step. A timed sit closes with a bell; then
+a way to end the sit, which takes a second step; a strap still gone after 30 seconds
+gets one quiet line offering to reconnect it. A timed sit closes with a bell; then
 the scene gives way to the seal, and pulse asks, "A word about this sit?"
 
 ## Reading a sit
@@ -116,6 +121,10 @@ entirely in the browser.
   to hold on to them, but export a zip now and then all the same.
 - **Recover:** if the tab closes mid-sit, the sit so far is offered back on your next
   visit.
+- **Reconnect:** if the strap is still gone after 30 seconds, `r` (or "reconnect")
+  opens the picker to choose it again. After your computer's Bluetooth restarts, Chrome
+  can't reach the strap again until the page reloads, so the line says so and offers to
+  end the sit, keeping what was recorded.
 - **Keys:** `Enter` begins. Any key or tap shows the time and "end the sit"; a second
   `q` or `Enter` ends it, and `q` before you begin stops. `Esc` only leaves fullscreen.
 - **Anywhere else** (Safari, Firefox) you can read and import sits, and try a
@@ -125,9 +134,41 @@ entirely in the browser.
 
 ### Install
 
-From source for now. You'll need [Rust](https://rustup.rs) (rustup picks up the
-pinned toolchain on its own) and Node 24 or newer for the dashboard that `pulse open`
-serves.
+**Homebrew (macOS / Linux)**
+
+```sh
+brew install walktalkmeditate/tap/pulse
+```
+
+**Cargo (crates.io)**: the crate is `pilgrim-pulse`; the command it installs is
+`pulse`, with the `pulse open` dashboard built in. It needs Rust 1.99 or newer.
+
+```sh
+cargo install --locked pilgrim-pulse
+```
+
+On Linux, the build needs the Bluetooth and sound headers (`libdbus-1-dev
+libasound2-dev pkg-config` on Debian/Ubuntu); macOS needs nothing extra.
+
+**One-line installers**
+
+```sh
+# macOS / Linux
+curl -fsSL https://raw.githubusercontent.com/walktalkmeditate/pulse/main/install.sh | sh
+```
+
+```powershell
+# Windows
+irm https://raw.githubusercontent.com/walktalkmeditate/pulse/main/install.ps1 | iex
+```
+
+They download the latest release's binary for Apple silicon or Intel Macs, x86_64
+Linux or x86_64 Windows, check it against the release's checksums, and install it to
+`~/.local/bin` (on Windows, `%LOCALAPPDATA%\Programs\pulse`). `PULSE_VERSION=0.1.0`
+installs a chosen release instead.
+
+**From source** ([Rust](https://rustup.rs), which picks up the pinned toolchain on its
+own, and Node 24 or newer for the dashboard)
 
 ```sh
 git clone https://github.com/walktalkmeditate/pulse
@@ -137,10 +178,13 @@ cargo install wasm-bindgen-cli --version 0.2.130 --locked --root target/tools
 cargo install --locked --path .
 ```
 
-On Linux, Bluetooth and sound need `libdbus-1-dev libasound2-dev pkg-config`
-(Debian/Ubuntu). The middle two steps build the dashboard; skip them and pulse still
-records, and `pulse open` tells you how to add it later. pulse is tested on macOS and
-Linux; Windows should work but hasn't been tried.
+The middle two steps build the dashboard; skip them and pulse still records, and
+`pulse open` tells you how to add it later.
+
+**Where it runs.** pulse has been tried with a real strap on macOS. Linux and Windows
+are built and tested in CI but haven't met a strap yet. The Linux binary needs glibc
+2.34 or newer (Ubuntu 22.04 and Debian 12 or later) and libdbus and ALSA at run time,
+which desktops have; on an older system, or Linux on ARM, use `cargo install`.
 
 ### Use
 
@@ -183,17 +227,19 @@ everywhere else, including inside tmux.
 ## Straps
 
 The **Polar H10** gives pulse everything: beat-to-beat intervals, an ECG, and the
-accelerometer that carries your breath. **Other Bluetooth heart-rate straps** work with
+accelerometer that carries your breath. pulse has been checked with a real H10 on
+firmware 5.0.0. **Other Bluetooth heart-rate straps** work with
 heartbeats only, so their seals have no breath dashes; each ring is a solid line,
 heavier where your heart beat faster. The ECG is recorded and kept for later; pulse
 doesn't read it yet.
 
 ## Status
 
-pulse is young. Its analysis was tuned on simulated sits and is now being checked
-against real ones, so its readings may shift. Since every sit keeps its raw data, old sits
-are redrawn when that happens. Next up: three more scenes (Wet paper, Lantern and
-Night sky), a replay of the whole sit, and Homebrew and crates.io releases.
+pulse is young. Its analysis was tuned on simulated sits and has now met a real strap:
+heartbeats, the ECG and chest motion all come through as they should, but breath
+counting runs high for slow breathing and is being retuned against counted breaths.
+Since every sit keeps its raw data, old sits are redrawn when that happens. Next up:
+three more scenes (Wet paper, Lantern and Night sky) and a replay of the whole sit.
 
 ## Development
 
@@ -204,7 +250,8 @@ cargo test --workspace        # the core, the CLI and the WebAssembly façade
 ```
 
 - `crates/pulse-core`: the core, with no I/O: H10 decoding, the session format, the sit
-  engine, the analysis and the seal. The terminal and the browser share all of it.
+  engine, the analysis and the seal. The terminal and the browser share all of it. Its
+  tests replay 20 seconds of real H10 packets.
 - `crates/pulse-wasm`: the core for the browser, through wasm-bindgen.
 - `src/`: the `pulse` command.
 - `web/`: the website and the `pulse open` dashboard (Vite and TypeScript, no framework).

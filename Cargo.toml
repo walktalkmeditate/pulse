@@ -7,10 +7,11 @@ version = "0.1.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
-description = "Record a Polar H10 while you meditate and turn each sit into art and insight."
+description = "A meditation recorder for the Polar H10: each sit leaves a seal drawn from your heart and breath."
+homepage = "https://pulse.pilgrimapp.org"
 repository = "https://github.com/walktalkmeditate/pulse"
 keywords = ["meditation", "heart-rate", "hrv", "polar", "cli"]
-categories = ["command-line-utilities"]
+categories = ["command-line-utilities", "visualization"]
 # The built dashboard (web/dist) ships in the package, so `cargo install` gives
 # a whole `pulse open`; the web app's sources and the tests stay out.
 include = ["/src/**", "/build.rs", "/README.md", "/LICENSE", "/web/dist/**"]
