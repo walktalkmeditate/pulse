@@ -50,6 +50,7 @@ pub struct Layout {
     pub journal: PathBuf,
     pub raw: PathBuf,
     pub logs: PathBuf,
+    pub marks: PathBuf,
 }
 
 impl Layout {
@@ -62,6 +63,7 @@ impl Layout {
             journal: data_dir.join("journal"),
             raw: data_dir.join("raw"),
             logs: data_dir.join("logs"),
+            marks: data_dir.join("marks"),
         }
     }
 
@@ -83,6 +85,7 @@ impl Layout {
             journal: root.join("journal"),
             raw: root.join("raw"),
             logs: root.join("logs"),
+            marks: root.join("marks"),
         }
     }
 }

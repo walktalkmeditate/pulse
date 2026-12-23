@@ -16,6 +16,7 @@ pub mod import;
 pub mod index;
 pub mod journal;
 pub mod keys;
+pub mod marks;
 pub mod note;
 pub mod open;
 pub mod painter;

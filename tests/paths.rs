@@ -12,6 +12,7 @@ fn the_layout_places_everything_under_the_two_roots() {
     assert_eq!(layout.journal, Path::new("/d/pulse/journal"));
     assert_eq!(layout.raw, Path::new("/d/pulse/raw"));
     assert_eq!(layout.logs, Path::new("/d/pulse/logs"));
+    assert_eq!(layout.marks, Path::new("/d/pulse/marks"));
 }
 
 #[test]
@@ -58,6 +59,7 @@ fn simulated_sits_live_in_their_own_folder() {
     assert_eq!(layout.journal, Path::new("/d/pulse/simulated/journal"));
     assert_eq!(layout.raw, Path::new("/d/pulse/simulated/raw"));
     assert_eq!(layout.logs, Path::new("/d/pulse/simulated/logs"));
+    assert_eq!(layout.marks, Path::new("/d/pulse/simulated/marks"));
     assert_eq!(layout.config_file, Path::new("/c/pulse/config.toml"));
     assert_eq!(layout.state_file, Path::new("/d/pulse/state.toml"));
 }
