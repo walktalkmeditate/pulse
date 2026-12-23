@@ -1,0 +1,162 @@
+//! The score that compares pulse's breaths with breaths a sitter marked.
+
+use std::f64::consts::TAU;
+
+use pulse_core::analysis::agreement::{Agreement, MarkedSit, Score, agreement};
+use pulse_core::analysis::{BreathKind, Output, analyze};
+use pulse_core::session::Session;
+use pulse_core::sim::body::breath_phase;
+use pulse_core::sim::simulated_session;
+
+fn every(start: f64, step: f64, end: f64) -> Vec<f64> {
+    (0..)
+        .map(|i| start + f64::from(i) * step)
+        .take_while(|&t| t < end)
+        .collect()
+}
+
+fn true_inhales(until: f64) -> Vec<f64> {
+    let target = 1.5 * std::f64::consts::PI;
+    let mut found = Vec::new();
+    let mut previous = (breath_phase(0.0) - target).rem_euclid(TAU);
+    let mut at = 0.0;
+    while at < until {
+        at += 0.001;
+        let current = (breath_phase(at) - target).rem_euclid(TAU);
+        if current < previous {
+            found.push(at);
+        }
+        previous = current;
+    }
+    found
+}
+
+fn inhales(session: &Session) -> Vec<f64> {
+    analyze(session)
+        .outputs
+        .iter()
+        .filter_map(|o| match o {
+            Output::BreathEvent {
+                at,
+                kind: BreathKind::Inhale,
+            } => Some(*at),
+            _ => None,
+        })
+        .collect()
+}
+
+fn ten_minutes() -> Session {
+    simulated_session(
+        42,
+        600.0,
+        "2026-12-16T07:30:00-08:00",
+        "2026-12-16T07:40:00-08:00",
+        "breath",
+    )
+}
+
+#[test]
+fn marks_a_steady_moment_behind_each_inhale_all_match() {
+    let inhales = every(60.0, 10.0, 300.0);
+    let marks: Vec<f64> = inhales.iter().map(|t| t + 0.6).collect();
+    let scored = agreement(&inhales, &marks, &[]);
+    assert_eq!(
+        (scored.matched, scored.missed(), scored.extra()),
+        (24, 0, 0)
+    );
+}
+
+#[test]
+fn a_breath_counted_twice_and_a_breath_missed_are_told_apart() {
+    let scored = agreement(&[100.3, 105.0], &[100.0, 110.0], &[]);
+    assert_eq!((scored.matched, scored.missed(), scored.extra()), (1, 1, 1));
+}
+
+#[test]
+fn marks_out_of_order_are_paired_in_order() {
+    let scored = agreement(&[60.2, 70.1, 80.3], &[70.0, 60.0, 80.0], &[]);
+    assert_eq!(scored.matched, 3);
+}
+
+#[test]
+fn nothing_in_the_first_minute_is_scored() {
+    let scored = agreement(&[15.0], &[10.0, 20.0, 30.0], &[]);
+    assert_eq!(
+        (
+            scored.marks,
+            scored.inhales,
+            scored.matched_share(),
+            scored.extra_share()
+        ),
+        (0, 0, None, None)
+    );
+}
+
+#[test]
+fn the_marked_rate_leaves_out_gaps_too_short_or_long_to_be_breaths() {
+    let scored = agreement(&[], &[0.0, 1.0, 2.0, 3.0, 13.0, 23.0, 33.0, 60.0], &[]);
+    assert_eq!(scored.marked_rate, Some(6.0));
+}
+
+#[test]
+fn the_marked_rate_leaves_out_gaps_a_movement_overlaps() {
+    let scored = agreement(
+        &[],
+        &[0.0, 4.0, 8.0, 12.0, 22.0, 32.0, 42.0],
+        &[(1.0, 11.0)],
+    );
+    assert_eq!(scored.marked_rate, Some(6.0));
+}
+
+#[test]
+fn too_few_marked_breaths_give_no_rate() {
+    assert_eq!(agreement(&[], &[0.0, 10.0, 20.0], &[]).marked_rate, None);
+}
+
+#[test]
+fn a_marked_sit_replays_the_breaths_of_the_sit_it_came_from() {
+    let sit = ten_minutes();
+    let marked = MarkedSit::from_session(&sit, Vec::new()).unwrap();
+    assert_eq!(inhales(&marked.session()), inhales(&sit));
+}
+
+#[test]
+fn a_sit_without_motion_makes_no_marked_sit() {
+    let mut sit = ten_minutes();
+    sit.streams.accelerometer = None;
+    assert!(MarkedSit::from_session(&sit, Vec::new()).is_none());
+}
+
+fn score(marks: usize, inhales: usize, matched: usize, rates: (f64, f64)) -> Score {
+    Score {
+        agreement: Agreement {
+            marks,
+            inhales,
+            matched,
+            marked_rate: Some(rates.0),
+        },
+        pulse_rate: Some(rates.1),
+    }
+}
+
+#[test]
+fn a_sit_whose_breaths_agree_meets_the_bar() {
+    assert!(score(50, 52, 47, (6.0, 6.4)).meets_bar());
+}
+
+#[test]
+fn a_sit_counted_twice_misses_the_bar() {
+    assert!(!score(50, 100, 50, (6.0, 12.0)).meets_bar());
+}
+
+#[test]
+fn a_sit_with_no_marks_misses_the_bar() {
+    assert!(!score(0, 40, 0, (6.0, 6.0)).meets_bar());
+}
+
+#[test]
+fn a_simulated_sit_marked_at_its_true_inhales_meets_the_bar() {
+    let marked = MarkedSit::from_session(&ten_minutes(), true_inhales(600.0)).unwrap();
+    let score = marked.score();
+    assert!(score.meets_bar(), "{score:?}");
+}

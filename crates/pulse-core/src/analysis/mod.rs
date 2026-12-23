@@ -2,6 +2,7 @@
 //! as soon as they are final; `finish` adds the whole-sit measures. The same
 //! code serves live scenes and the after-sit report, so they always agree.
 
+pub mod agreement;
 pub mod beats;
 pub mod breath;
 pub mod coupling;
