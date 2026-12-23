@@ -4,13 +4,13 @@ Spec: `docs/superpowers/specs/2026-12-16-pilgrim-pulse-design.md`
 
 The spec's six delivery stages are merged into five here: release work joins the scenes stage. Stage 3 is split into 3a, 3b, and 3c, Stage 4 into 4a and 4b, and Stage 5 into 5a (releases) and 5b (scenes), each with its own spec and plan. Each stage gets its own detailed plan under `docs/superpowers/plans/` when it starts, written against what the earlier stages actually produced (real H10 packets, real sits).
 
-Everything so far was checked against a simulated strap; the checks that need the real H10, from every stage, are gathered in `docs/real-strap-checks.md`.
+Everything so far was checked against a simulated strap; the checks that need the real H10, from every stage, are gathered in `docs/real-strap-checks.md`. They were run on 2026-12-23, most of them driven from the terminal, headless Chrome and Safari's WebDriver with the author wearing the strap. They found and fixed a CLI that never reconnected after the computer's Bluetooth restarted, Safari showing only "Unable to open cursor" on the wall, and a web sit hung for good on that same restart (Chrome can't reach the strap again until the page reloads, so the sit now says so after 30 seconds and offers to end). Still open: the Android checks (8–9), and breath detection, which counted the author's slow breathing (about 5–6 a minute, by the motion data and their own count) as 11.7 a minute; it was tuned only on simulated sits, and gets retuned against tapped inhales before a real sit becomes the website's example seal.
 
 ## Stage 1: Record
 **Goal**: `pulse devices` remembers a strap. `pulse sit` records a real H10 sit (heartbeats, ECG, accelerometer, events) to a `.pulse.json` file, using the Darkroom screen (a dot beating with your heart), plain bells, crash recovery, and `--raw-log` capture.
 **Success Criteria**: A 20-minute sit with the real strap produces a valid session file with all three streams and both bells. Killing the terminal mid-sit and running `pulse sit` again offers recovery. CI is green on Linux, macOS, and the wasm build of the core.
 **Tests**: Decoder tests (heart rate, PMD control, PMD frames). Session and journal round trips. Sit engine phase tests. End-to-end fake-strap test. Real-H10 fixture test.
-**Status**: In Progress (Tasks 1–11 built on branch `stage-1-record`; real-strap checks and the Task 12 fixture are pending)
+**Status**: Complete (real-strap checks run 2026-12-23 on a Polar H10, firmware 5.0.0, which sends motion as plain frames; the Task 12 fixture, `crates/pulse-core/tests/fixtures/h10-raw.jsonl`, is 20 seconds of its packets, published with the author's consent)
 **Plan**: `docs/superpowers/plans/2026-12-16-pulse-stage-1-record.md`
 **Also built**: a simulated strap (`pulse sit --simulate`, and `pulse_core::sim` with its `body` ground truth) so everything can run without hardware; simulated sits save under `simulated/`, apart from real ones.
 
