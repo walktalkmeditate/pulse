@@ -209,6 +209,13 @@ pub async fn connect(wanted: Option<&str>) -> Result<DeviceLink, BleError> {
     })
 }
 
+/// Whether a change in the Mac's (or PC's) Bluetooth means scanning for the
+/// strap again: Bluetooth turning off stops the scan, and a scan asked for
+/// while it's off is ignored, so nothing would find the strap once it's back.
+pub fn rescans_on(state: &CentralState, connected: bool) -> bool {
+    !connected && *state == CentralState::PoweredOn
+}
+
 const LOG_FAILURE_EVERY: u32 = 30;
 
 pub fn should_log_failure(attempt: u32) -> bool {
@@ -322,6 +329,11 @@ async fn pump(
                         .err()
                         .map(|err| format!("couldn't scan for the strap after it dropped: {err}"))
                 }
+                CentralEvent::StateUpdate(state) if rescans_on(&state, connected) => adapter
+                    .start_scan(ScanFilter { services: vec![HEART_RATE_SERVICE] })
+                    .await
+                    .err()
+                    .map(|err| format!("couldn't scan for the strap after Bluetooth came back on: {err}")),
                 _ => None,
             },
             _ = retry.tick(), if !connected => match reconnect(&adapter, &name).await {

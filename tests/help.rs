@@ -1,4 +1,5 @@
-use pulse::ble::{pick_index, should_log_failure};
+use btleplug::api::CentralState;
+use pulse::ble::{pick_index, rescans_on, should_log_failure};
 use pulse::help::{backend, not_found, permission_denied, terminal_app};
 
 #[test]
@@ -58,4 +59,15 @@ fn without_a_remembered_strap_prefers_an_h10() {
 fn reconnect_failures_are_logged_first_then_about_once_a_minute() {
     let logged: Vec<u32> = (1..=65).filter(|&n| should_log_failure(n)).collect();
     assert_eq!(logged, vec![1, 30, 60]);
+}
+
+#[test]
+fn bluetooth_coming_back_on_scans_again_for_a_dropped_strap() {
+    assert!(rescans_on(&CentralState::PoweredOn, false));
+}
+
+#[test]
+fn bluetooth_changes_leave_a_connected_strap_alone() {
+    assert!(!rescans_on(&CentralState::PoweredOn, true));
+    assert!(!rescans_on(&CentralState::PoweredOff, false));
 }
