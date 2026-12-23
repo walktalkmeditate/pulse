@@ -3,6 +3,7 @@ import { el } from './dom';
 import { paintDot, paintStrokes, sceneSquare } from './painter';
 import { type About, type Caption, type Choice, captionFor, clockText } from './sit-captions';
 import { PAPER } from './theme';
+import type { Picked } from './strap';
 import type { SceneName, SitPhase, Stroke } from './types';
 
 const CORNER_MS = 3000;
@@ -22,7 +23,7 @@ export interface ScreenSit {
   /** Seconds the strap has been gone, while it can be picked again; null otherwise. */
   lostStrap(): number | null;
   /** Opens the strap picker; called on the click or key that asks for it. */
-  pickStrap(): void;
+  pickStrap(): Promise<Picked>;
 }
 
 export interface ScreenDeps {
@@ -46,7 +47,8 @@ export interface ScreenDeps {
  * the sit" for three seconds, and ending takes that second step: "end the
  * sit", or Enter or q while it shows. Before the sit, q stops, as Stop does.
  * Once the strap has been gone 30 seconds, a line says so and offers to
- * reconnect, on a click or r. Enter on a focused button is the button's own.
+ * reconnect, on a click or r; if the strap picked again won't connect, it says
+ * so and offers to end the sit. Enter on a focused button is the button's own.
  * Esc is the browser's, to leave fullscreen.
  */
 export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): void } {
@@ -58,10 +60,38 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
   end.addEventListener('click', () => sit.quit());
   const corner = el('div', { class: 'sit-corner' }, time, ' · ', end);
   corner.hidden = true;
+  let picking = false;
+  let stuck = false;
+  const pick = () => {
+    if (picking || stuck) return;
+    picking = true;
+    sit
+      .pickStrap()
+      .then((answer) => {
+        stuck = answer === 'failed';
+      })
+      .catch(() => {
+        stuck = true;
+      })
+      .finally(() => {
+        picking = false;
+      });
+  };
   const reconnect = el('button', { class: 'link', type: 'button' }, 'reconnect');
-  reconnect.addEventListener('click', () => sit.pickStrap());
-  const lost = el('div', { class: 'sit-lost' }, 'the strap is gone · ', reconnect);
+  reconnect.addEventListener('click', pick);
+  const endIt = el('button', { class: 'link', type: 'button' }, 'end the sit');
+  endIt.addEventListener('click', () => sit.quit());
+  const lost = el('div', { class: 'sit-lost' });
   lost.hidden = true;
+  let lostSaid = '';
+  const sayLost = () => {
+    const state = picking ? 'picking' : stuck ? 'stuck' : 'gone';
+    if (state === lostSaid) return;
+    lostSaid = state;
+    if (state === 'picking') lost.replaceChildren('reconnecting to the strap…');
+    else if (state === 'stuck') lost.replaceChildren('the strap won’t reconnect in this tab · ', endIt);
+    else lost.replaceChildren('the strap is gone · ', reconnect);
+  };
   const element = el('div', { class: 'sit-screen' }, canvas, captions, corner, lost);
   let said = '';
   let hideCorner: (() => void) | null = null;
@@ -102,7 +132,10 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
   const drawFrame = () => {
     const phase = sit.phase();
     say(captionFor(phase, deps.about));
-    lost.hidden = !(phase.phase === 'sitting' && (sit.lostStrap() ?? 0) >= LOST_AFTER_SECS);
+    const gone = phase.phase === 'sitting' && (sit.lostStrap() ?? 0) >= LOST_AFTER_SECS;
+    if (sit.lostStrap() === null) stuck = false;
+    if (gone) sayLost();
+    lost.hidden = !gone;
     if (!corner.hidden) showTime();
     const glow = deps.scene === 'darkroom' && phase.phase === 'sitting' ? sit.glow() : null;
     deps.draw(canvas, sit.frame(deps.reduced), glow);
@@ -122,7 +155,7 @@ export function sitScreen(deps: ScreenDeps): { element: HTMLElement; destroy(): 
       return;
     }
     if (isReconnect(event) && !lost.hidden) {
-      sit.pickStrap();
+      pick();
       return;
     }
     if (isQuit(event)) {

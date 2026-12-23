@@ -1,6 +1,6 @@
 import type { Clock } from './clock';
 import { FLUSH_EVERY_SECS, type JournalWriter } from './journal';
-import type { Strap } from './strap';
+import type { Picked, Strap } from './strap';
 import type { RevealFrame, Seal, SitAction, SitInput, SitPhase, Stroke } from './types';
 import { assembleJournal, type SitCore } from './wasm';
 
@@ -91,8 +91,13 @@ export class Sit {
   }
 
   /** Opens the strap picker for a strap that's gone; call it on a click or a key, as the picker must be. */
-  pickStrap(): void {
-    this.deps.strap.pickAgain?.().catch((err: unknown) => this.deps.log(`couldn’t pick the strap again: ${String(err)}`));
+  pickStrap(): Promise<Picked> {
+    const picking = this.deps.strap.pickAgain?.();
+    if (!picking) return Promise.resolve('closed');
+    return picking.catch((err: unknown) => {
+      this.deps.log(`couldn’t pick the strap again: ${String(err)}`);
+      return 'failed';
+    });
   }
 
   /** Ends the sit early, or stops it before it began. */

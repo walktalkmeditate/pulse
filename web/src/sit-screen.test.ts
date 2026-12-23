@@ -13,6 +13,8 @@ class FakeSit implements ScreenSit {
   quit_ = 0;
   gone: number | null = null;
   picks = 0;
+  /** What the next pick comes to; it stays unsettled while null. */
+  picked: 'back' | 'closed' | 'failed' | null = 'closed';
   phase(): SitPhase {
     return this.now;
   }
@@ -34,9 +36,16 @@ class FakeSit implements ScreenSit {
   lostStrap(): number | null {
     return this.gone;
   }
-  pickStrap(): void {
+  pickStrap(): Promise<'back' | 'closed' | 'failed'> {
     this.picks += 1;
+    const answer = this.picked;
+    return answer === null ? new Promise(() => {}) : Promise.resolve(answer);
   }
+}
+
+/** Lets a pick's answer reach the screen. */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 10; i += 1) await Promise.resolve();
 }
 
 function screen(scene: 'corona' | 'darkroom' = 'corona', touch = false) {
@@ -215,7 +224,7 @@ describe('the sit screen', () => {
     expect([early, said, lost()]).toEqual([null, 'the strap is gone · reconnect', null]);
   });
 
-  it('reconnects on r, or on "reconnect", while the strap is gone', () => {
+  it('reconnects on r, or on "reconnect", while the strap is gone', async () => {
     // #given
     const { sit, step, press, click } = screen();
     sit.now = { phase: 'sitting', streams: BOTH };
@@ -223,9 +232,58 @@ describe('the sit screen', () => {
     step();
     // #when
     press('r');
+    await settle();
+    step();
     click('reconnect');
     // #then
     expect(sit.picks).toBe(2);
+  });
+
+  it('says the strap won’t reconnect in this tab, and offers to end the sit, when a pick fails', async () => {
+    // #given
+    const { sit, step, press, lost, view } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    sit.gone = 45;
+    sit.picked = 'failed';
+    step();
+    // #when
+    press('r');
+    await settle();
+    step();
+    const said = lost();
+    view.element.querySelector<HTMLButtonElement>('.sit-lost button')?.click();
+    // #then
+    expect([said, sit.quit_]).toEqual(['the strap won’t reconnect in this tab · end the sit', 1]);
+  });
+
+  it('still offers to reconnect when the picker is closed without a strap', async () => {
+    // #given
+    const { sit, step, press, lost } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    sit.gone = 45;
+    sit.picked = 'closed';
+    step();
+    // #when
+    press('r');
+    await settle();
+    step();
+    // #then
+    expect(lost()).toBe('the strap is gone · reconnect');
+  });
+
+  it('says it’s reconnecting while a pick is under way, and opens no second picker', () => {
+    // #given
+    const { sit, step, press, lost } = screen();
+    sit.now = { phase: 'sitting', streams: BOTH };
+    sit.gone = 45;
+    sit.picked = null;
+    step();
+    // #when
+    press('r');
+    press('r');
+    step();
+    // #then
+    expect([lost(), sit.picks]).toEqual(['reconnecting to the strap…', 1]);
   });
 
   it('leaves r to show the corner while the strap is there', () => {

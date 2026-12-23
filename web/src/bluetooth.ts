@@ -1,5 +1,5 @@
 import type { Clock } from './clock';
-import type { PacketKind, Strap, StrapEvents } from './strap';
+import type { PacketKind, Picked, Strap, StrapEvents } from './strap';
 
 export const PMD_SERVICE = 'fb005c80-02e7-f387-1cad-8acd2d8df0c8';
 export const PMD_CONTROL = 'fb005c81-02e7-f387-1cad-8acd2d8df0c8';
@@ -185,22 +185,22 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
         throw couldntConnect(name, err);
       }
     },
-    async pickAgain() {
+    async pickAgain(): Promise<Picked> {
       let picked: DeviceLike;
       try {
         picked = await bluetooth.requestDevice(PICK);
-      } catch {
-        return false;
+      } catch (err) {
+        return err instanceof DOMException && err.name === 'NotFoundError' ? 'closed' : 'failed';
       }
       const offer = picked.gatt;
-      if (!offer || closed) return false;
+      if (!offer || closed) return 'failed';
       generation += 1;
       const mine = generation;
       // Chrome may give back the device a stuck try is connecting; that try is called off first, or this connect waits on it.
       offer.disconnect();
       try {
         const found = await linksOf(await connected(offer, mine));
-        if (closed || mine !== generation) return false;
+        if (closed || mine !== generation) return 'failed';
         device.removeEventListener('gattserverdisconnected', dropped);
         device = picked;
         gatt = offer;
@@ -209,11 +209,11 @@ export async function connectStrap(bluetooth: BluetoothLike, clock: Clock): Prom
         await subscribe(links);
       } catch {
         if (mine === generation && !closed) void reconnect();
-        return false;
+        return 'failed';
       }
       reconnecting = false;
       events?.reconnected();
-      return true;
+      return 'back';
     },
     async send(command) {
       if (!links.control) throw new Error(`${name} has no PMD control point`);

@@ -17,7 +17,7 @@ class HandStrap implements Strap {
   closed = false;
   picks = 0;
   /** Asked for when the strap is gone for good; a strap that can't be picked again has none. */
-  readonly pickAgain?: () => Promise<boolean>;
+  readonly pickAgain?: () => Promise<'back' | 'closed' | 'failed'>;
   private events: StrapEvents | null = null;
   constructor(
     private readonly sim: SimCore,
@@ -26,7 +26,7 @@ class HandStrap implements Strap {
     if (pickable) {
       this.pickAgain = async () => {
         this.picks += 1;
-        return true;
+        return 'back' as const;
       };
     }
   }

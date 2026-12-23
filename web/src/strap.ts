@@ -9,6 +9,13 @@ export interface StrapEvents {
   reconnected(): void;
 }
 
+/**
+ * What picking a strap again came to: it's back, with `reconnected` sent; the
+ * picker closed without one; or it wouldn't connect, as after the computer's
+ * Bluetooth restarts, when Chrome can't reach it again until the page reloads.
+ */
+export type Picked = 'back' | 'closed' | 'failed';
+
 /** A strap as a sit uses it, whether over Bluetooth or simulated. */
 export interface Strap {
   readonly name: string;
@@ -21,10 +28,9 @@ export interface Strap {
   send(command: Uint8Array): Promise<void>;
   /**
    * Opens the browser's strap picker again, for a strap that dropped and won't
-   * come back by itself; call it on a click or a key. True once the strap is
-   * back, with `reconnected` sent; false if the picker closed or it couldn't connect.
+   * come back by itself; call it on a click or a key.
    */
-  pickAgain?(): Promise<boolean>;
+  pickAgain?(): Promise<Picked>;
   close(): void;
 }
 
