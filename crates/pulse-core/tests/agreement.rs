@@ -16,7 +16,14 @@ fn every(start: f64, step: f64, end: f64) -> Vec<f64> {
 }
 
 fn true_inhales(until: f64) -> Vec<f64> {
-    let target = 1.5 * std::f64::consts::PI;
+    phase_crossings(1.5 * std::f64::consts::PI, until)
+}
+
+fn true_exhales(until: f64) -> Vec<f64> {
+    phase_crossings(0.5 * std::f64::consts::PI, until)
+}
+
+fn phase_crossings(target: f64, until: f64) -> Vec<f64> {
     let mut found = Vec::new();
     let mut previous = (breath_phase(0.0) - target).rem_euclid(TAU);
     let mut at = 0.0;
@@ -266,4 +273,70 @@ fn an_inhale_up_to_three_seconds_before_a_mark_is_its_breath() {
 #[test]
 fn an_inhale_more_than_a_second_after_a_mark_is_another_breath() {
     assert_eq!(agreement(&[101.5], &[100.0], &[], &[]).matched, 0);
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a.iter().zip(&b).map(|(x, y)| x * y).sum()
+}
+
+/// A sitter's mark comes a moment after the breath it marks.
+const REACTION_SECS: f64 = 1.0;
+
+fn marked_at(breaths: Vec<f64>) -> MarkedSit {
+    let marks = breaths.into_iter().map(|at| at + REACTION_SECS).collect();
+    MarkedSit::from_session(&ten_minutes(), marks).expect("the simulated sit has motion")
+}
+
+#[test]
+fn marks_on_the_out_breaths_teach_the_opposite_way_to_marks_on_the_in_breaths() {
+    let breathing_in = marked_at(true_inhales(600.0))
+        .learn_inhale()
+        .expect("in-breaths teach");
+    let breathing_out = marked_at(true_exhales(600.0))
+        .learn_inhale()
+        .expect("out-breaths teach");
+    assert!(
+        dot(breathing_in, breathing_out) < -0.9,
+        "{breathing_in:?} vs {breathing_out:?}"
+    );
+}
+
+#[test]
+fn a_taught_direction_is_a_unit_vector() {
+    let inhale = marked_at(true_inhales(600.0))
+        .learn_inhale()
+        .expect("in-breaths teach");
+    assert!((dot(inhale, inhale) - 1.0).abs() < 1e-9, "{inhale:?}");
+}
+
+#[test]
+fn a_sit_read_with_the_direction_its_marks_teach_meets_the_bar() {
+    let sit = marked_at(true_inhales(600.0));
+    let inhale = sit.learn_inhale().expect("in-breaths teach");
+    assert!(sit.score_with(Some(inhale)).meets_bar());
+}
+
+#[test]
+fn a_sit_read_with_the_opposite_direction_finds_its_out_breaths_instead() {
+    let sit = marked_at(true_inhales(600.0));
+    let inhale = sit.learn_inhale().expect("in-breaths teach");
+    let backwards = sit.score_with(Some(inhale.map(|x| -x))).agreement;
+    assert!(
+        backwards.matched_share().unwrap_or(0.0) < 0.5,
+        "{backwards:?}"
+    );
+}
+
+#[test]
+fn fewer_than_eight_marks_teach_nothing() {
+    let seven = true_inhales(600.0).into_iter().take(7).collect();
+    assert_eq!(marked_at(seven).learn_inhale(), None);
+}
+
+#[test]
+fn marks_that_disagree_teach_nothing() {
+    let mut mixed: Vec<f64> = true_inhales(600.0).into_iter().step_by(2).collect();
+    mixed.extend(true_exhales(600.0).into_iter().skip(1).step_by(2));
+    mixed.sort_by(f64::total_cmp);
+    assert_eq!(marked_at(mixed).learn_inhale(), None);
 }

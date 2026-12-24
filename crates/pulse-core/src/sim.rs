@@ -376,6 +376,7 @@ pub fn simulated_session(
                 kind: EventKind::ClosingBell,
             },
         ],
+        inhale: None,
     }
 }
 

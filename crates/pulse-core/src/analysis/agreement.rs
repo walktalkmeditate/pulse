@@ -3,6 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::breath::learn_inhale;
 use super::coupling::{MAX_CYCLE_SECS, MIN_CYCLE_SECS};
 use super::summary::median;
 use super::{BreathKind, MIN_BREATH_CYCLES, Output, analyze, session_duration};
@@ -106,12 +107,27 @@ impl MarkedSit {
                     kind: EventKind::ClosingBell,
                 }])
                 .collect(),
+            inhale: None,
         }
     }
 
     /// How pulse's breaths in this sit agree with its marks.
     pub fn score(&self) -> Score {
-        let analysis = analyze(&self.session());
+        self.score_with(None)
+    }
+
+    /// The in-breath direction this sit's marks teach, as `pulse sit --teach` would learn it.
+    pub fn learn_inhale(&self) -> Option<[f64; 3]> {
+        learn_inhale(&self.accelerometer, &self.marks)
+    }
+
+    /// How pulse's breaths agree with the marks when it reads the sit with `inhale` as
+    /// the in-breath direction, or guesses the direction itself without one.
+    pub fn score_with(&self, inhale: Option<[f64; 3]>) -> Score {
+        let analysis = analyze(&Session {
+            inhale,
+            ..self.session()
+        });
         let mut inhales = Vec::new();
         let mut left_out = Vec::new();
         for output in &analysis.outputs {

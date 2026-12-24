@@ -23,6 +23,10 @@ pub struct Session {
     pub device: Device,
     pub streams: Streams,
     pub events: Vec<Event>,
+    /// Which way the sitter's chest moves as an in-breath begins, in the strap's axes,
+    /// as pulse learned it with `pulse sit --teach`; none when pulse guesses.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inhale: Option<[f64; 3]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -56,6 +56,7 @@ fn sample_session() -> Session {
                 kind: EventKind::ClosingBell,
             },
         ],
+        inhale: None,
     }
 }
 
@@ -184,4 +185,20 @@ fn splits_polar_names_into_model_and_id() {
             firmware: None
         }
     );
+}
+
+#[test]
+fn a_taught_session_keeps_the_way_its_sitter_breathes_in() {
+    let mut session = sample_session();
+    session.inhale = Some([-0.15, -0.38, -0.91]);
+    assert_eq!(as_value(&session)["inhale"][2], -0.91);
+    assert_eq!(
+        Session::from_json(&session.to_json().unwrap()).unwrap(),
+        session
+    );
+}
+
+#[test]
+fn an_untaught_session_writes_no_inhale() {
+    assert!(as_value(&sample_session()).get("inhale").is_none());
 }

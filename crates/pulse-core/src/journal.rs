@@ -95,6 +95,7 @@ pub fn assemble(
         device: header.device,
         streams,
         events,
+        inhale: None,
     }
 }
 

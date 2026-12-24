@@ -115,10 +115,15 @@ impl Default for Analyzer {
 
 impl Analyzer {
     pub fn new() -> Analyzer {
+        Analyzer::with_inhale(None)
+    }
+
+    /// An analyzer that reads `inhale` as the in-breath direction, or guesses it without one.
+    pub fn with_inhale(inhale: Option<[f64; 3]>) -> Analyzer {
         Analyzer {
             beats: BeatStage::new(),
             hrv: HrvStage::new(),
-            breath: BreathStage::new(),
+            breath: BreathStage::with_inhale(inhale),
             movement: MovementStage::new(),
             coupling: CouplingStage::new(),
             acc_base: None,
@@ -424,7 +429,7 @@ pub fn analyze(session: &Session) -> Analysis {
         Ordering::Equal => a.1.cmp(&b.1),
         other => other,
     });
-    let mut analyzer = Analyzer::new();
+    let mut analyzer = Analyzer::with_inhale(session.inhale);
     for (_, _, item) in &items {
         match item {
             Item::Event(e) => analyzer.push_event(e),

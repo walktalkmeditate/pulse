@@ -41,12 +41,25 @@ fn run(
     swing_bpm: f64,
     moving: impl Fn(f64) -> bool,
 ) -> Vec<BreathOutput> {
-    let mut stage = BreathStage::new();
+    drive(BreathStage::new(), chest, seconds, swing_bpm, moving, None)
+}
+
+fn drive(
+    mut stage: BreathStage,
+    chest: &Chest,
+    seconds: f64,
+    swing_bpm: f64,
+    moving: impl Fn(f64) -> bool,
+    reset_at: Option<f64>,
+) -> Vec<BreathOutput> {
     let beats = heart_beats(seconds, swing_bpm);
     let mut next_beat = 0;
     let mut out = Vec::new();
     for n in 0..(seconds * HZ) as usize {
         let at = n as f64 / HZ;
+        if reset_at == Some(at) {
+            stage.reset();
+        }
         out.extend(stage.push_sample(at, chest_sample(chest, at), moving(at)));
         while next_beat < beats.len() && beats[next_beat].at <= at - HEART_LAG_SECS {
             stage.push_beat(&beats[next_beat]);
@@ -77,8 +90,22 @@ fn assert_on_true_inhales(inhales: &[f64]) {
     }
 }
 
+fn assert_on_high_points(inhales: &[f64]) {
+    assert!(!inhales.is_empty());
+    for &at in inhales {
+        let cycles = at * BREATH_HZ - 0.25;
+        let off_secs = (cycles - cycles.round()).abs() / BREATH_HZ;
+        assert!(off_secs < 1.0, "inhale at {at} should sit on a high point");
+    }
+}
+
 const UPRIGHT: Chest = Chest {
     axis: [0.0, 0.0, 1.0],
+    amplitude_mg: 15.0,
+};
+
+const INVERTED: Chest = Chest {
+    axis: [0.0, 0.0, -1.0],
     amplitude_mg: 15.0,
 };
 
@@ -175,21 +202,40 @@ fn nothing_comes_out_during_the_first_ten_seconds() {
 
 #[test]
 fn without_a_heart_swing_an_upside_down_strap_stays_upside_down() {
-    let inverted = Chest {
-        axis: [0.0, 0.0, -1.0],
-        amplitude_mg: 15.0,
-    };
     let inhales = events(
-        &run(&inverted, 240.0, 0.0, |_| false),
+        &run(&INVERTED, 240.0, 0.0, |_| false),
         BreathKind::Inhale,
         90.0,
     );
-    assert!(!inhales.is_empty());
-    for at in inhales {
-        let cycles = at * BREATH_HZ - 0.25;
-        let off_secs = (cycles - cycles.round()).abs() / BREATH_HZ;
-        assert!(off_secs < 1.0, "inhale at {at} should sit on a high point");
-    }
+    assert_on_high_points(&inhales);
+}
+
+#[test]
+fn a_taught_direction_sets_an_upside_down_strap_right_without_the_heart() {
+    let taught = BreathStage::with_inhale(Some([0.0, 0.0, -1.0]));
+    let out = drive(taught, &INVERTED, 240.0, 0.0, |_| false, None);
+    assert_on_true_inhales(&events(&out, BreathKind::Inhale, 30.0));
+}
+
+#[test]
+fn a_taught_direction_outweighs_the_heart() {
+    let taught_backwards = BreathStage::with_inhale(Some([0.0, 0.0, 1.0]));
+    let out = drive(taught_backwards, &INVERTED, 240.0, 5.0, |_| false, None);
+    assert_on_high_points(&events(&out, BreathKind::Inhale, 90.0));
+}
+
+#[test]
+fn a_taught_direction_survives_a_reset() {
+    let taught_backwards = BreathStage::with_inhale(Some([0.0, 0.0, 1.0]));
+    let out = drive(
+        taught_backwards,
+        &INVERTED,
+        360.0,
+        5.0,
+        |_| false,
+        Some(120.0),
+    );
+    assert_on_high_points(&events(&out, BreathKind::Inhale, 210.0));
 }
 
 fn noise(state: &mut u64) -> f64 {

@@ -1,12 +1,14 @@
 //! Breathing from the chest accelerometer: a live signal for scenes and
-//! confirmed inhale/exhale events for analysis. The heart decides which way
-//! is in, since it speeds up on the inhale.
+//! confirmed inhale/exhale events for analysis. Which way is in comes from the
+//! sitter's own marks when pulse was taught it (`pulse sit --teach`); otherwise
+//! the heart decides, since it speeds up on the inhale.
 
 use std::collections::VecDeque;
 
 use serde::{Deserialize, Serialize};
 
 use super::beats::Beat;
+use crate::session::AccStream;
 
 pub const DETREND_SECS: f64 = 20.0;
 pub const AXIS_SECS: f64 = 30.0;
@@ -19,6 +21,11 @@ pub const LIVE_SCALE: f64 = 1.5;
 pub const RMS_SECS: f64 = 30.0;
 pub const HYSTERESIS_FRACTION: f64 = 0.5;
 pub const MIN_HYSTERESIS_MG: f64 = 8.0;
+pub const LEARN_DETREND_SECS: f64 = 60.0;
+pub const LEARN_SMOOTH_SECS: f64 = 1.5;
+pub const LEARN_SPAN_SECS: f64 = 2.0;
+pub const LEARN_MIN_MARKS: usize = 8;
+pub const LEARN_MIN_AGREEMENT: f64 = 0.7;
 pub const SIGN_EVERY_SECS: f64 = 10.0;
 pub const SIGN_WINDOW_SECS: f64 = 60.0;
 pub const SIGN_FLIP_BELOW: f64 = -0.2;
@@ -130,6 +137,7 @@ pub struct BreathStage {
     next_sign_at: Option<f64>,
     waiting: VecDeque<Beat>,
     last_sample_at: f64,
+    inhale: Option<[f64; 3]>,
 }
 
 impl Default for BreathStage {
@@ -159,6 +167,16 @@ impl BreathStage {
             next_sign_at: None,
             waiting: VecDeque::new(),
             last_sample_at: f64::NEG_INFINITY,
+            inhale: None,
+        }
+    }
+
+    /// A breath stage that reads `inhale` as the in-breath direction, or guesses it
+    /// from the heart without one.
+    pub fn with_inhale(inhale: Option<[f64; 3]>) -> BreathStage {
+        BreathStage {
+            inhale,
+            ..BreathStage::new()
         }
     }
 
@@ -235,6 +253,9 @@ impl BreathStage {
     }
 
     fn vote(&mut self, beat: &Beat) {
+        if self.inhale.is_some() {
+            return;
+        }
         let middle = beat.at - beat.rr_ms / 2000.0;
         let bpm = 60_000.0 / beat.rr_ms;
         self.heart.push_back((middle, bpm));
@@ -268,7 +289,7 @@ impl BreathStage {
 
     pub fn reset(&mut self) {
         let (direction, sign) = (self.direction, self.sign);
-        *self = BreathStage::new();
+        *self = BreathStage::with_inhale(self.inhale);
         self.direction = direction;
         self.sign = sign;
     }
@@ -300,7 +321,7 @@ impl BreathStage {
 
     fn update_direction(&mut self) {
         let m = self.axis.matrix();
-        let mut v = self.direction.unwrap_or_else(|| {
+        let mut v = self.direction.or(self.inhale).unwrap_or_else(|| {
             let k = (0..3)
                 .max_by(|&a, &b| m[a][a].total_cmp(&m[b][b]))
                 .unwrap_or(2);
@@ -314,8 +335,8 @@ impl BreathStage {
             }
             v = next.map(|x| x / norm);
         }
-        match self.direction {
-            Some(previous) if dot(v, previous) < 0.0 => v = v.map(|x| -x),
+        match self.inhale.or(self.direction) {
+            Some(toward) if dot(v, toward) < 0.0 => v = v.map(|x| -x),
             Some(_) => {}
             None => {
                 let k = (0..3)
@@ -479,4 +500,69 @@ fn correlation(pairs: &VecDeque<(f64, f64, f64)>) -> f64 {
         return 0.0;
     }
     cov / (vx.sqrt() * vy.sqrt())
+}
+
+/// The direction the chest's motion takes as an in-breath begins, in the strap's axes,
+/// learned from in-breaths a sitter marked: the average change across each mark of the
+/// motion, detrended over a minute and smoothed over a second and a half. None with
+/// fewer than LEARN_MIN_MARKS usable marks, or when fewer than LEARN_MIN_AGREEMENT of
+/// them agree with the average.
+pub fn learn_inhale(acc: &AccStream, marks: &[f64]) -> Option<[f64; 3]> {
+    let rate = f64::from(acc.rate_hz.max(1));
+    let mut samples: Vec<(f64, [f64; 3])> = Vec::new();
+    for frame in &acc.frames {
+        let n = frame.xyz.len() / 3;
+        for k in 0..n {
+            let at = frame.at - (n - 1 - k) as f64 / rate;
+            samples.push((at, [0, 1, 2].map(|a| f64::from(frame.xyz[3 * k + a]))));
+        }
+    }
+    samples.sort_by(|a, b| a.0.total_cmp(&b.0));
+    if samples.len() < 2 {
+        return None;
+    }
+    let centered = |values: &[[f64; 3]], half: usize| -> Vec<[f64; 3]> {
+        let mut prefix = vec![[0.0; 3]; values.len() + 1];
+        for (i, v) in values.iter().enumerate() {
+            prefix[i + 1] = [0, 1, 2].map(|a| prefix[i][a] + v[a]);
+        }
+        (0..values.len())
+            .map(|i| {
+                let (lo, hi) = (i.saturating_sub(half), (i + half + 1).min(values.len()));
+                [0, 1, 2].map(|a| (prefix[hi][a] - prefix[lo][a]) / (hi - lo) as f64)
+            })
+            .collect()
+    };
+    let raw: Vec<[f64; 3]> = samples.iter().map(|s| s.1).collect();
+    let trend = centered(&raw, (LEARN_DETREND_SECS * rate / 2.0) as usize);
+    let detrended: Vec<[f64; 3]> = raw
+        .iter()
+        .zip(&trend)
+        .map(|(v, t)| [0, 1, 2].map(|a| v[a] - t[a]))
+        .collect();
+    let smooth = centered(&detrended, (LEARN_SMOOTH_SECS * rate / 2.0) as usize);
+    let times: Vec<f64> = samples.iter().map(|s| s.0).collect();
+    let at = |t: f64| -> Option<[f64; 3]> {
+        let i = times.partition_point(|&x| x < t);
+        (i > 0 && i < times.len()).then(|| smooth[i])
+    };
+    let changes: Vec<[f64; 3]> = marks
+        .iter()
+        .filter_map(|&m| {
+            let (before, after) = (at(m - LEARN_SPAN_SECS)?, at(m + LEARN_SPAN_SECS)?);
+            Some([0, 1, 2].map(|a| after[a] - before[a]))
+        })
+        .collect();
+    if changes.len() < LEARN_MIN_MARKS {
+        return None;
+    }
+    let n = changes.len() as f64;
+    let mean: [f64; 3] = [0, 1, 2].map(|a| changes.iter().map(|c| c[a]).sum::<f64>() / n);
+    let size = dot(mean, mean).sqrt();
+    if size <= f64::EPSILON {
+        return None;
+    }
+    let unit = mean.map(|x| x / size);
+    let agreeing = changes.iter().filter(|c| dot(**c, unit) > 0.0).count() as f64;
+    (agreeing / n >= LEARN_MIN_AGREEMENT).then_some(unit)
 }
