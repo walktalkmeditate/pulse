@@ -12,7 +12,7 @@ This retune gets ground truth from the sitter, who marks each in-breath with a k
 
 **Success**, for each marked sit:
 - pulse's breath rate is within 0.5 breaths a minute of the marked rate, both over the whole sit (the bar the simulator tests already hold);
-- after the sit's first minute, at least 90% of the marks are matched by a detected inhale within 2 seconds;
+- after the sit's first minute, at least 90% of the marks are matched by a detected inhale from 3 seconds before the mark to 1 second after;
 - after the sit's first minute, no more than 10% of detected inhales match no mark;
 - the simulator's truth tests (`crates/pulse-core/tests/analysis_truth.rs`) still pass.
 
@@ -32,7 +32,7 @@ The session format doesn't change: marks live beside the sit, not in it. pulse 0
 
 **The sits.** Three, each about ten minutes, still, marking every in-breath: `natural` (breathing as it comes), `slow` (deliberately slow) and `shifting` (natural, with a few shifts of posture, so movement handling is checked against real movement). The author's natural breathing was about 4.5 breaths a minute and their slow breathing about 2 a minute (30-second breaths); in the slow sit a browser tab took the keypresses for a while, and the author chose to keep it with its three unmarked stretches left out of the scoring.
 
-**The score.** A pure function in `pulse-core` takes the detected inhales and the marks and, after the first 60 seconds, pairs each mark with at most one detected inhale within 2 seconds (which absorbs the sitter's reaction time). It reports matched, missed and extra counts, and the marked breath rate beside pulse's reported breath rate. The marked rate is the median of 60 ÷ the gap between consecutive marks, over gaps of 1.5–20 s that don't overlap a movement pulse detected: the same rule and the same stretches pulse uses for its own rate, so the two rates measure the same breaths.
+**The score.** A pure function in `pulse-core` takes the detected inhales and the marks and, after the first 60 seconds, pairs each mark with at most one detected inhale from 3 seconds before it to 1 second after (a mark trails its inhale by the sitter's reaction time, about 1.3 s on the author's sits; the window was centered there on the final review's evidence, with the author's agreement, so a late detector isn't favored). It reports matched, missed and extra counts, and the marked breath rate beside pulse's reported breath rate. The marked rate is the median of 60 ÷ the gap between consecutive marks, over gaps of 1.5–20 s that don't overlap a movement pulse detected: the same rule and the same stretches pulse uses for its own rate, so the two rates measure the same breaths.
 
 **Tests.** `crates/pulse-core/tests/breath_fixtures.rs` holds the bar in §1, one test per fixture, building a session from the fixture's motion and heart rate. Against today's detector they are expected to fail, at least on `slow`; that failure is the tuning's starting point.
 

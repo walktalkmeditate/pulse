@@ -257,3 +257,13 @@ fn a_marked_sit_keeps_no_strap_clock_time() {
         .min();
     assert_eq!(earliest, Some(0));
 }
+
+#[test]
+fn an_inhale_up_to_three_seconds_before_a_mark_is_its_breath() {
+    assert_eq!(agreement(&[97.5], &[100.0], &[], &[]).matched, 1);
+}
+
+#[test]
+fn an_inhale_more_than_a_second_after_a_mark_is_another_breath() {
+    assert_eq!(agreement(&[101.5], &[100.0], &[], &[]).matched, 0);
+}

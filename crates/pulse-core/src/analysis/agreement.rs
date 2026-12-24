@@ -12,8 +12,11 @@ use crate::session::{
 
 /// Marks and inhales in a sit's first minute aren't paired, while the breath stage warms up.
 pub const WARMUP_SECS: f64 = 60.0;
-/// How far apart a mark and an inhale may be and still be one breath; it absorbs the sitter's reaction time.
-pub const MATCH_SECS: f64 = 2.0;
+/// A mark comes after the inhale it marks, by the sitter's reaction time (about 1.3 s on the
+/// author's sits), so an inhale from this long before a mark
+pub const EARLY_SECS: f64 = 3.0;
+/// to this long after it is the breath the mark is for.
+pub const LATE_SECS: f64 = 1.0;
 /// The bar a marked sit must meet: pulse's breath rate within this many breaths a minute of the marked rate,
 pub const RATE_BAR: f64 = 0.5;
 /// at least this share of marks matched,
@@ -159,7 +162,7 @@ pub struct Agreement {
     pub marks: usize,
     /// Inhales pulse found after the first minute, outside any unmarked stretch.
     pub inhales: usize,
-    /// Marks paired with an inhale within MATCH_SECS, each inhale paired once.
+    /// Marks paired with an inhale from EARLY_SECS before to LATE_SECS after, each inhale paired once.
     pub matched: usize,
     /// The marked breath rate over the whole sit, in breaths a minute, by pulse's own rule.
     pub marked_rate: Option<f64>,
@@ -190,39 +193,39 @@ impl Agreement {
 /// gap between consecutive marks, over gaps of MIN_CYCLE_SECS to MAX_CYCLE_SECS
 /// that nothing in `left_out` (movements and data gaps, which pulse leaves out of
 /// its own rate) overlaps. Nothing inside an unmarked stretch is scored, except an
-/// inhale within MATCH_SECS of its ends, which may belong to the mark there.
+/// inhale close enough to its ends to belong to the mark there.
 pub fn agreement(
     inhales: &[f64],
     marks: &[f64],
     left_out: &[(f64, f64)],
     unmarked: &[(f64, f64)],
 ) -> Agreement {
-    let inside = |t: f64, margin: f64| {
+    let inside = |t: f64, after_start: f64, before_end: f64| {
         unmarked
             .iter()
-            .any(|&(s, e)| s + margin < t && t < e - margin)
+            .any(|&(s, e)| s + after_start < t && t < e - before_end)
     };
     let marks = in_order(marks);
     let paired_marks: Vec<f64> = marks
         .iter()
         .copied()
-        .filter(|&t| t >= WARMUP_SECS && !inside(t, 0.0))
+        .filter(|&t| t >= WARMUP_SECS && !inside(t, 0.0, 0.0))
         .collect();
     let paired_inhales: Vec<f64> = in_order(inhales)
         .into_iter()
-        .filter(|&t| t >= WARMUP_SECS && !inside(t, MATCH_SECS))
+        .filter(|&t| t >= WARMUP_SECS && !inside(t, LATE_SECS, EARLY_SECS))
         .collect();
     let (mut i, mut j, mut matched) = (0, 0, 0);
     while i < paired_marks.len() && j < paired_inhales.len() {
         let (mark, inhale) = (paired_marks[i], paired_inhales[j]);
-        if (mark - inhale).abs() <= MATCH_SECS {
+        if inhale < mark - EARLY_SECS {
+            j += 1;
+        } else if inhale > mark + LATE_SECS {
+            i += 1;
+        } else {
             matched += 1;
             i += 1;
             j += 1;
-        } else if inhale < mark {
-            j += 1;
-        } else {
-            i += 1;
         }
     }
     let rates: Vec<f64> = marks
