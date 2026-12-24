@@ -172,10 +172,12 @@ impl BreathStage {
     }
 
     /// A breath stage that reads `inhale` as the in-breath direction, or guesses it
-    /// from the heart without one.
+    /// from the heart without one. A direction of no length, as a hand-edited file
+    /// might hold, is no direction.
     pub fn with_inhale(inhale: Option<[f64; 3]>) -> BreathStage {
         BreathStage {
-            inhale,
+            inhale: inhale
+                .filter(|v| v.iter().all(|x| x.is_finite()) && dot(*v, *v) > f64::EPSILON),
             ..BreathStage::new()
         }
     }

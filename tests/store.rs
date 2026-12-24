@@ -3,7 +3,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 use pulse::journal::{JournalWriter, read, unfinished};
-use pulse::store::{end_from_entries, finalize};
+use pulse::store::{end_from_entries, finalize, rewrite};
 use pulse_core::journal::{Entry, Header};
 use pulse_core::session::{Device, Event, EventKind, HeartRateSample, Session};
 use tempfile::tempdir;
@@ -189,4 +189,20 @@ fn finalize_keeps_the_in_breath_the_sit_was_recorded_with() {
     .unwrap();
     let session = Session::from_json(&fs::read(&saved).unwrap()).unwrap();
     assert_eq!(session.inhale, Some([0.0, -0.6, -0.8]));
+}
+
+#[test]
+fn a_rewrite_that_fails_leaves_no_temporary_file() {
+    let dir = tempdir().unwrap();
+    let target = dir.path().join("2026-12-16_0730_body-scan.pulse.json");
+    fs::create_dir(&target).unwrap();
+    fs::write(target.join("inside"), b"x").unwrap();
+
+    assert!(rewrite(&target, b"{}").is_err());
+
+    let names: Vec<_> = fs::read_dir(dir.path())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name())
+        .collect();
+    assert_eq!(names, vec![target.file_name().unwrap().to_owned()]);
 }

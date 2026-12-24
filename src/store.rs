@@ -121,12 +121,18 @@ fn plain_session_name(name: &str) -> bool {
 /// Replaces `path` with `bytes` through a temporary file beside it, so a reader never
 /// sees half a file.
 pub fn rewrite(path: &Path, bytes: &[u8]) -> Result<()> {
-    let temp = path.with_extension("tmp");
+    let name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let temp = path.with_file_name(format!(".{name}.tmp"));
+    if let Err(err) = write_synced(&temp, bytes).and_then(|()| fs::rename(&temp, path)) {
+        let failure =
+            anyhow::Error::new(err).context(format!("couldn't rewrite {}", path.display()));
+        return Err(discard_unfinished(&temp, failure));
+    }
     let dir = path.parent().unwrap_or(Path::new("."));
-    write_synced(&temp, bytes)
-        .and_then(|()| fs::rename(&temp, path))
-        .and_then(|()| sync_dir(dir))
-        .with_context(|| format!("couldn't rewrite {}", path.display()))
+    sync_dir(dir).with_context(|| format!("couldn't save {}", dir.display()))
 }
 
 fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {

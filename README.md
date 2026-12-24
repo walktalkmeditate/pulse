@@ -212,8 +212,9 @@ Afterward, `Enter` keeps a word about it and `Esc` skips.
 which way the chest moves as you breathe in depends on you and on how the strap sits.
 Sit once with `pulse sit --teach` and press `Space` as each in-breath begins, at least
 eight times. pulse learns the direction, keeps it with your strap, and reads every sit
-from that strap with it, earlier ones included. Without it, pulse guesses the direction
-in each sit, as the website always does.
+from that strap with it, earlier ones included; choosing another strap with
+`pulse devices` forgets it. Without it, pulse guesses the direction in each sit, as it
+always does for sits recorded in the browser.
 
 Seals are drawn as real images in kitty, Ghostty, WezTerm and iTerm2, and in braille
 everywhere else, including inside tmux.

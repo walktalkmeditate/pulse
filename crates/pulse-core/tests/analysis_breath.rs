@@ -225,6 +225,13 @@ fn a_taught_direction_outweighs_the_heart() {
 }
 
 #[test]
+fn a_taught_direction_of_nothing_is_no_direction() {
+    let taught = BreathStage::with_inhale(Some([0.0, 0.0, 0.0]));
+    let out = drive(taught, &UPRIGHT, 120.0, 5.0, |_| false, None);
+    assert_on_true_inhales(&events(&out, BreathKind::Inhale, 20.0));
+}
+
+#[test]
 fn a_taught_direction_survives_a_reset() {
     let taught_backwards = BreathStage::with_inhale(Some([0.0, 0.0, 1.0]));
     let out = drive(

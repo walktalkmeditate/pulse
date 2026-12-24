@@ -55,7 +55,8 @@ fn teaching_records_the_direction_in_the_sit_and_with_the_strap() {
         taught,
         Some(Taught {
             marks: natural().marks.len(),
-            earlier_sits: 0
+            earlier_sits: 0,
+            unwritten: Vec::new(),
         })
     );
     assert!(state.inhale.is_some());
@@ -107,20 +108,61 @@ fn an_earlier_sit_gains_only_the_direction() {
     let sits = dir.path().join("sits");
     let sit = write_sit(&sits, "2026-12-24_1423_breath.pulse.json", STRAP, None);
     let earlier = write_sit(&sits, "2026-12-20_0700_breath.pulse.json", STRAP, None);
-    let as_value = |path: &Path| -> serde_json::Value {
-        serde_json::from_slice(&fs::read(path).unwrap()).unwrap()
-    };
-    let before = as_value(&earlier);
+    let before = fs::read(&earlier).unwrap();
     let marks = write_marks(dir.path(), &natural().marks);
 
     teach(&sit, &marks, &sits, &mut State::default())
         .unwrap()
         .unwrap();
 
-    let mut after = as_value(&earlier);
-    assert!(after["inhale"].is_array());
-    after.as_object_mut().unwrap().remove("inhale");
-    assert_eq!(after, before);
+    let after = fs::read(&earlier).unwrap();
+    let kept = &before[..before.len() - 1];
+    assert!(after.starts_with(kept), "the rest of the sit changed");
+    let added = String::from_utf8(after[kept.len()..].to_vec()).unwrap();
+    assert!(
+        added.starts_with(",\"inhale\":[") && added.ends_with("]}"),
+        "{added}"
+    );
+}
+
+#[test]
+fn an_earlier_sit_with_a_field_pulse_doesnt_know_is_left_as_it_was() {
+    let dir = tempdir().unwrap();
+    let sits = dir.path().join("sits");
+    let sit = write_sit(&sits, "2026-12-24_1423_breath.pulse.json", STRAP, None);
+    let earlier = write_sit(&sits, "2026-12-20_0700_breath.pulse.json", STRAP, None);
+    let annotated = [
+        b"{\"location\":\"porch\",".as_slice(),
+        &fs::read(&earlier).unwrap()[1..],
+    ]
+    .concat();
+    fs::write(&earlier, &annotated).unwrap();
+    let marks = write_marks(dir.path(), &natural().marks);
+
+    let taught = teach(&sit, &marks, &sits, &mut State::default())
+        .unwrap()
+        .unwrap();
+
+    assert_eq!(taught.earlier_sits, 0);
+    assert_eq!(fs::read(&earlier).unwrap(), annotated);
+}
+
+#[test]
+fn an_earlier_sit_that_cant_be_rewritten_doesnt_undo_the_teaching() {
+    let dir = tempdir().unwrap();
+    let sits = dir.path().join("sits");
+    let sit = write_sit(&sits, "2026-12-24_1423_breath.pulse.json", STRAP, None);
+    let earlier = write_sit(&sits, "2026-12-20_0700_breath.pulse.json", STRAP, None);
+    fs::create_dir(sits.join(".2026-12-20_0700_breath.pulse.json.tmp")).unwrap();
+    let marks = write_marks(dir.path(), &natural().marks);
+    let mut state = State::default();
+
+    let taught = teach(&sit, &marks, &sits, &mut state).unwrap().unwrap();
+
+    assert_eq!((taught.earlier_sits, taught.unwritten.len()), (0, 1));
+    assert!(state.inhale.is_some());
+    assert_eq!(inhale_in(&sit), state.inhale);
+    assert_eq!(inhale_in(&earlier), None);
 }
 
 #[test]
@@ -171,11 +213,13 @@ fn a_sit_without_motion_teaches_nothing() {
     let mut session = Session::from_json(&fs::read(&sit).unwrap()).unwrap();
     session.streams.accelerometer = None;
     fs::write(&sit, session.to_json().unwrap()).unwrap();
+    let before = fs::read(&sit).unwrap();
     let marks = write_marks(dir.path(), &natural().marks);
     let mut state = State::default();
 
     assert_eq!(teach(&sit, &marks, &sits, &mut state).unwrap(), None);
     assert_eq!(state, State::default());
+    assert_eq!(fs::read(&sit).unwrap(), before);
 }
 
 #[test]

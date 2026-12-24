@@ -462,6 +462,9 @@ fn report_teaching(
                 1 => println!("it reads your one earlier sit from this strap with it too"),
                 n => println!("it reads your {n} earlier sits from this strap with it too"),
             }
+            for problem in &taught.unwritten {
+                eprintln!("pulse: couldn't add it to an earlier sit: {problem}");
+            }
         }
         None => println!(
             "pulse couldn't learn which way you breathe in: mark at least 8 in-breaths with Space, as each begins"
