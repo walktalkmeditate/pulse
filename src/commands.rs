@@ -1,5 +1,6 @@
 use std::fs;
 use std::io::{self, IsTerminal, Write};
+use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::{Context, Result, bail};
@@ -16,7 +17,7 @@ use crate::ble;
 use crate::cli::{
     BellMode, ExportArgs, ImportArgs, OpenArgs, Scene, SitArgs, SummaryArgs, WallArgs,
 };
-use crate::config::{load_config, load_state, resolve_sit, save_state};
+use crate::config::{State, load_config, load_state, resolve_sit, save_state};
 use crate::corona::CoronaView;
 use crate::darkroom::{DarkroomView, TerminalGuard};
 use crate::diagnostics::Diagnostics;
@@ -32,6 +33,7 @@ use crate::report;
 use crate::simulated;
 use crate::sit::{SitOutcome, SitSetup, SitView, run_sit};
 use crate::store;
+use crate::teach;
 use crate::term::caps::{Caps, SystemEnv};
 use crate::wall;
 
@@ -76,6 +78,11 @@ pub async fn sit(args: SitArgs) -> Result<()> {
 
     let id = Uuid::new_v4().to_string();
     let mut diag = Diagnostics::open(&layout, &id, args.verbose, args.raw_log)?;
+    if args.teach {
+        println!(
+            "teaching pulse your breath: press Space as each in-breath begins, at least 8 times"
+        );
+    }
     let link = if args.simulate {
         println!("starting a simulated strap…");
         simulated::connect(seed())
@@ -90,11 +97,15 @@ pub async fn sit(args: SitArgs) -> Result<()> {
         }
         link
     };
+    if args.teach && !link.info.has_pmd {
+        bail!(
+            "{} doesn't sense the chest's motion, so it can't learn your breath; teaching needs a Polar H10",
+            link.info.name
+        );
+    }
     let bell = make_bell(settings.bell);
     let caps = Caps::detect(&SystemEnv);
-    let marks = args
-        .mark_breaths
-        .then(|| layout.marks.join(format!("{id}.jsonl")));
+    let marks = (args.mark_breaths || args.teach).then(|| layout.marks.join(format!("{id}.jsonl")));
     let inhale = if args.simulate { None } else { state.inhale };
     let setup = SitSetup {
         id,
@@ -106,7 +117,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
         } else {
             Motion::Full
         },
-        marks,
+        marks: marks.clone(),
         inhale,
     };
 
@@ -136,6 +147,9 @@ pub async fn sit(args: SitArgs) -> Result<()> {
                 save_state(&layout.state_file, &state)?;
             }
             println!("saved {}", saved.display());
+            if args.teach {
+                report_teaching(&saved, marks.as_deref(), &layout, &mut state)?;
+            }
             println!("{}", report::after_save(args.simulate));
             if let Err(err) = index::refresh(&layout.sits) {
                 eprintln!("pulse: saved the sit but couldn't update the summary index: {err:#}");
@@ -424,4 +438,34 @@ fn seed() -> u64 {
 
 fn now_rfc3339() -> String {
     chrono::Local::now().to_rfc3339_opts(SecondsFormat::Secs, false)
+}
+
+fn report_teaching(
+    saved: &Path,
+    marks: Option<&Path>,
+    layout: &Layout,
+    state: &mut State,
+) -> Result<()> {
+    let taught = match marks {
+        Some(marks) if marks.exists() => teach::teach(saved, marks, &layout.sits, state)?,
+        _ => None,
+    };
+    match taught {
+        Some(taught) => {
+            save_state(&layout.state_file, state)?;
+            println!(
+                "pulse learned which way you breathe in from {} marked breaths, and reads your sits with it from now on",
+                taught.marks
+            );
+            match taught.earlier_sits {
+                0 => {}
+                1 => println!("it reads your one earlier sit from this strap with it too"),
+                n => println!("it reads your {n} earlier sits from this strap with it too"),
+            }
+        }
+        None => println!(
+            "pulse couldn't learn which way you breathe in: mark at least 8 in-breaths with Space, as each begins"
+        ),
+    }
+    Ok(())
 }

@@ -107,6 +107,9 @@ pub struct SitArgs {
     /// Mark each in-breath with Space, for tuning breath detection against.
     #[arg(long, hide = true)]
     pub mark_breaths: bool,
+    /// Teach pulse which way you breathe in: press Space as each in-breath begins.
+    #[arg(long, conflicts_with = "simulate")]
+    pub teach: bool,
     /// Sit with a simulated strap instead of Bluetooth. Simulated sits are saved apart from real ones.
     #[arg(long)]
     pub simulate: bool,

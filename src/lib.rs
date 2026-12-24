@@ -25,6 +25,7 @@ pub mod report;
 pub mod simulated;
 pub mod sit;
 pub mod store;
+pub mod teach;
 pub mod term;
 pub mod wall;
 

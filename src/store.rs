@@ -118,6 +118,17 @@ fn plain_session_name(name: &str) -> bool {
         && !name.contains("..")
 }
 
+/// Replaces `path` with `bytes` through a temporary file beside it, so a reader never
+/// sees half a file.
+pub fn rewrite(path: &Path, bytes: &[u8]) -> Result<()> {
+    let temp = path.with_extension("tmp");
+    let dir = path.parent().unwrap_or(Path::new("."));
+    write_synced(&temp, bytes)
+        .and_then(|()| fs::rename(&temp, path))
+        .and_then(|()| sync_dir(dir))
+        .with_context(|| format!("couldn't rewrite {}", path.display()))
+}
+
 fn write_synced(path: &Path, bytes: &[u8]) -> io::Result<()> {
     let mut file = File::create(path)?;
     file.write_all(bytes)?;

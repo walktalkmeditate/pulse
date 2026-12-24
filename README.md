@@ -194,6 +194,7 @@ pulse sit                                 # sit until you press q
 pulse sit --practice zazen --minutes 20   # a timed sit, closed by a bell
 pulse sit --scene darkroom                # Corona is the default
 pulse sit --simulate                      # no strap? a simulated one, kept apart
+pulse sit --teach                         # teach pulse which way you breathe in, once
 pulse summary last                        # what your last sit found
 pulse wall                                # your recent seals, in the terminal
 pulse open                                # read your sits in the browser
@@ -207,6 +208,13 @@ your own.
 **While you sit:** `Enter` begins · `t` shows the time · `q` or `Esc` ends the sit.
 Afterward, `Enter` keeps a word about it and `Esc` skips.
 
+**Teach it your breath, once.** pulse finds each breath in the motion of your chest, but
+which way the chest moves as you breathe in depends on you and on how the strap sits.
+Sit once with `pulse sit --teach` and press `Space` as each in-breath begins, at least
+eight times. pulse learns the direction, keeps it with your strap, and reads every sit
+from that strap with it, earlier ones included. Without it, pulse guesses the direction
+in each sit, as the website always does.
+
 Seals are drawn as real images in kitty, Ghostty, WezTerm and iTerm2, and in braille
 everywhere else, including inside tmux.
 
@@ -217,6 +225,8 @@ everywhere else, including inside tmux.
   accelerometer sample as the strap sent it. Settings live in `~/.config/pulse/`.
   Deleting a sit from the dashboard moves it to a trash folder, with an undo; nothing is
   erased on its own.
+- **Teaching** (`pulse sit --teach`) adds one field, which way you breathe in, to your
+  earlier sits from the same strap that don't have it yet. Nothing else in them changes.
 - **Browser:** in the browser's own storage (IndexedDB), on your device.
 - **Between them:** `pulse export` writes a zip the website imports, and the website
   exports a zip `pulse import` reads. The same sits come through, byte for byte.
@@ -235,11 +245,13 @@ doesn't read it yet.
 
 ## Status
 
-pulse is young. Its analysis was tuned on simulated sits and has now met a real strap:
-heartbeats, the ECG and chest motion all come through as they should, but breath
-counting runs high for slow breathing and is being retuned against counted breaths.
-Since every sit keeps its raw data, old sits are redrawn when that happens. Next up:
-three more scenes (Wet paper, Lantern and Night sky) and a replay of the whole sit.
+pulse is young. Its analysis was tuned on simulated sits, then retuned on real ones: three
+sits where the author pressed a key at each in-breath. Taught which way the author
+breathes in, pulse found 98% of those breaths in a still sit, 87% in a slow one and 77% in
+one with shifts in posture; guessing, it finds 60 to 66%. Since every sit keeps its raw
+data, old sits are redrawn whenever the analysis improves. Next up: following the breath
+through changes in posture, three more scenes (Wet paper, Lantern and Night sky) and a
+replay of the whole sit.
 
 ## Development
 
