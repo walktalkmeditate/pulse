@@ -7,8 +7,10 @@ use super::base64;
 
 const CHUNK: usize = 4096;
 
-pub fn image(surface: &Surface, cols: u16, rows: u16, in_place: bool) -> String {
-    let placement = if in_place { ",i=1,p=1,C=1" } else { "" };
+/// `surface` as an image `cols` by `rows` cells; with an id, placed where the cursor is
+/// without moving it, so the next frame can be shown before this one is forgotten.
+pub fn image(surface: &Surface, cols: u16, rows: u16, id: Option<u32>) -> String {
+    let placement = id.map_or_else(String::new, |id| format!(",i={id},p=1,C=1"));
     let keys = format!(
         "a=T,f=32,s={},v={},c={cols},r={rows}{placement},q=2",
         surface.width, surface.height
@@ -31,6 +33,11 @@ pub fn image(surface: &Surface, cols: u16, rows: u16, in_place: bool) -> String 
         }
         start = end;
     }
+}
+
+/// Deletes image `id` and its placements.
+pub fn forget(id: u32) -> String {
+    format!("\x1b_Ga=d,d=I,i={id},q=2\x1b\\")
 }
 
 pub fn clear() -> &'static str {

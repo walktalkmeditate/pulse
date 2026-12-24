@@ -130,7 +130,7 @@ fn base64_matches_the_standard_vectors() {
 #[test]
 fn kitty_sends_the_pixels_in_chunks_of_at_most_4096() {
     let image = surface(64, 64, &[(3, 3)]);
-    let escapes = kitty::image(&image, 20, 10, true);
+    let escapes = kitty::image(&image, 20, 10, Some(1));
     let chunks: Vec<&str> = escapes.split("\x1b\\").filter(|c| !c.is_empty()).collect();
     assert!(chunks.len() > 1);
     let first = chunks[0];
@@ -151,7 +151,7 @@ fn kitty_sends_the_pixels_in_chunks_of_at_most_4096() {
 
 #[test]
 fn kitty_inline_images_carry_no_placement_ids() {
-    let escapes = kitty::image(&surface(4, 4, &[]), 2, 1, false);
+    let escapes = kitty::image(&surface(4, 4, &[]), 2, 1, None);
     assert!(escapes.starts_with("\x1b_Ga=T,f=32,s=4,v=4,c=2,r=1,q=2,m=0;"));
 }
 
@@ -285,7 +285,7 @@ fn a_braille_picture_in_place_moves_to_each_row() {
         &surface(2, 8, &[(0, 0), (0, 4)]),
         PAPER,
         region,
-        Placement::InPlace,
+        Placement::InPlace { image: 1 },
     );
     assert_eq!(escapes, "\x1b[3;6H\u{2801}\x1b[4;6H\u{2801}");
     let inline = picture(

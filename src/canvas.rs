@@ -25,6 +25,9 @@ pub struct Canvas {
     last: String,
     layout: Option<Layout>,
     drawn: Option<Drawn>,
+    /// The kitty image on screen (1 or 2), so the next frame takes the other id; 0 for none.
+    image: u32,
+    captioned: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -72,6 +75,8 @@ impl Canvas {
             last: String::new(),
             layout: None,
             drawn: None,
+            image: 0,
+            captioned: None,
         }
     }
 
@@ -99,10 +104,18 @@ impl Canvas {
             edge: picture_.edge,
         };
         if self.drawn.as_ref() != Some(&drawn) {
-            out.push_str(&draw(&self.caps, self.paper, picture_, size));
+            let image = if self.image == 1 { 2 } else { 1 };
+            out.push_str(&draw(&self.caps, self.paper, picture_, size, image));
+            if self.caps.graphics == Graphics::Kitty && self.image != 0 {
+                out.push_str(&kitty::forget(self.image));
+            }
+            self.image = image;
             self.drawn = Some(drawn);
         }
-        out.push_str(&captions(&self.caps, self.paper, size, lines));
+        if self.captioned.as_deref() != Some(lines) {
+            out.push_str(&captions(&self.caps, self.paper, size, lines));
+            self.captioned = Some(lines.to_vec());
+        }
         out
     }
 
@@ -124,6 +137,8 @@ impl Canvas {
         }
         self.layout = Some(layout);
         self.drawn = None;
+        self.image = 0;
+        self.captioned = None;
         let mut out = String::new();
         if self.caps.graphics == Graphics::Kitty {
             out.push_str(kitty::clear());
@@ -219,7 +234,7 @@ fn region((width, height): (u16, u16)) -> Region {
     square(width, height, CAPTION_ROWS + 1)
 }
 
-fn draw(caps: &Caps, paper: Rgb, picture_: &Picture<'_>, size: (u16, u16)) -> String {
+fn draw(caps: &Caps, paper: Rgb, picture_: &Picture<'_>, size: (u16, u16), image: u32) -> String {
     let region = region(size);
     let mut map = ink(
         picture_.drawing,
@@ -232,7 +247,7 @@ fn draw(caps: &Caps, paper: Rgb, picture_: &Picture<'_>, size: (u16, u16)) -> St
         map = map.develop(t);
     }
     let surface = map.paint(picture_.ink, paper);
-    picture(caps, &surface, paper, region, Placement::InPlace)
+    picture(caps, &surface, paper, region, Placement::InPlace { image })
 }
 
 fn captions(caps: &Caps, paper: Rgb, size: (u16, u16), lines: &[String]) -> String {

@@ -30,6 +30,27 @@ fn ring() -> Drawing {
     }
 }
 
+fn kitty() -> Caps {
+    Caps {
+        graphics: Graphics::Kitty,
+        color: ColorDepth::Truecolor,
+        reduce_motion: false,
+    }
+}
+
+fn ring_of(radius: f64) -> Drawing {
+    Drawing {
+        shapes: vec![Shape::Arc {
+            radius,
+            start: 0.0,
+            end: std::f64::consts::TAU,
+            width: 0.02,
+            alpha: 1.0,
+        }],
+        wobble: None,
+    }
+}
+
 fn seal() -> Seal {
     let mut input = SealInput::new("sit-1", "2026-12-17T06:40:00+09:00", "zazen");
     input.duration = 1200.0;
@@ -248,4 +269,54 @@ fn a_256_color_screen_is_painted_with_the_paper() {
     let out = canvas.compose(&picture(&drawing), (40, 24), &["hello".to_string()]);
     assert!(out.starts_with("\x1b[48;5;233m"), "{out:?}");
     assert!(!out.contains("\x1b[48;5;17m"), "no navy");
+}
+
+#[test]
+fn kitty_frames_take_turns_between_two_images() {
+    let mut canvas = Canvas::new(kitty(), PAPER);
+    let ids: Vec<String> = [0.40, 0.35, 0.30]
+        .iter()
+        .map(|&radius| {
+            let out = canvas.compose(&picture(&ring_of(radius)), (40, 24), &[]);
+            out.split(",i=")
+                .nth(1)
+                .unwrap()
+                .split(',')
+                .next()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    assert_eq!(ids, ["1", "2", "1"]);
+}
+
+#[test]
+fn a_new_kitty_frame_is_shown_before_the_last_is_forgotten() {
+    let mut canvas = Canvas::new(kitty(), PAPER);
+    canvas.compose(&picture(&ring_of(0.40)), (40, 24), &[]);
+    let next = canvas.compose(&picture(&ring_of(0.35)), (40, 24), &[]);
+    let shown = next.find(",i=2,p=1").unwrap();
+    let forgotten = next.find("\x1b_Ga=d,d=I,i=1,q=2\x1b\\");
+    assert!(forgotten.is_some_and(|at| at > shown), "{next:?}");
+}
+
+#[test]
+fn an_unchanged_caption_is_not_written_again_with_a_new_frame() {
+    let mut canvas = Canvas::new(braille(), PAPER);
+    let lines = ["listening for your heart…".to_string()];
+    canvas.compose(&picture(&ring_of(0.40)), (40, 24), &lines);
+    let next = canvas.compose(&picture(&ring_of(0.35)), (40, 24), &lines);
+    assert!(
+        !next.contains("listening") && !next.contains("\x1b[2K"),
+        "{next:?}"
+    );
+}
+
+#[test]
+fn the_caption_is_written_again_after_a_resize() {
+    let mut canvas = Canvas::new(braille(), PAPER);
+    let lines = ["0:42".to_string()];
+    canvas.compose(&picture(&ring()), (40, 24), &lines);
+    let resized = canvas.compose(&picture(&ring()), (50, 30), &lines);
+    assert!(resized.contains("0:42"), "{resized:?}");
 }

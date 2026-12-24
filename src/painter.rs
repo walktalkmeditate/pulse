@@ -11,7 +11,7 @@ use pulse_core::draw::Rgb;
 use pulse_core::scene::Motion;
 
 use crate::canvas::{Canvas, Job};
-use crate::term::caps::{Caps, Graphics};
+use crate::term::caps::Caps;
 
 #[derive(Default)]
 struct Slot {
@@ -35,7 +35,6 @@ impl Shared {
 pub struct Painter {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
-    graphics: Graphics,
     requested_at: Option<Instant>,
 }
 
@@ -55,16 +54,14 @@ impl Painter {
         Painter {
             shared,
             thread: Some(thread),
-            graphics: caps.graphics,
             requested_at: None,
         }
     }
 
     pub fn due(&self, motion: Motion) -> bool {
-        let interval = match (motion, self.graphics) {
-            (Motion::Reduced, _) => 1.0,
-            (Motion::Full, Graphics::Kitty) => 0.05,
-            (Motion::Full, _) => 0.1,
+        let interval = match motion {
+            Motion::Reduced => 1.0,
+            Motion::Full => 0.1,
         };
         self.requested_at
             .is_none_or(|at| at.elapsed().as_secs_f64() >= interval - 0.001)

@@ -123,6 +123,19 @@ fn frames_are_paced_by_the_terminal_kind() {
 }
 
 #[test]
+fn kitty_terminals_get_at_most_ten_frames_a_second() {
+    let (terminal, _) = slow(0);
+    let kitty = Caps {
+        graphics: Graphics::Kitty,
+        ..caps()
+    };
+    let mut painter = Painter::spawn(kitty, PAPER, terminal);
+    painter.paint(job("a")).unwrap();
+    sleep(Duration::from_millis(60));
+    assert!(!painter.due(Motion::Full));
+}
+
+#[test]
 fn a_terminal_that_fails_is_reported_on_the_next_paint() {
     let mut painter = Painter::spawn(caps(), PAPER, Broken);
     painter.paint(job("a")).unwrap();

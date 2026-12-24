@@ -25,7 +25,10 @@ pub struct Region {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Placement {
-    InPlace,
+    /// Drawn over the screen where it stands; kitty terminals show it as image `image`.
+    InPlace {
+        image: u32,
+    },
     Inline,
 }
 
@@ -70,7 +73,9 @@ pub fn picture(
                 .enumerate()
             {
                 match placement {
-                    Placement::InPlace => out.push_str(&move_to(region.col, region.row + i as u16)),
+                    Placement::InPlace { .. } => {
+                        out.push_str(&move_to(region.col, region.row + i as u16));
+                    }
                     Placement::Inline => {
                         if i > 0 {
                             out.push_str("\r\n");
@@ -81,18 +86,17 @@ pub fn picture(
             }
         }
         Graphics::Kitty => {
-            if placement == Placement::InPlace {
-                out.push_str(&move_to(region.col, region.row));
-            }
-            out.push_str(&kitty::image(
-                surface,
-                region.cols,
-                region.rows,
-                placement == Placement::InPlace,
-            ));
+            let id = match placement {
+                Placement::InPlace { image } => {
+                    out.push_str(&move_to(region.col, region.row));
+                    Some(image)
+                }
+                Placement::Inline => None,
+            };
+            out.push_str(&kitty::image(surface, region.cols, region.rows, id));
         }
         Graphics::ITerm2 => {
-            if placement == Placement::InPlace {
+            if matches!(placement, Placement::InPlace { .. }) {
                 out.push_str(&move_to(region.col, region.row));
             }
             out.push_str(&iterm::image(surface, region.cols, region.rows));
