@@ -33,6 +33,8 @@ pub struct SitSetup {
     pub motion: Motion,
     /// Where Space keeps marked in-breaths (`--mark-breaths`); none when not marking.
     pub marks: Option<PathBuf>,
+    /// Which way the sitter's chest moves as an in-breath begins, if pulse has learned it.
+    pub inhale: Option<[f64; 3]>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -209,10 +211,11 @@ pub async fn run_sit(
                             device: Device::from_advertised_name(&info.name, info.firmware.clone()),
                             ecg: streams.ecg,
                             accelerometer: streams.acc,
+                            inhale: setup.inhale,
                         };
                         scene = SceneState::new(kind, scene_input(setup, &header.started_at));
                         journal = Some(JournalWriter::create(&setup.journal_dir, &header)?);
-                        analyzer = Some(Analyzer::new());
+                        analyzer = Some(Analyzer::with_inhale(setup.inhale));
                         began_at = Some(now);
                         last_flush = now;
                     }

@@ -19,11 +19,28 @@ pub struct Config {
     pub dot: Option<bool>,
 }
 
-#[derive(Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
     pub device: Option<String>,
     pub last_practice: Option<String>,
+    /// Which way the sitter's chest moves as an in-breath begins, learned with
+    /// `pulse sit --teach` for the remembered strap.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inhale: Option<[f64; 3]>,
+}
+
+impl State {
+    /// Remembers `device` as the strap to look for; true when that changed it. A
+    /// different strap may sit on a different chest, so its in-breath is forgotten.
+    pub fn remember(&mut self, device: &str) -> bool {
+        if self.device.as_deref() == Some(device) {
+            return false;
+        }
+        self.device = Some(device.to_string());
+        self.inhale = None;
+        true
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

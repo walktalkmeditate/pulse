@@ -18,6 +18,7 @@ fn header(id: &str) -> Header {
         device: Device::from_advertised_name("Polar H10 A1B2C3D4", None),
         ecg: false,
         accelerometer: false,
+        inhale: None,
     }
 }
 
@@ -167,4 +168,25 @@ fn unfinished_lists_only_journals() {
         vec![dir.path().join("a.jsonl")]
     );
     assert!(unfinished(&dir.path().join("missing")).unwrap().is_empty());
+}
+
+#[test]
+fn finalize_keeps_the_in_breath_the_sit_was_recorded_with() {
+    let dir = tempdir().unwrap();
+    let header = Header {
+        inhale: Some([0.0, -0.6, -0.8]),
+        ..header("taught")
+    };
+    let mut journal = JournalWriter::create(&dir.path().join("journal"), &header).unwrap();
+    journal.append(&beat(1.0)).unwrap();
+    journal.flush().unwrap();
+    let saved = finalize(
+        journal.path(),
+        &dir.path().join("sits"),
+        Some("2026-12-16T07:50:00-08:00".into()),
+        None,
+    )
+    .unwrap();
+    let session = Session::from_json(&fs::read(&saved).unwrap()).unwrap();
+    assert_eq!(session.inhale, Some([0.0, -0.6, -0.8]));
 }

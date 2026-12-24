@@ -125,7 +125,43 @@ fn state_round_trips() {
     let state = State {
         device: Some("Polar H10 A1B2C3D4".into()),
         last_practice: Some("metta".into()),
+        inhale: Some([-0.1, -0.4, -0.9]),
     };
     save_state(&path, &state).unwrap();
     assert_eq!(load_state(&path).unwrap(), state);
+}
+
+#[test]
+fn remembering_another_strap_forgets_the_in_breath_taught_with_the_last() {
+    let mut state = State {
+        device: Some("Polar H10 A1B2C3D4".into()),
+        last_practice: None,
+        inhale: Some([-0.1, -0.4, -0.9]),
+    };
+    assert!(state.remember("Polar H10 E5F6A7B8"));
+    assert_eq!(state.device.as_deref(), Some("Polar H10 E5F6A7B8"));
+    assert_eq!(state.inhale, None);
+}
+
+#[test]
+fn remembering_the_same_strap_keeps_its_in_breath() {
+    let mut state = State {
+        device: Some("Polar H10 A1B2C3D4".into()),
+        last_practice: None,
+        inhale: Some([-0.1, -0.4, -0.9]),
+    };
+    assert!(!state.remember("Polar H10 A1B2C3D4"));
+    assert_eq!(state.inhale, Some([-0.1, -0.4, -0.9]));
+}
+
+#[test]
+fn a_state_from_before_teaching_loads_without_a_direction() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("state.toml");
+    fs::write(
+        &path,
+        "device = \"Polar H10 A1B2C3D4\"\nlast_practice = \"metta\"\n",
+    )
+    .unwrap();
+    assert_eq!(load_state(&path).unwrap().inhale, None);
 }

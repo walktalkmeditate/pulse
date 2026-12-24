@@ -85,8 +85,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
             state.device.as_deref().unwrap_or("your heart rate strap")
         );
         let link = ble::connect(state.device.as_deref()).await?;
-        if state.device.as_deref() != Some(link.info.name.as_str()) {
-            state.device = Some(link.info.name.clone());
+        if state.remember(&link.info.name) {
             save_state(&layout.state_file, &state)?;
         }
         link
@@ -96,6 +95,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
     let marks = args
         .mark_breaths
         .then(|| layout.marks.join(format!("{id}.jsonl")));
+    let inhale = if args.simulate { None } else { state.inhale };
     let setup = SitSetup {
         id,
         settings,
@@ -107,6 +107,7 @@ pub async fn sit(args: SitArgs) -> Result<()> {
             Motion::Full
         },
         marks,
+        inhale,
     };
 
     let (outcome, key_task) = {
@@ -323,7 +324,7 @@ pub async fn devices() -> Result<()> {
         parse_choice(&answer, names.len())
             .with_context(|| format!("{:?} isn't one of the listed straps", answer.trim()))?
     };
-    state.device = Some(names[chosen].clone());
+    state.remember(&names[chosen]);
     save_state(&layout.state_file, &state)?;
     println!("pulse will use {} from now on.", names[chosen]);
     Ok(())

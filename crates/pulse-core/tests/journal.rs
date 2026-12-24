@@ -13,6 +13,7 @@ fn header(ecg: bool, accelerometer: bool) -> Header {
         device: Device::from_advertised_name("Polar H10 A1B2C3D4", None),
         ecg,
         accelerometer,
+        inhale: None,
     }
 }
 
@@ -177,4 +178,12 @@ fn reports_a_corrupt_line_in_the_middle_with_its_number() {
 #[test]
 fn an_empty_journal_is_an_error() {
     assert!(matches!(parse_journal(""), Err(JournalError::Empty)));
+}
+
+#[test]
+fn a_journal_header_from_pulse_0_1_0_reads_without_a_direction() {
+    let written_by_0_1_0 = serde_json::to_string(&header(true, true)).unwrap();
+    assert!(!written_by_0_1_0.contains("inhale"));
+    let read: Header = serde_json::from_str(&written_by_0_1_0).unwrap();
+    assert_eq!(read.inhale, None);
 }

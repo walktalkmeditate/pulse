@@ -19,6 +19,9 @@ pub struct Header {
     pub device: Device,
     pub ecg: bool,
     pub accelerometer: bool,
+    /// Which way the sitter's chest moves as an in-breath begins, as pulse learned it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inhale: Option<[f64; 3]>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -95,7 +98,7 @@ pub fn assemble(
         device: header.device,
         streams,
         events,
-        inhale: None,
+        inhale: header.inhale,
     }
 }
 

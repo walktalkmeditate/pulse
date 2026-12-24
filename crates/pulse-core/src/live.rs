@@ -94,6 +94,7 @@ impl LiveSit {
                         device: self.setup.device.clone(),
                         ecg: streams.ecg,
                         accelerometer: streams.acc,
+                        inhale: None,
                     };
                     out.push(journal_line(&header));
                     self.scene = SceneState::new(self.setup.scene, scene_input(&self.setup, wall));

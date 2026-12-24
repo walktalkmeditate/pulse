@@ -98,6 +98,7 @@ fn setup(dir: &std::path::Path, scene: Scene, minutes: u32) -> SitSetup {
         clock: fixed_clock,
         motion: Motion::Full,
         marks: None,
+        inhale: None,
     }
 }
 

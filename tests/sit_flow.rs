@@ -86,6 +86,7 @@ async fn records_a_timed_sit_from_signal_to_saved_file() {
         clock: fixed_clock,
         motion: Motion::Full,
         marks: None,
+        inhale: None,
     };
 
     let strap = tokio::spawn(async move {
@@ -202,6 +203,7 @@ async fn quitting_before_the_bell_saves_nothing() {
         clock: fixed_clock,
         motion: Motion::Full,
         marks: None,
+        inhale: None,
     };
     let strap = tokio::spawn(async move {
         for _ in 0..3 {
@@ -264,6 +266,7 @@ async fn bell_problems_are_noted_for_after_the_sit_not_printed() {
         clock: fixed_clock,
         motion: Motion::Full,
         marks: None,
+        inhale: None,
     };
     let bell = TroubledBell {
         problem: RefCell::new(Some("the audio device went away".into())),
@@ -312,6 +315,7 @@ async fn space_marks_breaths_while_sitting_and_only_then() {
         clock: fixed_clock,
         motion: Motion::Full,
         marks: Some(marks.clone()),
+        inhale: None,
     };
 
     let strap = tokio::spawn(async move {
@@ -406,6 +410,7 @@ async fn space_during_the_reveal_doesnt_cut_it_short_while_marking() {
         clock: fixed_clock,
         motion: Motion::Full,
         marks: Some(dir.path().join("marks").join("marked-sit.jsonl")),
+        inhale: None,
     };
 
     let strap = tokio::spawn(async move {
@@ -452,4 +457,66 @@ async fn space_during_the_reveal_doesnt_cut_it_short_while_marking() {
         "{outcome:?}, {} reveal frames",
         view.frames
     );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_sit_records_the_in_breath_it_was_given() {
+    let dir = tempdir().unwrap();
+    let (strap_tx, strap_rx) = mpsc::channel(64);
+    let (command_tx, _command_rx) = mpsc::channel(8);
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let link = DeviceLink {
+        info: DeviceInfo {
+            name: "TICKR".into(),
+            has_pmd: false,
+            firmware: None,
+        },
+        events: strap_rx,
+        commands: command_tx,
+    };
+    let setup = SitSetup {
+        id: "taught".into(),
+        settings: settings(Some(1)),
+        journal_dir: dir.path().join("journal"),
+        clock: fixed_clock,
+        motion: Motion::Full,
+        marks: None,
+        inhale: Some([0.0, -0.6, -0.8]),
+    };
+    let strap = tokio::spawn(async move {
+        for _ in 0..3 {
+            strap_tx
+                .send(DeviceEvent::HeartRate(hr_packet()))
+                .await
+                .unwrap();
+            sleep(Duration::from_secs(1)).await;
+        }
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_secs(70)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        strap_tx
+    });
+
+    let outcome = run_sit(
+        &setup,
+        link,
+        key_rx,
+        &mut NullView,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    drop(strap.await.unwrap());
+    let SitOutcome::Saved {
+        journal,
+        ended_at,
+        note,
+    } = outcome
+    else {
+        panic!("expected a saved sit, got {outcome:?}");
+    };
+    let saved = store::finalize(&journal, &dir.path().join("sits"), Some(ended_at), note).unwrap();
+    let session = Session::from_json(&std::fs::read(&saved).unwrap()).unwrap();
+    assert_eq!(session.inhale, Some([0.0, -0.6, -0.8]));
 }
