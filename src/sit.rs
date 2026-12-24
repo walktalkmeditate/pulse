@@ -291,7 +291,15 @@ pub async fn run_sit(
         }
     };
     if let Some(seal) = &seal {
-        reveal(&mut keys, view, &scene, seal, setup.motion).await?;
+        reveal(
+            &mut keys,
+            view,
+            &scene,
+            seal,
+            setup.motion,
+            setup.marks.is_some(),
+        )
+        .await?;
     }
     let note = ask_note(&mut keys, view, seal.as_ref()).await?;
     Ok(SitOutcome::Saved {
@@ -328,12 +336,15 @@ fn analyze_entry(analyzer: &mut Analyzer, entry: &Entry) -> Vec<Output> {
     }
 }
 
+/// Plays the seal's reveal; a key cuts it short, except Space in a marked sit, which a
+/// sitter marking with eyes closed may press once more after the bell.
 async fn reveal(
     keys: &mut mpsc::Receiver<KeyEvent>,
     view: &mut dyn SitView,
     scene: &SceneState,
     seal: &Seal,
     motion: Motion,
+    marking: bool,
 ) -> Result<()> {
     let total = scene.reveal_secs(motion);
     let start = Instant::now();
@@ -351,7 +362,10 @@ async fn reveal(
             return Ok(());
         }
         tokio::select! {
-            _ = keys.recv() => {
+            key = keys.recv() => {
+                if marking && key.as_ref().is_some_and(|k| sit_key(k) == Some(SitKey::Mark)) {
+                    continue;
+                }
                 view.render_reveal(&RevealFrame { scene, seal, t: total, motion })?;
                 return Ok(());
             }

@@ -21,7 +21,7 @@ impl NoteEditor {
     pub fn apply(&mut self, key: &KeyEvent) -> NoteStatus {
         match key.code {
             KeyCode::Enter => {
-                NoteStatus::Done(Some(self.text.clone()).filter(|t| !t.trim().is_empty()))
+                NoteStatus::Done(Some(self.text.trim().to_string()).filter(|t| !t.is_empty()))
             }
             KeyCode::Esc => NoteStatus::Done(None),
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {

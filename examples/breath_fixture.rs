@@ -21,6 +21,9 @@ fn main() -> Result<()> {
     let [sit_path, marks_path, name, stretches @ ..] = args.as_slice() else {
         bail!("usage: breath_fixture <sit file> <marks file> <name> [<from>-<to> ...]");
     };
+    if name.is_empty() || name.contains(['/', '\\', '.']) {
+        bail!("{name:?} should be a plain name, like natural");
+    }
     let unmarked = stretches
         .iter()
         .map(|stretch| stretch_of(stretch))
@@ -28,13 +31,33 @@ fn main() -> Result<()> {
     let bytes = fs::read(sit_path).with_context(|| format!("couldn't read {sit_path}"))?;
     let session =
         Session::from_json(&bytes).with_context(|| format!("{sit_path} isn't a pulse sit"))?;
-    let marks = read_marks(Path::new(marks_path))?;
+    let marks_file = Path::new(marks_path);
+    if marks_file
+        .file_stem()
+        .is_none_or(|stem| *stem != *session.id)
+    {
+        bail!(
+            "{marks_path} isn't this sit's marks: they're kept as marks/{}.jsonl",
+            session.id
+        );
+    }
+    let marks = read_marks(marks_file)?;
     if marks.is_empty() {
         bail!("{marks_path} holds no marks");
     }
     let Some(mut marked) = MarkedSit::from_session(&session, marks) else {
         bail!("{sit_path} has no motion recording to tune breath detection against");
     };
+    if let Some(stray) = marked
+        .marks
+        .iter()
+        .find(|&&at| !(0.0..=marked.duration_secs).contains(&at))
+    {
+        bail!(
+            "{marks_path} has a mark at {stray:.1} s, outside the sit's {:.0} s",
+            marked.duration_secs
+        );
+    }
     marked.unmarked = unmarked;
     let folder =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/pulse-core/tests/fixtures/breath");

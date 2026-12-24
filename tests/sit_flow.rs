@@ -8,10 +8,13 @@ use pulse::config::SitSettings;
 use pulse::device::{DeviceEvent, DeviceInfo, DeviceLink};
 use pulse::diagnostics::Diagnostics;
 use pulse::marks::read_marks;
-use pulse::sit::{NullView, SitKey, SitOutcome, SitSetup, run_sit, sit_key};
+use pulse::sit::{
+    Frame, NullView, RevealFrame, SitKey, SitOutcome, SitSetup, SitView, run_sit, sit_key,
+};
 use pulse::store;
 use pulse_core::pmd::{start_acc_command, start_ecg_command};
 use pulse_core::scene::Motion;
+use pulse_core::seal::Seal;
 use pulse_core::session::{EventKind, Session};
 use tempfile::tempdir;
 use tokio::sync::mpsc;
@@ -358,5 +361,95 @@ async fn space_marks_breaths_while_sitting_and_only_then() {
     assert!(
         kept.len() == 2 && (kept[0] - 4.0).abs() < 0.2 && (kept[1] - 9.0).abs() < 0.2,
         "{kept:?}"
+    );
+}
+
+#[derive(Default)]
+struct RevealCounter {
+    frames: usize,
+}
+
+impl SitView for RevealCounter {
+    fn render(&mut self, _frame: &Frame<'_>) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    fn render_reveal(&mut self, _reveal: &RevealFrame<'_>) -> anyhow::Result<()> {
+        self.frames += 1;
+        Ok(())
+    }
+
+    fn render_note(&mut self, _seal: Option<&Seal>, _text: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn space_during_the_reveal_doesnt_cut_it_short_while_marking() {
+    let dir = tempdir().unwrap();
+    let (strap_tx, strap_rx) = mpsc::channel(64);
+    let (command_tx, mut command_rx) = mpsc::channel(8);
+    let (key_tx, key_rx) = mpsc::channel(8);
+    let link = DeviceLink {
+        info: DeviceInfo {
+            name: "Polar H10 A1B2C3D4".into(),
+            has_pmd: true,
+            firmware: None,
+        },
+        events: strap_rx,
+        commands: command_tx,
+    };
+    let setup = SitSetup {
+        id: "marked-sit".into(),
+        settings: settings(Some(1)),
+        journal_dir: dir.path().join("journal"),
+        clock: fixed_clock,
+        motion: Motion::Full,
+        marks: Some(dir.path().join("marks").join("marked-sit.jsonl")),
+    };
+
+    let strap = tokio::spawn(async move {
+        for _ in 0..3 {
+            strap_tx
+                .send(DeviceEvent::HeartRate(hr_packet()))
+                .await
+                .unwrap();
+            sleep(Duration::from_secs(1)).await;
+        }
+        assert_eq!(command_rx.recv().await.unwrap(), start_ecg_command());
+        strap_tx
+            .send(DeviceEvent::PmdControl(vec![0xF0, 0x02, 0x00, 0x00, 0x00]))
+            .await
+            .unwrap();
+        assert_eq!(command_rx.recv().await.unwrap(), start_acc_command());
+        strap_tx
+            .send(DeviceEvent::PmdControl(vec![0xF0, 0x02, 0x02, 0x00, 0x00]))
+            .await
+            .unwrap();
+        sleep(Duration::from_millis(200)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+        sleep(Duration::from_millis(60_500)).await;
+        key_tx.send(press(KeyCode::Char(' '))).await.unwrap();
+        sleep(Duration::from_secs(60)).await;
+        key_tx.send(press(KeyCode::Enter)).await.unwrap();
+    });
+
+    let mut view = RevealCounter::default();
+    let outcome = run_sit(
+        &setup,
+        link,
+        key_rx,
+        &mut view,
+        &SilentBell,
+        &mut Diagnostics::none(),
+    )
+    .await
+    .unwrap();
+    strap.await.unwrap();
+
+    assert!(
+        matches!(outcome, SitOutcome::Saved { .. }) && view.frames > 50,
+        "{outcome:?}, {} reveal frames",
+        view.frames
     );
 }

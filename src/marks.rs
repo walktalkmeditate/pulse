@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 
-/// Presses closer together than this are one mark: a held key repeats, and no breath is this short.
-pub const MIN_MARK_GAP_SECS: f64 = 0.5;
+/// Presses closer together than this are one mark: a held key repeats, after a
+/// delay that can pass half a second, and no breath is this short.
+pub const MIN_MARK_GAP_SECS: f64 = 1.0;
 
 #[derive(Serialize, Deserialize)]
 struct Mark {

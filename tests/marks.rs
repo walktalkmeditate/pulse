@@ -20,8 +20,9 @@ fn a_held_key_makes_one_mark() {
     let dir = tempdir().unwrap();
     let path = dir.path().join("sit.jsonl");
     let mut writer = MarkWriter::new(path.clone());
-    for i in 0..=33 {
-        writer.mark(30.0 + f64::from(i) * 0.03).unwrap();
+    writer.mark(30.0).unwrap();
+    for i in 0..=30 {
+        writer.mark(30.66 + f64::from(i) * 0.03).unwrap();
     }
     writer.mark(34.0).unwrap();
     assert_eq!(read_marks(&path).unwrap(), vec![30.0, 34.0]);

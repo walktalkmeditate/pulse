@@ -54,3 +54,13 @@ fn the_note_stops_growing_at_the_limit() {
     type_text(&mut editor, &"é".repeat(MAX_NOTE_CHARS + 5));
     assert_eq!(editor.text().chars().count(), MAX_NOTE_CHARS);
 }
+
+#[test]
+fn spaces_around_the_note_are_left_off() {
+    let mut editor = NoteEditor::default();
+    type_text(&mut editor, "  calm  ");
+    assert_eq!(
+        editor.apply(&key(KeyCode::Enter)),
+        NoteStatus::Done(Some("calm".into()))
+    );
+}
