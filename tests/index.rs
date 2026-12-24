@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 
 use pulse::index::{INDEX_FILE, Index, find_sit, pending, refresh};
 use pulse::store;
+use pulse_core::analysis::summary::ANALYSIS_VERSION;
 use pulse_core::analysis::{analyze, session_duration};
 use pulse_core::history::curve;
 use pulse_core::seal::{Seal, SealInput};
@@ -201,7 +202,7 @@ fn an_index_from_before_seals_is_rebuilt_with_them() {
     fs::write(dir.path().join(INDEX_FILE), old.to_string()).unwrap();
     let listing = refresh(dir.path()).unwrap();
     assert!(!listing.entries[0].seal.marks.is_empty());
-    assert_eq!(read_index(dir.path()).analysis_version, 2);
+    assert_eq!(read_index(dir.path()).analysis_version, ANALYSIS_VERSION);
 }
 
 #[test]

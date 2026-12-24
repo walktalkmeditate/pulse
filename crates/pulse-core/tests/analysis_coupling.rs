@@ -109,6 +109,7 @@ fn cycles_across_movement_or_gaps_are_left_out() {
     let context = Context {
         movements: &movements,
         gaps: &gaps,
+        heart_gaps: &[],
         low_signal: &[],
     };
     let (stage, _) = run(&every(10.0, 7, 7.5), 5.0, 10.0, context);
@@ -121,6 +122,7 @@ fn low_signal_keeps_the_breath_but_not_the_swing() {
     let context = Context {
         movements: &[],
         gaps: &[],
+        heart_gaps: &[],
         low_signal: &low,
     };
     let (stage, out) = run(&every(10.0, 7, 7.5), 5.0, 10.0, context);
@@ -130,8 +132,27 @@ fn low_signal_keeps_the_breath_but_not_the_swing() {
 
 #[test]
 fn impossible_cycles_are_rejected() {
-    let (stage, _) = run(&[5.0, 5.5, 40.0, 50.0], 5.0, 10.0, Context::default());
+    let (stage, _) = run(&[5.0, 5.5, 50.0, 60.0], 5.0, 10.0, Context::default());
     assert_eq!(stage.rates(), &[6.0]);
+}
+
+#[test]
+fn a_breath_of_thirty_seconds_is_counted() {
+    let (stage, _) = run(&[5.0, 35.0, 65.0], 5.0, 10.0, Context::default());
+    assert_eq!(stage.rates(), &[2.0, 2.0]);
+}
+
+#[test]
+fn a_heart_gap_keeps_the_breath_but_not_the_swing() {
+    let heart_gaps = [(30.0, 31.0)];
+    let context = Context {
+        movements: &[],
+        gaps: &[],
+        heart_gaps: &heart_gaps,
+        low_signal: &[],
+    };
+    let (stage, out) = run(&every(10.0, 7, 7.5), 5.0, 10.0, context);
+    assert_eq!((stage.rates().len(), swings(&out).len()), (6, 5));
 }
 
 #[test]

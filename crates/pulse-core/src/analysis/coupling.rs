@@ -7,7 +7,7 @@ use super::beats::Beat;
 use super::breath::BreathKind;
 
 pub const MIN_CYCLE_SECS: f64 = 1.5;
-pub const MAX_CYCLE_SECS: f64 = 20.0;
+pub const MAX_CYCLE_SECS: f64 = 40.0;
 pub const MIN_SWING_BEATS: usize = 3;
 pub const IN_STEP_MIN_CYCLES: usize = 4;
 pub const IN_STEP_PERIOD_TOLERANCE: f64 = 0.15;
@@ -24,6 +24,7 @@ pub enum CouplingOutput {
 pub struct Context<'a> {
     pub movements: &'a [(f64, f64)],
     pub gaps: &'a [(f64, f64)],
+    pub heart_gaps: &'a [(f64, f64)],
     pub low_signal: &'a [(f64, f64)],
 }
 
@@ -116,7 +117,7 @@ impl CouplingStage {
             return;
         }
         self.rates.push(60.0 / period);
-        if overlaps(context.low_signal) {
+        if overlaps(context.heart_gaps) || overlaps(context.low_signal) {
             self.close_run(out);
             return;
         }

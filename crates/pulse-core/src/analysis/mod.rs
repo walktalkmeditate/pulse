@@ -101,6 +101,7 @@ pub struct Analyzer {
     last_heart_at: Option<f64>,
     saw_acc: bool,
     gaps: Vec<(f64, f64)>,
+    heart_gaps: Vec<(f64, f64)>,
     gap_open_at: Option<f64>,
     movements: Vec<(f64, f64)>,
     outputs: Vec<Output>,
@@ -131,6 +132,7 @@ impl Analyzer {
             last_heart_at: None,
             saw_acc: false,
             gaps: Vec::new(),
+            heart_gaps: Vec::new(),
             gap_open_at: None,
             movements: Vec::new(),
             outputs: Vec::new(),
@@ -191,10 +193,10 @@ impl Analyzer {
     pub fn finish(mut self, duration: f64) -> Analysis {
         let mut out = Vec::new();
         let unrecovered = self.gap_open_at;
-        let closed_before = self.gaps.len();
+        let closed_before = self.heart_gaps.len();
         let events = self.beats.end();
         self.handle_beats(events, &mut out);
-        let recovered = self.gaps.len() > closed_before;
+        let recovered = self.heart_gaps.len() > closed_before;
         for event in self.hrv.finish(duration) {
             out.push(hrv_output(event));
         }
@@ -204,6 +206,7 @@ impl Analyzer {
         let context = Context {
             movements: &self.movements,
             gaps: &self.gaps,
+            heart_gaps: &self.heart_gaps,
             low_signal: self.hrv.stretches(),
         };
         for output in self.coupling.finish(context) {
@@ -276,7 +279,7 @@ impl Analyzer {
             match event {
                 BeatEvent::Beat(beat) => {
                     if let Some(start) = self.gap_open_at.take() {
-                        self.gaps.push((start, beat.at));
+                        self.heart_gaps.push((start, beat.at));
                         out.push(Output::Gap {
                             start,
                             end: beat.at,
@@ -309,6 +312,7 @@ impl Analyzer {
         let context = Context {
             movements: &self.movements,
             gaps: &self.gaps,
+            heart_gaps: &self.heart_gaps,
             low_signal: self.hrv.stretches(),
         };
         for output in self.coupling.advance(watermark, context) {

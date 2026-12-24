@@ -210,7 +210,7 @@ fn an_inhale_just_before_the_mark_ending_an_unmarked_stretch_is_still_paired() {
 }
 
 #[test]
-fn a_heart_gap_is_left_out_as_pulse_leaves_it_out_of_its_own_rate() {
+fn a_heart_gap_doesnt_cut_breaths_from_the_rate() {
     let mut sit = ten_minutes();
     sit.streams
         .heart_rate
@@ -219,7 +219,7 @@ fn a_heart_gap_is_left_out_as_pulse_leaves_it_out_of_its_own_rate() {
         .unwrap()
         .score();
     assert!(
-        score.left_out.iter().any(|&(s, e)| s < 230.0 && e > 230.0),
+        !score.left_out.iter().any(|&(s, e)| s < 230.0 && e > 230.0),
         "{:?}",
         score.left_out
     );

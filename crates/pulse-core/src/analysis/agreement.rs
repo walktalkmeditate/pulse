@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use super::breath::learn_inhale;
 use super::coupling::{MAX_CYCLE_SECS, MIN_CYCLE_SECS};
 use super::summary::median;
-use super::{BreathKind, MIN_BREATH_CYCLES, Output, analyze, session_duration};
+use super::{BreathKind, GapKind, MIN_BREATH_CYCLES, Output, analyze, session_duration};
 use crate::session::{
     AccStream, Device, Event, EventKind, FORMAT, HeartRateSample, Session, Streams, VERSION,
 };
@@ -136,9 +136,12 @@ impl MarkedSit {
                     at,
                     kind: BreathKind::Inhale,
                 } => inhales.push(*at),
-                Output::Movement { start, end } | Output::Gap { start, end, .. } => {
-                    left_out.push((*start, *end));
-                }
+                Output::Movement { start, end }
+                | Output::Gap {
+                    start,
+                    end,
+                    kind: GapKind::Motion,
+                } => left_out.push((*start, *end)),
                 _ => {}
             }
         }
@@ -207,7 +210,7 @@ impl Agreement {
 /// Pairs marks with inhales after the first minute, in time order, and finds the
 /// marked breath rate by the rule pulse uses for its own: the median of 60 ÷ each
 /// gap between consecutive marks, over gaps of MIN_CYCLE_SECS to MAX_CYCLE_SECS
-/// that nothing in `left_out` (movements and data gaps, which pulse leaves out of
+/// that nothing in `left_out` (movements and gaps in the motion, which pulse leaves out of
 /// its own rate) overlaps. Nothing inside an unmarked stretch is scored, except an
 /// inhale close enough to its ends to belong to the mark there.
 pub fn agreement(
