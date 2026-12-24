@@ -29,6 +29,9 @@ pub struct MarkedSit {
     pub heart_rate: Vec<HeartRateSample>,
     pub accelerometer: AccStream,
     pub marks: Vec<f64>,
+    /// Stretches (from, to, in seconds) where breaths went unmarked, so they aren't scored.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub unmarked: Vec<(f64, f64)>,
 }
 
 impl MarkedSit {
@@ -39,6 +42,7 @@ impl MarkedSit {
             heart_rate: session.streams.heart_rate.clone(),
             accelerometer: session.streams.accelerometer.clone()?,
             marks,
+            unmarked: Vec::new(),
         })
     }
 
@@ -87,7 +91,7 @@ impl MarkedSit {
             }
         }
         Score {
-            agreement: agreement(&inhales, &self.marks, &movements),
+            agreement: agreement(&inhales, &self.marks, &movements, &self.unmarked),
             pulse_rate: analysis.measures.breath_rate.value(),
         }
     }
@@ -148,17 +152,19 @@ impl Agreement {
 /// Pairs marks with inhales after the first minute, in time order, and finds the
 /// marked breath rate by the rule pulse uses for its own: the median of 60 ÷ each
 /// gap between consecutive marks, over gaps of MIN_CYCLE_SECS to MAX_CYCLE_SECS
-/// that no movement overlaps.
-pub fn agreement(inhales: &[f64], marks: &[f64], movements: &[(f64, f64)]) -> Agreement {
+/// that no movement overlaps. Nothing inside an unmarked stretch is scored.
+pub fn agreement(
+    inhales: &[f64],
+    marks: &[f64],
+    movements: &[(f64, f64)],
+    unmarked: &[(f64, f64)],
+) -> Agreement {
+    let scored = |t: f64| t >= WARMUP_SECS && !unmarked.iter().any(|&(s, e)| s < t && t < e);
     let marks = in_order(marks);
-    let paired_marks: Vec<f64> = marks
-        .iter()
-        .copied()
-        .filter(|&t| t >= WARMUP_SECS)
-        .collect();
+    let paired_marks: Vec<f64> = marks.iter().copied().filter(|&t| scored(t)).collect();
     let paired_inhales: Vec<f64> = in_order(inhales)
         .into_iter()
-        .filter(|&t| t >= WARMUP_SECS)
+        .filter(|&t| scored(t))
         .collect();
     let (mut i, mut j, mut matched) = (0, 0, 0);
     while i < paired_marks.len() && j < paired_inhales.len() {
@@ -177,7 +183,8 @@ pub fn agreement(inhales: &[f64], marks: &[f64], movements: &[(f64, f64)]) -> Ag
         .windows(2)
         .filter_map(|pair| {
             let (start, end) = (pair[0], pair[1]);
-            let moved = movements.iter().any(|&(s, e)| s < end && e > start);
+            let overlaps = |spans: &[(f64, f64)]| spans.iter().any(|&(s, e)| s < end && e > start);
+            let moved = overlaps(movements) || overlaps(unmarked);
             let gap = end - start;
             ((MIN_CYCLE_SECS..=MAX_CYCLE_SECS).contains(&gap) && !moved).then(|| 60.0 / gap)
         })

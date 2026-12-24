@@ -3,7 +3,10 @@
 //! `crates/pulse-core/tests/fixtures/breath/<name>.json`. Nothing else of the
 //! sit is kept: no ECG, date, note, practice or device id.
 //!
-//! cargo run --example breath_fixture -- <sit file> <marks file> <name>
+//! cargo run --example breath_fixture -- <sit file> <marks file> <name> [<from>-<to> ...]
+//!
+//! Each `<from>-<to>` is a stretch, in seconds into the sit, where breaths went
+//! unmarked; it is left out of the scoring.
 
 use std::fs;
 use std::path::Path;
@@ -15,9 +18,13 @@ use pulse_core::session::Session;
 
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let [sit_path, marks_path, name] = args.as_slice() else {
-        bail!("usage: breath_fixture <sit file> <marks file> <name>");
+    let [sit_path, marks_path, name, stretches @ ..] = args.as_slice() else {
+        bail!("usage: breath_fixture <sit file> <marks file> <name> [<from>-<to> ...]");
     };
+    let unmarked = stretches
+        .iter()
+        .map(|stretch| stretch_of(stretch))
+        .collect::<Result<Vec<_>>>()?;
     let bytes = fs::read(sit_path).with_context(|| format!("couldn't read {sit_path}"))?;
     let session =
         Session::from_json(&bytes).with_context(|| format!("{sit_path} isn't a pulse sit"))?;
@@ -25,9 +32,10 @@ fn main() -> Result<()> {
     if marks.is_empty() {
         bail!("{marks_path} holds no marks");
     }
-    let Some(marked) = MarkedSit::from_session(&session, marks) else {
+    let Some(mut marked) = MarkedSit::from_session(&session, marks) else {
         bail!("{sit_path} has no motion recording to tune breath detection against");
     };
+    marked.unmarked = unmarked;
     let folder =
         Path::new(env!("CARGO_MANIFEST_DIR")).join("crates/pulse-core/tests/fixtures/breath");
     fs::create_dir_all(&folder).with_context(|| format!("couldn't create {}", folder.display()))?;
@@ -35,10 +43,22 @@ fn main() -> Result<()> {
     fs::write(&path, serde_json::to_vec(&marked)?)
         .with_context(|| format!("couldn't write {}", path.display()))?;
     println!(
-        "wrote {} ({} marks over {:.0} s)",
+        "wrote {} ({} marks over {:.0} s; stretches left unmarked: {})",
         path.display(),
         marked.marks.len(),
-        marked.duration_secs
+        marked.duration_secs,
+        marked.unmarked.len()
     );
     Ok(())
+}
+
+fn stretch_of(text: &str) -> Result<(f64, f64)> {
+    let not_a_stretch = || format!("{text:?} isn't a stretch in seconds, like 189-291");
+    let (from, to) = text.split_once('-').with_context(not_a_stretch)?;
+    let from: f64 = from.trim().parse().with_context(not_a_stretch)?;
+    let to: f64 = to.trim().parse().with_context(not_a_stretch)?;
+    if from >= to {
+        bail!("{text:?} ends before it starts");
+    }
+    Ok((from, to))
 }

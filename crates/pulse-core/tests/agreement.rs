@@ -59,7 +59,7 @@ fn ten_minutes() -> Session {
 fn marks_a_steady_moment_behind_each_inhale_all_match() {
     let inhales = every(60.0, 10.0, 300.0);
     let marks: Vec<f64> = inhales.iter().map(|t| t + 0.6).collect();
-    let scored = agreement(&inhales, &marks, &[]);
+    let scored = agreement(&inhales, &marks, &[], &[]);
     assert_eq!(
         (scored.matched, scored.missed(), scored.extra()),
         (24, 0, 0)
@@ -68,19 +68,19 @@ fn marks_a_steady_moment_behind_each_inhale_all_match() {
 
 #[test]
 fn a_breath_counted_twice_and_a_breath_missed_are_told_apart() {
-    let scored = agreement(&[100.3, 105.0], &[100.0, 110.0], &[]);
+    let scored = agreement(&[100.3, 105.0], &[100.0, 110.0], &[], &[]);
     assert_eq!((scored.matched, scored.missed(), scored.extra()), (1, 1, 1));
 }
 
 #[test]
 fn marks_out_of_order_are_paired_in_order() {
-    let scored = agreement(&[60.2, 70.1, 80.3], &[70.0, 60.0, 80.0], &[]);
+    let scored = agreement(&[60.2, 70.1, 80.3], &[70.0, 60.0, 80.0], &[], &[]);
     assert_eq!(scored.matched, 3);
 }
 
 #[test]
 fn nothing_in_the_first_minute_is_scored() {
-    let scored = agreement(&[15.0], &[10.0, 20.0, 30.0], &[]);
+    let scored = agreement(&[15.0], &[10.0, 20.0, 30.0], &[], &[]);
     assert_eq!(
         (
             scored.marks,
@@ -94,7 +94,7 @@ fn nothing_in_the_first_minute_is_scored() {
 
 #[test]
 fn the_marked_rate_leaves_out_gaps_too_short_or_long_to_be_breaths() {
-    let scored = agreement(&[], &[0.0, 1.0, 2.0, 3.0, 13.0, 23.0, 33.0, 60.0], &[]);
+    let scored = agreement(&[], &[0.0, 1.0, 2.0, 3.0, 13.0, 23.0, 33.0, 60.0], &[], &[]);
     assert_eq!(scored.marked_rate, Some(6.0));
 }
 
@@ -104,13 +104,17 @@ fn the_marked_rate_leaves_out_gaps_a_movement_overlaps() {
         &[],
         &[0.0, 4.0, 8.0, 12.0, 22.0, 32.0, 42.0],
         &[(1.0, 11.0)],
+        &[],
     );
     assert_eq!(scored.marked_rate, Some(6.0));
 }
 
 #[test]
 fn too_few_marked_breaths_give_no_rate() {
-    assert_eq!(agreement(&[], &[0.0, 10.0, 20.0], &[]).marked_rate, None);
+    assert_eq!(
+        agreement(&[], &[0.0, 10.0, 20.0], &[], &[]).marked_rate,
+        None
+    );
 }
 
 #[test]
@@ -159,4 +163,34 @@ fn a_simulated_sit_marked_at_its_true_inhales_meets_the_bar() {
     let marked = MarkedSit::from_session(&ten_minutes(), true_inhales(600.0)).unwrap();
     let score = marked.score();
     assert!(score.meets_bar(), "{score:?}");
+}
+
+#[test]
+fn marks_and_inhales_inside_an_unmarked_stretch_arent_scored() {
+    let scored = agreement(
+        &[100.2, 150.0, 200.3],
+        &[100.0, 200.0],
+        &[],
+        &[(110.0, 190.0)],
+    );
+    assert_eq!((scored.marks, scored.inhales, scored.matched), (2, 2, 2));
+}
+
+#[test]
+fn the_marked_rate_leaves_out_gaps_across_an_unmarked_stretch() {
+    let scored = agreement(
+        &[],
+        &[0.0, 4.0, 8.0, 12.0, 22.0, 32.0, 42.0],
+        &[],
+        &[(1.0, 11.0)],
+    );
+    assert_eq!(scored.marked_rate, Some(6.0));
+}
+
+#[test]
+fn a_marked_sit_keeps_its_unmarked_stretches() {
+    let mut marked = MarkedSit::from_session(&ten_minutes(), vec![70.0]).unwrap();
+    marked.unmarked = vec![(189.5, 291.0)];
+    let back: MarkedSit = serde_json::from_str(&serde_json::to_string(&marked).unwrap()).unwrap();
+    assert_eq!(back.unmarked, vec![(189.5, 291.0)]);
 }
