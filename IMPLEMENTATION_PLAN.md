@@ -95,9 +95,9 @@ Everything so far was checked against a simulated strap; the checks that need th
 **Status**: In Progress. Marking (`pulse sit --mark-breaths`), the score and three fixtures marked by the author on 2026-12-24 are done: `natural` (about 4.5 breaths a minute), `slow` (about 2 a minute, with three stretches a browser tab took the keypresses from, left out of scoring) and `shifting` (about 6 a minute, with posture shifts). Baseline from `breath_score`: the rates mostly agree, but pulse's inhales land at the wrong moments, and breaths longer than 20 seconds aren't counted yet.
 
     fixture     marks  matched  extra  missed   marked    pulse   bar
-    natural        40      35%    65%      26  4.5/min  4.3/min short
+    natural        40      35%    65%      26  4.3/min  4.3/min short
     shifting       53      58%    39%      22  5.8/min  5.9/min short
-    slow           15       7%    92%      14        -        - short
+    slow           15      13%    85%      13        -        - short
 
 Also for 0.1.1: the live scene no longer flickers in kitty terminals (branch `terminal-flicker`, checked by the author in Ghostty).
 

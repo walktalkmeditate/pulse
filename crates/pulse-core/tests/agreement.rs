@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use pulse_core::analysis::agreement::{Agreement, MarkedSit, Score, agreement};
 use pulse_core::analysis::{BreathKind, Output, analyze};
-use pulse_core::session::Session;
+use pulse_core::session::{Event, EventKind, Session};
 use pulse_core::sim::body::breath_phase;
 use pulse_core::sim::simulated_session;
 
@@ -140,6 +140,7 @@ fn score(marks: usize, inhales: usize, matched: usize, rates: (f64, f64)) -> Sco
             marked_rate: Some(rates.0),
         },
         pulse_rate: Some(rates.1),
+        left_out: Vec::new(),
     }
 }
 
@@ -193,4 +194,66 @@ fn a_marked_sit_keeps_its_unmarked_stretches() {
     marked.unmarked = vec![(189.5, 291.0)];
     let back: MarkedSit = serde_json::from_str(&serde_json::to_string(&marked).unwrap()).unwrap();
     assert_eq!(back.unmarked, vec![(189.5, 291.0)]);
+}
+
+#[test]
+fn an_inhale_just_before_the_mark_ending_an_unmarked_stretch_is_still_paired() {
+    let scored = agreement(&[99.5, 199.5], &[100.0, 200.0], &[], &[(100.0, 200.0)]);
+    assert_eq!(scored.matched, 2);
+}
+
+#[test]
+fn a_heart_gap_is_left_out_as_pulse_leaves_it_out_of_its_own_rate() {
+    let mut sit = ten_minutes();
+    sit.streams
+        .heart_rate
+        .retain(|sample| !(200.0..260.0).contains(&sample.at));
+    let score = MarkedSit::from_session(&sit, true_inhales(600.0))
+        .unwrap()
+        .score();
+    assert!(
+        score.left_out.iter().any(|&(s, e)| s < 230.0 && e > 230.0),
+        "{:?}",
+        score.left_out
+    );
+}
+
+#[test]
+fn a_sit_whose_motion_never_arrived_makes_no_marked_sit() {
+    let mut sit = ten_minutes();
+    sit.streams.accelerometer.as_mut().unwrap().frames.clear();
+    assert!(MarkedSit::from_session(&sit, Vec::new()).is_none());
+}
+
+#[test]
+fn a_marked_sit_replays_a_disconnect_as_the_sit_had_it() {
+    let mut sit = ten_minutes();
+    sit.events.push(Event {
+        at: 300.0,
+        kind: EventKind::Disconnected,
+    });
+    sit.events.push(Event {
+        at: 312.0,
+        kind: EventKind::Reconnected,
+    });
+    sit.events.sort_by(|a, b| a.at.total_cmp(&b.at));
+    for sample in sit.streams.heart_rate.iter_mut() {
+        if (300.0..312.0).contains(&sample.at) {
+            sample.rr_ms.clear();
+        }
+    }
+    let marked = MarkedSit::from_session(&sit, Vec::new()).unwrap();
+    assert_eq!(analyze(&marked.session()).outputs, analyze(&sit).outputs);
+}
+
+#[test]
+fn a_marked_sit_keeps_no_strap_clock_time() {
+    let marked = MarkedSit::from_session(&ten_minutes(), Vec::new()).unwrap();
+    let earliest = marked
+        .accelerometer
+        .frames
+        .iter()
+        .map(|f| f.device_time)
+        .min();
+    assert_eq!(earliest, Some(0));
 }

@@ -32,17 +32,43 @@ pub struct MarkedSit {
     /// Stretches (from, to, in seconds) where breaths went unmarked, so they aren't scored.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub unmarked: Vec<(f64, f64)>,
+    /// The sit's events that the analysis acts on, such as a disconnect; not its bells.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<Event>,
 }
 
 impl MarkedSit {
-    /// `session`'s length, heartbeats and motion, with `marks`; none for a sit without motion.
+    /// `session`'s length, heartbeats, motion and events, with `marks`; none for a sit
+    /// without motion. The strap's clock is counted from the first motion frame, so no
+    /// date it may hold is kept.
     pub fn from_session(session: &Session, marks: Vec<f64>) -> Option<MarkedSit> {
+        let mut accelerometer = session
+            .streams
+            .accelerometer
+            .clone()
+            .filter(|acc| !acc.frames.is_empty())?;
+        let first = accelerometer.frames.iter().map(|f| f.device_time).min()?;
+        for frame in &mut accelerometer.frames {
+            frame.device_time -= first;
+        }
+        let events = session
+            .events
+            .iter()
+            .filter(|e| {
+                !matches!(
+                    e.kind,
+                    EventKind::Bell | EventKind::ClosingBell | EventKind::EndedEarly
+                )
+            })
+            .cloned()
+            .collect();
         Some(MarkedSit {
             duration_secs: session_duration(session),
             heart_rate: session.streams.heart_rate.clone(),
-            accelerometer: session.streams.accelerometer.clone()?,
+            accelerometer,
             marks,
             unmarked: Vec::new(),
+            events,
         })
     }
 
@@ -68,10 +94,15 @@ impl MarkedSit {
                 ecg: None,
                 accelerometer: Some(self.accelerometer.clone()),
             },
-            events: vec![Event {
-                at: self.duration_secs,
-                kind: EventKind::ClosingBell,
-            }],
+            events: self
+                .events
+                .iter()
+                .cloned()
+                .chain([Event {
+                    at: self.duration_secs,
+                    kind: EventKind::ClosingBell,
+                }])
+                .collect(),
         }
     }
 
@@ -79,20 +110,23 @@ impl MarkedSit {
     pub fn score(&self) -> Score {
         let analysis = analyze(&self.session());
         let mut inhales = Vec::new();
-        let mut movements = Vec::new();
+        let mut left_out = Vec::new();
         for output in &analysis.outputs {
             match output {
                 Output::BreathEvent {
                     at,
                     kind: BreathKind::Inhale,
                 } => inhales.push(*at),
-                Output::Movement { start, end } => movements.push((*start, *end)),
+                Output::Movement { start, end } | Output::Gap { start, end, .. } => {
+                    left_out.push((*start, *end));
+                }
                 _ => {}
             }
         }
         Score {
-            agreement: agreement(&inhales, &self.marks, &movements, &self.unmarked),
+            agreement: agreement(&inhales, &self.marks, &left_out, &self.unmarked),
             pulse_rate: analysis.measures.breath_rate.value(),
+            left_out,
         }
     }
 }
@@ -102,6 +136,8 @@ pub struct Score {
     pub agreement: Agreement,
     /// The breath rate pulse reports for the sit, in breaths a minute.
     pub pulse_rate: Option<f64>,
+    /// The stretches pulse leaves out of its own breath rate, and so the marked rate too.
+    pub left_out: Vec<(f64, f64)>,
 }
 
 impl Score {
@@ -119,9 +155,9 @@ impl Score {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Agreement {
-    /// Marks after the first minute.
+    /// Marks after the first minute, outside any unmarked stretch.
     pub marks: usize,
-    /// Inhales pulse found after the first minute.
+    /// Inhales pulse found after the first minute, outside any unmarked stretch.
     pub inhales: usize,
     /// Marks paired with an inhale within MATCH_SECS, each inhale paired once.
     pub matched: usize,
@@ -152,19 +188,29 @@ impl Agreement {
 /// Pairs marks with inhales after the first minute, in time order, and finds the
 /// marked breath rate by the rule pulse uses for its own: the median of 60 ÷ each
 /// gap between consecutive marks, over gaps of MIN_CYCLE_SECS to MAX_CYCLE_SECS
-/// that no movement overlaps. Nothing inside an unmarked stretch is scored.
+/// that nothing in `left_out` (movements and data gaps, which pulse leaves out of
+/// its own rate) overlaps. Nothing inside an unmarked stretch is scored, except an
+/// inhale within MATCH_SECS of its ends, which may belong to the mark there.
 pub fn agreement(
     inhales: &[f64],
     marks: &[f64],
-    movements: &[(f64, f64)],
+    left_out: &[(f64, f64)],
     unmarked: &[(f64, f64)],
 ) -> Agreement {
-    let scored = |t: f64| t >= WARMUP_SECS && !unmarked.iter().any(|&(s, e)| s < t && t < e);
+    let inside = |t: f64, margin: f64| {
+        unmarked
+            .iter()
+            .any(|&(s, e)| s + margin < t && t < e - margin)
+    };
     let marks = in_order(marks);
-    let paired_marks: Vec<f64> = marks.iter().copied().filter(|&t| scored(t)).collect();
+    let paired_marks: Vec<f64> = marks
+        .iter()
+        .copied()
+        .filter(|&t| t >= WARMUP_SECS && !inside(t, 0.0))
+        .collect();
     let paired_inhales: Vec<f64> = in_order(inhales)
         .into_iter()
-        .filter(|&t| scored(t))
+        .filter(|&t| t >= WARMUP_SECS && !inside(t, MATCH_SECS))
         .collect();
     let (mut i, mut j, mut matched) = (0, 0, 0);
     while i < paired_marks.len() && j < paired_inhales.len() {
@@ -184,7 +230,7 @@ pub fn agreement(
         .filter_map(|pair| {
             let (start, end) = (pair[0], pair[1]);
             let overlaps = |spans: &[(f64, f64)]| spans.iter().any(|&(s, e)| s < end && e > start);
-            let moved = overlaps(movements) || overlaps(unmarked);
+            let moved = overlaps(left_out) || overlaps(unmarked);
             let gap = end - start;
             ((MIN_CYCLE_SECS..=MAX_CYCLE_SECS).contains(&gap) && !moved).then(|| 60.0 / gap)
         })
