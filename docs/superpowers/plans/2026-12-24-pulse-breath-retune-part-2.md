@@ -12,6 +12,8 @@
 
 **Validated:** every task below was run in a scratch clone of main (`ca451fa`), task by task. Each test was seen to fail before its code and to pass after, and the whole suite was green after every task: 593, 597, 603 and 611 Rust tests, then 356 web tests.
 
+**Status:** Complete; executed on branch `breath-retune-2`.
+
 ## Global Constraints
 
 - The session format's version stays 1. `Session.inhale`, `journal::Header.inhale` and `config::State.inhale` are `Option<[f64; 3]>`. The first two are `#[serde(default, skip_serializing_if = "Option::is_none")]`, and `State`'s is `#[serde(skip_serializing_if = "Option::is_none")]` under the struct's existing `#[serde(default)]`. An untaught sit writes no `inhale` key, so its file is what 0.1.0 wrote.
