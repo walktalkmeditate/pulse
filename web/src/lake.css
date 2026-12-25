@@ -54,6 +54,11 @@
   text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 8px var(--halo), 0 0 14px var(--halo), 0 0 22px var(--halo);
 }
 
+/* A page still opening keeps the footer below the screen. */
+[data-ground='lake'] main {
+  min-height: 100svh;
+}
+
 [data-ground='lake'] main.again {
   animation: none;
 }
@@ -468,6 +473,73 @@
   width: min(80vw, 420px);
 }
 
+.look:focus {
+  outline: none;
+}
+
+.look section {
+  align-items: center;
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  justify-content: flex-end;
+  padding: 0 24px max(22px, 3.4vh);
+  position: relative;
+  text-align: center;
+}
+
+.look:has(.below) section {
+  margin-bottom: 72px;
+}
+
+.look section p,
+.look section h1 {
+  margin: 0;
+}
+
+.look .reading {
+  color: rgba(var(--ink-rgb), 0.86);
+  font: italic 400 18px/1.35 var(--display);
+  max-width: 44rem;
+  min-height: 1.35em;
+  padding-bottom: 16px;
+  text-wrap: balance;
+}
+
+.look .ways {
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.look .cue {
+  color: rgba(var(--ink-rgb), 0.86);
+  font: italic 400 17px/1.3 var(--display);
+  padding-top: 16px;
+}
+
+.look .moments {
+  appearance: none;
+  background: none;
+  border-radius: 6px;
+  cursor: crosshair;
+  margin: 0;
+  position: absolute;
+  touch-action: pan-y;
+}
+
+.look .moments::-webkit-slider-thumb {
+  appearance: none;
+  height: 100%;
+  opacity: 0;
+  width: 1px;
+}
+
+.look .moments::-moz-range-thumb {
+  height: 100%;
+  opacity: 0;
+  width: 1px;
+}
+
 .unseen {
   clip-path: inset(50%);
   height: 1px;
@@ -565,7 +637,7 @@
   z-index: 2;
 }
 
-.home .below {
+.below {
   background: var(--paper);
   padding: 28px max(24px, 50vw - 456px) 40px;
   position: relative;
@@ -573,7 +645,7 @@
   z-index: 3;
 }
 
-.home .below::before {
+.below::before {
   background: linear-gradient(rgba(var(--paper-rgb), 0), var(--paper));
   content: '';
   height: 72px;
@@ -582,11 +654,11 @@
   position: absolute;
 }
 
-[data-ground='lake'] #app:has(.home) .top {
+[data-ground='lake'] #app:has(.below) .top {
   position: absolute;
 }
 
-[data-ground='lake'] #app:has(.home) footer {
+[data-ground='lake'] #app:has(.below) footer {
   background: var(--paper);
   padding: 0 max(24px, 50vw - 456px) 28px;
   position: relative;

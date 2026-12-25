@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type HomeDeps, HomeView, homeWords, sitWords } from './home';
+import { type HomeDeps, HomeView, homeWords } from './home';
 import { exampleSeals } from './lake/examples';
 import { Floating } from './lake/floating';
 import type { Layer, Scene } from './lake/lake';
@@ -9,6 +9,7 @@ import { LOOKS } from './lake/looks';
 import { type Drawn, recordCanvases } from './lake/recording-canvas';
 import { Rings } from './lake/rings';
 import { loadRealCore } from './real-core';
+import { sitWords } from './sit-words';
 import type { Listed, Listing } from './types';
 
 const SEALS = exampleSeals();

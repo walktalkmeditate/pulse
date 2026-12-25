@@ -3,12 +3,12 @@ import { MoonCaption, putBeside } from './lake/captions';
 import type { Floating, Placed } from './lake/floating';
 import { MOST_AFLOAT } from './lake/floating';
 import type { Lake, Layer, Scene } from './lake/lake';
+import { restUnderPaper } from './lake/resting';
 import { BEGIN_HREF, sitHref } from './routes';
-import { capital, counted, lengthWords, numberWords, practiceWords } from './spoken';
-import type { Listed, Listing, Summary } from './types';
-import { MONTHS } from './wall';
+import { dayWords, sitWords } from './sit-words';
+import { capital, counted, numberWords } from './spoken';
+import type { Listed, Listing } from './types';
 
-const RETURN_SECS = 1.4;
 const RISE_SECS = 3;
 const LEAST_TARGET = 26;
 const TAG_GAP = 12;
@@ -44,7 +44,7 @@ export class HomeView implements Layer {
   private readonly moon: MoonCaption;
   private named: string | null = null;
   private joined: string | null;
-  private covered = false;
+  private stopResting = () => {};
   private readonly focus: HeldFocus;
 
   constructor(
@@ -90,15 +90,14 @@ export class HomeView implements Layer {
     if (this.joined !== null) handOver();
     lake.show(...beneath, floating, this.moon, this);
     lake.seat(false);
-    void lake.go('home', this.joined === null ? RETURN_SECS : RISE_SECS);
-    this.covered = false;
-    addEventListener('scroll', this.follow, { passive: true });
+    void lake.go('home', this.joined === null ? undefined : RISE_SECS);
+    this.stopResting = restUnderPaper(lake);
     if (this.joined === null) this.focus.giveBack();
     else this.kept?.querySelector('a')?.focus({ preventScroll: true });
   }
 
   leave(): void {
-    removeEventListener('scroll', this.follow);
+    this.stopResting();
     this.focus.take();
     this.kept?.remove();
     this.joined = null;
@@ -145,14 +144,6 @@ export class HomeView implements Layer {
     link.addEventListener('blur', unpoint);
     return link;
   }
-
-  /** Lets the lake rest while the wall covers it. */
-  private readonly follow = () => {
-    const covered = scrollY >= innerHeight;
-    if (covered === this.covered) return;
-    this.covered = covered;
-    this.deps.lake.rest(covered);
-  };
 }
 
 function lay(link: HTMLElement, { x, y, rx, ry }: Placed): void {
@@ -170,16 +161,4 @@ export function homeWords({ sits }: Listing, justKept: string | null, today: Dat
   const count = capital(counted(sits.length, 'sit'));
   const where = sits.length > MOST_AFLOAT ? `, the newest ${numberWords(MOST_AFLOAT)} on the lake` : ' on the lake';
   return `${count}${where}. ${sits.length === 1 ? 'It was' : 'The latest is'} ${sitWords(latest.summary)}, ${when}.`;
-}
-
-/** "twenty minutes of the breath". */
-export function sitWords({ durationSecs, practice }: Summary): string {
-  const length = durationSecs < 60 ? 'less than a minute' : lengthWords(Math.round(durationSecs / 60));
-  return `${length} of ${practiceWords(practice)}`;
-}
-
-/** "December 16" in the sit's own local date, with the year when it isn't this one. */
-function dayWords(startedAt: string, today: Date): string {
-  const [year, month, day] = startedAt.slice(0, 10).split('-').map(Number) as [number, number, number];
-  return `${MONTHS[month - 1]} ${day}${year === today.getFullYear() ? '' : `, ${year}`}`;
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moonPath, moonPhase, moonSaid, phaseName } from './moon';
+import { moonPath, moonPhase, moonSaid, moonWas, phaseName } from './moon';
 
 const noon = (day: string) => new Date(`${day}T12:00:00Z`);
 
@@ -25,5 +25,12 @@ describe('the moon', () => {
     const said = ['2026-12-09', '2026-12-17', '2026-12-24', '2026-12-13'].map((day) => moonSaid(noon(day)));
     // #then
     expect(said).toEqual(['a new moon', 'the first quarter', 'a full moon', 'a waxing crescent']);
+  });
+
+  it('is said of a day gone by', () => {
+    // #given
+    const said = ['2026-12-09', '2026-12-17', '2026-12-24', '2026-12-13'].map((day) => moonWas(noon(day)));
+    // #then
+    expect(said).toEqual(['new', 'at first quarter', 'full', 'a waxing crescent']);
   });
 });

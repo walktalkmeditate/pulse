@@ -24,6 +24,7 @@ import { createLake, type Lake } from './lake/lake';
 import { SitOnWater } from './lake/sit-on-water';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { browserLocks, type Locks } from './locks';
+import { LookView } from './look';
 import { MinutePage } from './minute';
 import { prefCookie, readPref } from './prefs';
 import { exposureSeals, type Practice, practicePage, practiceRow, practices } from './practices';
@@ -35,6 +36,7 @@ import { holdControl, pageFooter, pageHeader, readPageBell, savePageBell } from 
 import { legendText, metaLine, sitPage } from './sit';
 import { browserScreen, type FlowDeps, runSit } from './sit-flow';
 import { browserFrames } from './sit-screen';
+import { lookWords } from './sit-words';
 import { Song } from './song';
 import { cantKeep, cantStart, cantUpgrade, chooseStore, servedByPulseOpen } from './start';
 import type { Stretch } from './stretch';
@@ -221,7 +223,7 @@ async function render(page: Page): Promise<void> {
   const [before, wasOnLake, scrolled] = [app.querySelector('main'), document.body.dataset.ground === 'lake', scrollY];
   const main = el('main', {});
   const route = parseRoute(location.hash);
-  const onLake = route.page === 'begin' || route.page === 'minute' || route.page === 'wall';
+  const onLake = route.page !== 'practice';
   document.body.dataset.ground = onLake ? 'lake' : 'paper';
   page.lake.look(page.theme, page.hemisphere);
   page.lake.rest(!onLake);
@@ -229,6 +231,7 @@ async function render(page: Page): Promise<void> {
   app.replaceChildren(header(page), main, ...(wholeScreen ? [] : [footer(page)]));
   const again = app.dataset.showing === location.hash;
   app.dataset.showing = location.hash;
+  if (!again) page.song.stop();
   if (again) main.className = 'again';
   else if (before && wasOnLake && onLake) fadeOut(app, before, scrolled);
   try {
@@ -259,43 +262,66 @@ async function render(page: Page): Promise<void> {
     } else {
       if (page.sit?.file !== route.file) scrollTo(0, 0);
       const sit = await openedSit(page, route.file);
-      const { opened, session } = sit;
-      const practice = opened.summary.practice;
-      const theme = page.theme;
       await document.fonts.load(`italic 100px ${LEGEND_FONT}`);
       if (drawing !== page.drawings) return;
-      const measure = measurer();
-      main.append(
-        el('a', { class: 'back', href: '#/' }, '← all sits'),
-        sitPage(
-          opened,
-          {
-            theme,
-            draw: (o, t) => sealPicture(o.seal, t),
-            measure,
-            closely: {
-              draw: {
-                inkScroll: () => inkScrollPicture(sit.reading, practice, theme),
-                braid: (stretch) => braidPicture(sit.reading, practice, theme, stretch),
-                cloud: (stretch) => cloudPicture(sit.reading, practice, theme, stretch),
-              },
-              stretch: sit.stretch,
-              chose: (stretch) => (sit.stretch = stretch),
-            },
-          },
-          {
-            download: (kind) => void download(kind, opened, theme, measure).catch(failed),
-            downloadSession: () => saveFile(new Blob([session], { type: 'application/json' }), route.file),
-            remove: () => trashWithUndo(page.store, route.file, feedback(page)),
-          },
-        ),
-      );
+      mount(page, main, look(page, sit, wasOnLake, again));
     }
   } catch (err) {
     if (drawing !== page.drawings) return;
     main.append(el('p', { class: 'notice' }, ...prose(message(err))));
-    if (route.page === 'sit') main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
+    if (route.page !== 'sit') return;
+    document.body.dataset.ground = 'paper';
+    app.querySelector('.fading')?.remove();
+    page.lake.rest(true);
+    main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
   }
+}
+
+/** A sit looked into over the lake, with its cover and all that can be read of it on paper below. */
+function look(page: Page, sit: OpenedSit, glides: boolean, opened: boolean): LookView {
+  const { file } = sit;
+  return new LookView(sit.opened, {
+    lake: page.lake,
+    floating: page.floating,
+    song: page.song,
+    inkOf,
+    id: file,
+    words: lookWords(sit.opened, new Date()),
+    seated: false,
+    glides,
+    opened,
+    below: [paperOf(page, sit)],
+    home: () => (location.hash = '#/'),
+  });
+}
+
+function paperOf(page: Page, sit: OpenedSit): HTMLElement {
+  const { file, session, opened } = sit;
+  const { practice } = opened.summary;
+  const { theme } = page;
+  const measure = measurer();
+  return sitPage(
+    opened,
+    {
+      theme,
+      draw: (o, t) => sealPicture(o.seal, t),
+      measure,
+      closely: {
+        draw: {
+          inkScroll: () => inkScrollPicture(sit.reading, practice, theme),
+          braid: (stretch) => braidPicture(sit.reading, practice, theme, stretch),
+          cloud: (stretch) => cloudPicture(sit.reading, practice, theme, stretch),
+        },
+        stretch: sit.stretch,
+        chose: (stretch) => (sit.stretch = stretch),
+      },
+    },
+    {
+      download: (kind) => void download(kind, opened, theme, measure).catch(failed),
+      downloadSession: () => saveFile(new Blob([session], { type: 'application/json' }), file),
+      remove: () => trashWithUndo(page.store, file, feedback(page)),
+    },
+  );
 }
 
 /** Lets the words of a page that was over the lake fade while the camera leaves them. */

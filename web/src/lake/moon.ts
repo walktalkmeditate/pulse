@@ -28,6 +28,13 @@ export function moonSaid(date: Date): string {
   return `${name.endsWith('quarter') ? 'the' : 'a'} ${name}`;
 }
 
+/** The moon of a day gone by, after "the moon was": "full", "at first quarter", "a waning crescent". */
+export function moonWas(date: Date): string {
+  const name = phaseName(moonPhase(date));
+  if (name.endsWith(' moon')) return name.replace(' moon', '');
+  return `${name.endsWith('quarter') ? 'at' : 'a'} ${name}`;
+}
+
 /** The lit part of a moon of radius `r`, as SVG path data. */
 export function moonPath(phase: number, cx: number, cy: number, r: number): string {
   const [top, bottom] = [`${cx} ${cy - r}`, `${cx} ${cy + r}`];

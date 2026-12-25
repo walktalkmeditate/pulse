@@ -17,6 +17,7 @@ const SITTING_FRAME_MS = 1000 / 30;
 const LONGEST_STEP = 0.05;
 const RETURN_SECS = 1.4;
 const SINK_SECS = 2.3;
+const RISE_SECS = 2;
 const STIR_FADE_SECS = 1.3;
 const SEATED_SECS = 0.7;
 const TOUCH_PX = 70;
@@ -209,6 +210,9 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     });
   }
 
+  /** Coming up from a seal is a longer way back. */
+  const back = () => (view.looked > 0.5 ? RISE_SECS : RETURN_SECS);
+
   function move(secs: number, aim: () => void): Promise<void> {
     const wasSitting = sitting();
     const left = leave(secs);
@@ -306,8 +310,8 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
 
   return {
     element,
-    go: (next, secs = RETURN_SECS) =>
-      move(secs, () => {
+    go: (next, secs) =>
+      move(secs ?? back(), () => {
         [mix, spot, place] = [null, null, next];
       }),
     over: (next, secs = SINK_SECS) =>
@@ -316,7 +320,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
       }),
     scrolled(next) {
       if (mix === null) {
-        void leave(RETURN_SECS);
+        void leave(back());
         budget.restart();
         moving = true;
       }
