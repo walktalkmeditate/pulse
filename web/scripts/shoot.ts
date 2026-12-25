@@ -8,7 +8,8 @@
  *
  * Each view opens its own tab, at `size`, in `theme` ("dark" unless told),
  * and walks its steps: `run` some JavaScript, `input` DevTools input events,
- * `wait` that many ms, then take a `shot`. Errors on the page are printed.
+ * `wait` that many ms, then take a `shot`, a JPEG unless its name ends in
+ * .png. Errors on the page are printed.
  * CHROME names another Chrome than the Mac's own.
  */
 import { spawn } from 'node:child_process';
@@ -114,8 +115,9 @@ async function photograph({ name, size = [1440, 900], theme = 'dark', reduced = 
     for (const [method, params] of input) await ask(method, params, sessionId);
     await pause(wait);
     if (!shot) continue;
-    const { data } = await ask('Page.captureScreenshot', { format: 'jpeg', quality: 86 }, sessionId);
-    writeFileSync(join(out!, `${name}-${shot}.jpg`), Buffer.from(data, 'base64'));
+    const file = shot.endsWith('.png') ? shot : `${shot}.jpg`;
+    const { data } = await ask('Page.captureScreenshot', file.endsWith('.png') ? { format: 'png' } : { format: 'jpeg', quality: 86 }, sessionId);
+    writeFileSync(join(out!, `${name}-${file}`), Buffer.from(data, 'base64'));
   }
   await ask('Target.closeTarget', { targetId });
 }

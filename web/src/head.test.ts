@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import page from '../index.html?raw';
+import { IKI, VERMILION } from './mark';
 
 const SITE = 'https://pulse.pilgrimapp.org/';
 const head = new DOMParser().parseFromString(page, 'text/html');
@@ -53,7 +54,7 @@ describe('the page’s head', () => {
     ]);
   });
 
-  it('gives link previews a title, a description, and a 1200×630 picture of a seal', () => {
+  it('gives link previews a title, a description, and a 1200×630 picture of the lake', () => {
     // #given
     const image = `${SITE}og.jpg`;
     // #when
@@ -64,7 +65,7 @@ describe('the page’s head', () => {
       title: meta('og:title'),
       described: meta('og:description') !== null && meta('twitter:description') !== null,
       image: [meta('og:image'), meta('og:image:width'), meta('og:image:height'), meta('twitter:image')],
-      alt: meta('og:image:alt') !== null && meta('og:image:alt') === meta('twitter:image:alt'),
+      alt: /lake.*seal/.test(meta('og:image:alt') ?? '') && meta('og:image:alt') === meta('twitter:image:alt'),
       card: meta('twitter:card'),
       size: jpegSize(served('og.jpg')),
     };
@@ -98,6 +99,13 @@ describe('the page’s head', () => {
         ['(prefers-color-scheme: dark)', '#12161D'],
       ],
     ]);
+  });
+
+  it('wears pulse’s own seal as its icon', () => {
+    // #given
+    const icon = text('favicon.svg');
+    // #then
+    expect([icon.includes(IKI), icon.includes(VERMILION.dark)]).toEqual([true, true]);
   });
 
   it('tells crawlers they are welcome, and where its one page is', () => {
