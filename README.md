@@ -127,6 +127,11 @@ with a ring for each heartbeat; when it ends, its seal floats off to join your o
 The newest fourteen stay around the stone, each a way into its sit, and the wall of them
 all is below.
 
+- **Look into a sit:** touch its seal and the view comes down to it. The rings uncoil
+  into one line of time, with your heart above and each breath beneath; point at any
+  moment, or use the arrow keys, to read it.
+- **Hear it:** the same sit, thirty times faster. Each in-breath is a note, lower the
+  longer it lasted; the tone under them is your heart, and a wooden knock is you moving.
 - **No strap yet?** Breathe for a minute: hold anywhere on each in-breath and let go on
   the out-breath, and each breath leaves a dash on a ring. It keeps nothing.
 - **Record** in Chrome or Edge, on a computer or on Android, over Web Bluetooth. On a

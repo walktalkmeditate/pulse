@@ -12,7 +12,7 @@
 
 **Reference:** `docs/superpowers/specs/2026-12-24-still-water/` (`song.js`, `lake.js`, `figures.js`, `ink.js`) is working code for every drawing and sound here. "Port" means: move that function to TypeScript, keep its numbers, and split it as the task says.
 
-**Status:** Being built on branch `still-water-surprises`, 2026-12-24
+**Status:** Built on branch `still-water-surprises`, 2026-12-24. Tasks 1–6 are done and Task 7's checks are under way
 
 ## Global Constraints
 
@@ -60,10 +60,10 @@ export class Song {
 export function strike(audio: AudioLike, out: AudioNode, at: number, level: number): void;
 ```
 
-- [ ] **Step 1: Failing tests.** `scoreOf`: twenty minutes last forty seconds and five last twenty; one note a breath, in time; a longer in-breath is never higher than a shorter one; one very long breath doesn't push the rest to the top of the scale; the hum is 120 Hz at 60 beats a minute, and silent through a gap; no beats, no hum; no breaths, no notes. `Song`: sounds are made a few seconds ahead, never all at once; `moment` follows the audio clock; it is null for another sit; stopping fades and then lets go of every node; it ends by itself after the bowl; playing a second sit stops the first; without audio nothing throws and nothing plays. `Bell` sounds as it did.
-- [ ] **Step 2: Build** the score and the player, porting `song.js`. Run the tests.
-- [ ] **Step 3: Failing tests for the story:** under "The bell again." the button plays the example, reads *Stop*, and reads *Hear this sit* again at the end; the seal is written to the song's moment while it plays and rings neither page bell; scrolling away from the part stops it; leaving the page stops it.
-- [ ] **Step 4: Build, look, listen** (render the song offline and check that it neither clips nor clicks). **Commit** "Let people hear a sit"
+- [x] **Step 1: Failing tests.** `scoreOf`: twenty minutes last forty seconds and five last twenty; one note a breath, in time; a longer in-breath is never higher than a shorter one; one very long breath doesn't push the rest to the top of the scale; the hum is 120 Hz at 60 beats a minute, and silent through a gap; no beats, no hum; no breaths, no notes. `Song`: sounds are made a few seconds ahead, never all at once; `moment` follows the audio clock; it is null for another sit; stopping fades and then lets go of every node; it ends by itself after the bowl; playing a second sit stops the first; without audio nothing throws and nothing plays. `Bell` sounds as it did.
+- [x] **Step 2: Build** the score and the player, porting `song.js`. Run the tests.
+- [x] **Step 3: Failing tests for the story:** under "The bell again." the button plays the example, reads *Stop*, and reads *Hear this sit* again at the end; the seal is written to the song's moment while it plays and rings neither page bell; scrolling away from the part stops it; leaving the page stops it.
+- [x] **Step 4: Build, look, listen** (render the song offline and check that it neither clips nor clicks). **Commit** "Let people hear a sit"
 
 ### Task 2: A seal uncoils
 
@@ -92,8 +92,8 @@ export function stripOf(frame: Frame): Strip;
 export class Uncoiled implements Layer { moment: number | null; sung: number | null; readonly done: boolean; fold(): void }
 ```
 
-- [ ] **Step 1: Failing tests.** The curve: its average lies between its lowest and highest everywhere; it is null in a gap and on both sides of it is not; a sway at the breath's own pace leaves the average flat; two beats or fewer give nothing. The camera: from above, the spot is in the middle of the strip's width and its seal fits every screen; `swoop` starts and ends where it should. The lake: `over` arrives, survives a resize, and `go` leaves it. Floating: a visitor is drawn while looked at and gone after; the others fade as the camera comes down; a yielded seal isn't drawn. Uncoiled: closed, it lies on the seal's own rings; open, time runs left to right at the breath's height; the first minute leaves first; with reduced motion it is open at once; folding closes it.
-- [ ] **Step 2: Build**, porting `goal`, `heartOf`, `strip` and `drawLook`. **Commit** "Uncoil a seal into a line of time"
+- [x] **Step 1: Failing tests.** The curve: its average lies between its lowest and highest everywhere; it is null in a gap and on both sides of it is not; a sway at the breath's own pace leaves the average flat; two beats or fewer give nothing. The camera: from above, the spot is in the middle of the strip's width and its seal fits every screen; `swoop` starts and ends where it should. The lake: `over` arrives, survives a resize, and `go` leaves it. Floating: a visitor is drawn while looked at and gone after; the others fade as the camera comes down; a yielded seal isn't drawn. Uncoiled: closed, it lies on the seal's own rings; open, time runs left to right at the breath's height; the first minute leaves first; with reduced motion it is open at once; folding closes it.
+- [x] **Step 2: Build**, porting `goal`, `heartOf`, `strip` and `drawLook`. **Commit** "Uncoil a seal into a line of time"
 
 ### Task 3: The top of a sit's page
 
@@ -101,17 +101,17 @@ export class Uncoiled implements Layer { moment: number | null; sung: number | n
 
 **Produces:** `class LookView { element; themed: true; enter(); leave() }`; `lookWords(opened: Opened, today: Date): { title: string; story: string; reading: string }`; `momentWords(at: number, point: HeartPoint | null): string`; `restUnderPaper(lake): () => void`, shared with `HomeView`.
 
-- [ ] **Step 1: Failing tests.** The words for a whole sit, one that never settled, one that settled in its first minute, one with no movement, one with no breath, one of a few seconds, one from another year. The range moves the moment by pointer and by key, and says it; the song's moment wins while it plays; the button is absent when there is nothing to hear; Escape goes home; the page's focus is on the view; a new theme neither closes the seal nor stops the song; the note and everything of today's page follow below.
-- [ ] **Step 2: Build.** A sit's route mounts `LookView` with `sitPage` below it. **Look** at five sizes in both themes, from home, from the wall, on reload, and under `pulse open`. **Commit** "Open a sit by sinking to its seal"
+- [x] **Step 1: Failing tests.** The words for a whole sit, one that never settled, one that settled in its first minute, one with no movement, one with no breath, one of a few seconds, one from another year. The range moves the moment by pointer and by key, and says it; the song's moment wins while it plays; the button is absent when there is nothing to hear; Escape goes home; the page's focus is on the view; a new theme neither closes the seal nor stops the song; the note and everything of today's page follow below.
+- [x] **Step 2: Build.** A sit's route mounts `LookView` with `sitPage` below it. **Look** at five sizes in both themes, from home, from the wall, on reload, and under `pulse open`. **Commit** "Open a sit by sinking to its seal"
 
 ### Task 4: The examples open too
 
-**Files:** Create `web/src/lake/seal-links.ts`; Modify `crates/pulse-core/src/sim.rs`, `crates/pulse-core/examples/lake_examples.rs`, `crates/pulse-wasm/src/lib.rs`, `web/src/wasm.ts`, `web/src/routes.ts`, `web/src/home.ts`, `web/src/first-visit.ts`, `web/src/story.ts`, `web/src/lake/examples.ts`, `web/src/main.ts`; Test their tests
+**Files:** Create `web/src/lake/seal-links.ts`; Modify `crates/pulse-wasm/src/lib.rs`, `web/src/wasm.ts`, `web/src/routes.ts`, `web/src/home.ts`, `web/src/first-visit.ts`, `web/src/story.ts`, `web/src/lake/examples.ts`, `web/src/main.ts`; Test their tests
 
-**Produces:** Rust `pub const LAKE_SITS: [LakeSit; 12]`, `pub fn lake_sit(n: usize) -> Option<Session>`; JS `lakeSit(n: number): Opened`; `Route` gains `{ page: 'example'; n: number }`; `class SealLinks { element; tag; follow(placed: Placed[], shown: boolean) }`, used by the home and the story.
+**Produces:** Rust `simulated_sit(seed: u32, secs: f64, started_at: &str, practice: &str)` in the facade, in place of `example_sit`; JS `openExample(n: number): Opened`; `Route` gains `{ page: 'example'; n: number }`; `class SealLinks { element; tag; follow(placed: Placed[], shown: boolean) }`, used by the home and the story.
 
-- [ ] **Step 1: Failing tests.** Rust: each lake sit opens with the practice, start and length the lake prints for it, and the thirteenth is nothing. JS: `examples.json` holds the seals `lakeSit` returns; `#/example/3` parses and `#/example/0`, `13` and `x` go home; the story's links name each example as one; home's links pass their tests through `SealLinks`; Back lands on "They gather.".
-- [ ] **Step 2: Build, look. Commit** "Let a first visitor look into the examples"
+- [x] **Step 1: Failing tests.** Rust: a simulated sit is the one asked for and never changes. JS: `examples.json` holds the seals `openExample` returns; `#/example/3` parses and `#/example/0`, `13` and `x` go home; the story's links name each example as one; home's links pass their tests through `SealLinks`; Back lands on "They gather.".
+- [x] **Step 2: Build, look. Commit** "Let a first visitor look into the examples"
 
 ### Task 5: The pilgrim walks in
 
@@ -119,15 +119,15 @@ export class Uncoiled implements Layer { moment: number | null; sung: number | n
 
 **Produces:** `cameFromSibling(referrer: string, origin: string): boolean`; `class Walk implements Layer { hurry(): void; readonly over: … }`; `Lake.lantern(lit: boolean): void`; `Telling.waiting: boolean`.
 
-- [ ] **Step 1: Failing tests.** `https://pilgrimapp.org/`, `https://podcast.pilgrimapp.org/x` are siblings; `https://pilgrimapp.org.evil.com/`, `https://notpilgrimapp.org/`, `http:`, itself and nothing are not. The walk: rings follow the steps; it arrives once; hurrying arrives now. The story waits for it, then writes its seal from the start; scrolling away hurries; reduced motion, a reload and a second visit to the page have no walk.
-- [ ] **Step 2: Build**, porting `drawWalk`, `slab`, `walkerPicture` and `walker`. **Look. Commit** "Let the pilgrim walk in from the sibling sites"
+- [x] **Step 1: Failing tests.** `https://pilgrimapp.org/`, `https://podcast.pilgrimapp.org/x` are siblings; `https://pilgrimapp.org.evil.com/`, `https://notpilgrimapp.org/`, `http:`, itself and nothing are not. The walk: rings follow the steps; it arrives once; hurrying arrives now. The story waits for it, then writes its seal from the start; scrolling away hurries; reduced motion, a reload and a second visit to the page have no walk.
+- [x] **Step 2: Build**, porting `drawWalk`, `slab`, `walkerPicture` and `walker`. **Look. Commit** "Let the pilgrim walk in from the sibling sites"
 
 ### Task 6: The heron
 
 **Files:** Create `web/src/lake/heron.ts`; Modify `web/src/lake/lake.ts` (`Scene.idle`), `web/src/first-visit.ts`, `web/src/home.ts`, `web/src/main.ts`; Test `heron.test.ts`, `lake.test.ts`
 
-- [ ] **Step 1: Failing tests.** `idle` grows while nobody touches the page and starts again on a key, a scroll, a press or a real move of the pointer, but not on the one a browser makes up when the page moves under it. The heron comes after sixty seconds, rings the water once as it lands, leaves when touched, takes another minute to return, never comes while the camera looks down, and leaves when the camera goes to where a sit begins. With reduced motion it fades and never flies.
-- [ ] **Step 2: Build**, porting `drawHeron`, `standing` and `flying`. **Look** at the landing, the stand and the leaving. **Commit** "Let a heron visit a quiet lake"
+- [x] **Step 1: Failing tests.** `idle` grows while nobody touches the page and starts again on a key, a scroll, a press or a real move of the pointer, but not on the one a browser makes up when the page moves under it. The heron comes after sixty seconds, rings the water once as it lands, leaves when touched, takes another minute to return, never comes while the camera looks down, and leaves when the camera goes to where a sit begins. With reduced motion it fades and never flies.
+- [x] **Step 2: Build**, porting `drawHeron`, `standing` and `flying`. **Look** at the landing, the stand and the leaving. **Commit** "Let a heron visit a quiet lake"
 
 ### Task 7: Ready to ship
 
