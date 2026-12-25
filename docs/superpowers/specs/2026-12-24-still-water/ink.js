@@ -86,6 +86,19 @@
       '<rect class="frame" x="5.4" y="5.4" width="29.2" height="29.2" rx="1.6" stroke-dasharray="' + (26 + r() * 30).toFixed(1) + ' 1.6 ' + (40 + r() * 20).toFixed(1) + ' 1.4"/>' +
       '<path class="glyph" d="' + IKI + '" transform="translate(9.5 9.5) scale(.21)"/>' + '</g></svg>';
   }
+  function pilgrimSvg() {
+    var robe = 'M21 33 C 18 46, 15 64, 13 86 C 20 89, 34 89, 41 86 C 39 70, 37 50, 34 33 Z';
+    return '<svg viewBox="0 0 60 96"><path d="M17 89.5 l-3 4 M34 89.5 l3 4" style="stroke:var(--ink)" stroke-width="1.6" stroke-linecap="round"/><g class="p-all">' +
+      '<g class="p-staff"><path d="M13 38 C 11 56, 9 76, 7 95" fill="none" style="stroke:var(--ink)" stroke-width="1.7" stroke-linecap="round"/></g>' +
+      '<g class="p-body"><path d="' + robe + '" style="fill:rgba(var(--paper-rgb),.97)"/><path d="M21 33 C 18 46, 15 64, 13 86 C 16 87, 19 87.6, 22 87.8 C 21 70, 22 50, 24 34 Z" style="fill:rgba(var(--ink-rgb),.2)"/>' +
+      '<path d="M21 33 C 18 46, 15 64, 13 86" fill="none" style="stroke:var(--ink)" stroke-width="2.6" stroke-linecap="round"/><path d="M34.5 36 C 36.5 52, 38.5 68, 41 86" fill="none" style="stroke:var(--ink)" stroke-width="1.1" stroke-linecap="round" opacity=".75"/>' +
+      '<path d="M14 86 C 22 88.5, 33 88.5, 41 86" fill="none" style="stroke:var(--ink)" stroke-width="1.3" stroke-linecap="round" opacity=".85"/><path d="M21.5 34.5 C 25 41, 30 41.5, 34 35" fill="none" style="stroke:var(--ink)" stroke-width="1.8" stroke-linecap="round"/>' +
+      '<path d="M27 41 C 27.5 47, 28 52, 27.4 57" fill="none" style="stroke:rgba(var(--ink-rgb),.7)" stroke-width="1.4" stroke-linecap="round"/></g>' +
+      '<g class="p-arm"><path d="M33 34 C 37 44, 39 52, 42 60" fill="none" style="stroke:var(--ink)" stroke-width="2.4" stroke-linecap="round"/><path d="M42.5 60 L 44.3 65" style="stroke:var(--ink)" stroke-width=".8"/>' +
+      '<ellipse cx="44.5" cy="71.5" rx="4.6" ry="5.8" style="fill:rgb(var(--lantern-rgb))" opacity=".95"/><ellipse cx="44.5" cy="72.4" rx="2" ry="2.8" style="fill:#FFF3D6" opacity=".55"/>' +
+      '<rect x="41.4" y="64.6" width="6.2" height="1.8" rx=".6" style="fill:var(--ink)"/><rect x="41.4" y="76.6" width="6.2" height="1.6" rx=".6" style="fill:var(--ink)"/></g>' +
+      '<g class="p-hat"><path d="M2 30 C 12 21, 24 13, 30 11 C 37 13, 48 21, 57 28 C 44 31.5, 16 32.5, 2 30 Z" style="fill:var(--ink)"/><path d="M8 31 C 22 33, 40 32.6, 52 29.6" fill="none" style="stroke:rgba(var(--paper-rgb),.35)" stroke-width=".7"/></g></g></svg>';
+  }
   var SYNODIC_DAYS = 29.530588853, KNOWN_NEW_MOON = Date.UTC(2000, 0, 6, 18, 14);
   function moonPhase(date) {
     var days = (date.getTime() - KNOWN_NEW_MOON) / 864e5;
@@ -95,5 +108,5 @@
     return p < .0625 ? 'new moon' : p < .1875 ? 'waxing crescent' : p < .3125 ? 'first quarter' : p < .4375 ? 'waxing gibbous'
       : p < .5625 ? 'full moon' : p < .6875 ? 'waning gibbous' : p < .8125 ? 'last quarter' : p < .9375 ? 'waning crescent' : 'new moon';
   }
-  root.Ink = { FILTERS: FILTERS, clamp: clamp, smoothstep: smoothstep, seeded: seeded, ridgePoints: ridgePoints, rangeSvg: rangeSvg, hankoSvg: hankoSvg, moonPhase: moonPhase, phaseName: phaseName };
+  root.Ink = { FILTERS: FILTERS, clamp: clamp, smoothstep: smoothstep, seeded: seeded, ridgePoints: ridgePoints, rangeSvg: rangeSvg, hankoSvg: hankoSvg, pilgrimSvg: pilgrimSvg, moonPhase: moonPhase, phaseName: phaseName };
 })(window);

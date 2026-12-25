@@ -9,7 +9,7 @@
   var VERTEX = 'attribute vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }';
   var FRAGMENT = [
     'precision highp float;',
-    'uniform vec2 uSize, uCenter, uMoonPx; uniform float uScale;',
+    'uniform vec2 uSize, uCenter, uTarget, uMoonPx; uniform float uScale;',
     'uniform vec3 uCam;', // pitch, distance, focal length in px
     'uniform float uTime, uStir, uBreath, uDawn, uDay, uMtnK, uPhase, uLamp;',
     'uniform vec3 uPaper, uMtn, uInk, uLit, uWarm, uMoon, uPano;',
@@ -51,7 +51,7 @@
     '    col = sky(vec2(dir.x / -dir.z, rise), vec2(px.x - uMoonPx.x, uMoonPx.y - px.y) / (uMoon.z * uCam.z));',
     '  } else {',
     '    float t = uCam.y * s / -dir.y;',
-    '    vec2 P = vec2(t * dir.x, uCam.y * c + t * dir.z);',
+    '    vec2 P = uTarget + vec2(t * dir.x, uCam.y * c + t * dir.z);',
     '    float dist = t * length(dir), near = 1. / (1. + dist * dist * .012);',
     '    vec2 slope = vec2(0.);',
     '    float amp = mix(.0012, .075, uStir);',

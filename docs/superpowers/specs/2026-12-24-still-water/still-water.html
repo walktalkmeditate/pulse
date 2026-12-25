@@ -44,7 +44,7 @@ main, .top, .float { position: relative; z-index: 2; }
 [data-theme="day"] #theme span { background: none; box-shadow: inset -5px -2px 0 0 var(--ink); }
 
 section { min-height: 128vh; padding: 0 var(--edge); display: flex; align-items: center; }
-section > div { width: min(25rem, 34vw); }
+section > div { width: min(25rem, 34vw); padding-inline: 10px; margin-inline: -10px; box-sizing: content-box; }
 h1, h2 { font-weight: 300; letter-spacing: -.012em; margin: 0; text-wrap: balance; }
 h1 { font-size: clamp(46px, min(5.7vw, 9.2vh), 92px); line-height: .98; }
 h2 { font-size: clamp(36px, 3.7vw, 58px); line-height: 1.04; }
@@ -76,24 +76,49 @@ footer { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 34px; }
 .float { position: fixed; left: 0; top: 0; opacity: 0; pointer-events: none; white-space: nowrap; }
 #moon-caption, #clock { font: 400 13px/1.3 var(--ui); color: rgba(var(--ink-rgb), .8); }
 #clock { font: italic 400 19px/1.3 var(--serif); color: var(--ink); }
-#tag { background: rgba(var(--paper-rgb), .9); padding: 7px 13px 9px; border-radius: 3px; font-size: 18px; line-height: 1.25; transition: opacity .15s; z-index: 3; }
+#tag { background: rgba(var(--paper-rgb), .92); padding: 7px 13px 9px; border-radius: 3px; font-size: 18px; line-height: 1.25; transition: opacity .15s; z-index: 3; }
 
-main { transition: opacity .7s; }
-.in-minute { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
-.in-minute main, .in-minute .tools { opacity: 0; pointer-events: none; }
-#minute { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 24px max(30px, 4.5vh); cursor: pointer; }
-#minute[hidden] { display: none; }
-#minute-ask { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; margin: 0; min-height: 1.2em; }
-#minute-more { font-size: 19px; margin: 6px 0 0; color: rgba(var(--ink-rgb), .8); max-width: 34rem; }
-#minute .ways { justify-content: center; margin-top: 18px; }
+main { transition: opacity .8s; }
+body:not([data-mode="page"]) { overflow: hidden; }
+body:not([data-mode="page"]) main { opacity: 0; pointer-events: none; }
+[data-mode="minute"], [data-mode="sit"], [data-mode="after"] { user-select: none; -webkit-user-select: none; }
+[data-mode="minute"] { touch-action: none; }
+.top { transition: opacity 1.4s; z-index: 5; }
+[data-mode="minute"] .tools, [data-mode="look"] .tools { opacity: 0; pointer-events: none; }
+[data-mode="sit"] .top, [data-mode="after"] .top { opacity: 0; pointer-events: none; }
+
+.over { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 24px max(30px, 4.5vh); animation: arrive .9s ease both; }
+.over[hidden], #seals[hidden] { display: none; }
+@keyframes arrive { from { opacity: 0; } }
+.over p { margin: 0; }
+.over .ways { justify-content: center; margin-top: 18px; }
+.line { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; min-height: 1.2em; }
+.under { font-size: 19px; margin-top: 6px !important; color: rgba(var(--ink-rgb), .82); max-width: 36rem; text-wrap: balance; }
+#minute { cursor: pointer; }
 #minute .after { display: none; } .minute-done #minute .after { display: inline-block; }
 
-dialog { border: 0; padding: 0; margin: auto; background: none; color: var(--ink); max-width: min(46rem, 100vw - 44px); }
-dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blur(7px); }
-[data-theme="day"] dialog::backdrop { background: rgba(243, 241, 235, .86); }
-.sentence { font-weight: 300; font-size: clamp(31px, 4.5vw, 54px); line-height: 1.42; margin: 0; letter-spacing: -.01em; }
+#seals { position: fixed; inset: 0; z-index: 3; pointer-events: none; }
+#seals button { position: absolute; left: 0; top: 0; border-radius: 50%; pointer-events: auto; }
+#seals button:focus-visible { border-radius: 50%; }
+
+#choose { align-items: flex-start; justify-content: flex-start; text-align: left; padding: max(108px, 15vh) var(--edge) 0; pointer-events: none; }
+#choose:focus { outline: none; }
+#choose > * { pointer-events: auto; }
+#choose .ways { justify-content: flex-start; margin-top: 30px; }
+#choose .small { margin-top: 20px; max-width: 26rem; }
+.sentence { font-weight: 300; font-size: clamp(31px, min(4vw, 6.6vh), 58px); line-height: 1.36; letter-spacing: -.01em; max-width: 13.5em; }
 .sentence select { appearance: none; field-sizing: content; max-width: 100%; color: var(--warm); border-bottom: 1px solid currentColor; line-height: 1.1; padding: 0 2px 2px; font-style: italic; font-weight: 400; }
 .sentence option { font: 16px var(--ui); color: #2C241E; background: #F3F1EB; }
+
+#sit { pointer-events: none; padding-bottom: 10px; }
+#sit:focus { outline: none; }
+#sit .line { transition: opacity 2s; } .settled:not(.finished) #sit .line { opacity: 0; }
+#sit-end { pointer-events: auto; font: 400 14px/1.3 var(--ui); color: rgba(var(--ink-rgb), .55); padding: 10px; margin-top: 8px; transition: opacity .8s; }
+#sit-end:hover { color: var(--ink); } .quiet #sit-end:not(:focus-visible) { opacity: 0; }
+.rising main, .rising #seals { opacity: 0; } .finished #sit-end { opacity: 0; pointer-events: none; }
+#look-read { font: 400 15px/1.4 var(--ui); min-height: 1.4em; margin-bottom: 3vh; color: rgba(var(--ink-rgb), .86); font-variant-numeric: tabular-nums; }
+
+.home { display: none; } .returning .home { display: flex; } .returning .first { display: none; }
 
 #notes { position: fixed; right: 18px; bottom: 16px; z-index: 5; font: 400 13px/1.5 var(--ui); color: var(--ink); max-width: min(310px, 100vw - 36px); }
 #notes summary { cursor: pointer; list-style: none; padding: 7px 13px; background: rgba(var(--paper-rgb), .78); border: 1px solid rgba(var(--ink-rgb), .22); border-radius: 3px; width: max-content; margin-left: auto; }
@@ -103,11 +128,13 @@ dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blu
 #notes select { border-bottom: 1px solid rgba(var(--ink-rgb), .4); }
 #notes option { color: #2C241E; background: #F3F1EB; }
 #notes p { margin: 10px 0 0; }
-.in-minute #notes { display: none; }
+body:not([data-mode="page"]) #notes { display: none; }
 
 @media (max-width: 819px), (max-aspect-ratio: 1/1) {
   body { font-size: 20px; }
   .top { padding-top: 16px; }
+  #choose { padding-top: 92px; } .sentence { font-size: 33px; }
+  .under { font-size: 18px; }
   section { align-items: flex-start; padding-top: 76vh; }
   .hero, section.gather, section.end { padding-top: 0; }
   section > div { width: 100%; max-width: 27rem; }
@@ -116,15 +143,16 @@ dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blu
   .hero .ways { margin-top: 20px; }
   .hero .small { display: none; }
   #scroll-cue { bottom: 20px; }
-  section:not(.hero):not(.end):not(.gather) > div { background: radial-gradient(ellipse 90% 80% at 40% 55%, rgba(var(--paper-rgb), .8), rgba(var(--paper-rgb), 0)); }
+  section:not(.hero):not(.end):not(.gather) > div { min-width: 0; background: radial-gradient(ellipse 90% 80% at 40% 55%, rgba(var(--paper-rgb), .8), rgba(var(--paper-rgb), 0)); }
   section.gather > div { width: 100%; top: 11vh; }
   section.end { padding-bottom: 80px; min-height: 130svh; } section.end > div { padding-top: 11vh; }
   .shore { grid-template-columns: 1fr; gap: 20px; }
 }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.still * { transition: none !important; animation: none !important; }
 </style>
 </head>
-<body>
+<body data-mode="page">
 <canvas id="water" aria-hidden="true"></canvas>
 <canvas id="ink" aria-hidden="true"></canvas>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="filters"></defs></svg>
@@ -138,7 +166,19 @@ dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blu
 </div>
 
 <main id="top">
-  <section class="hero" data-stop="hero">
+  <section class="hero home" data-stop="home">
+    <div>
+      <h1>The stone is yours.</h1>
+      <p id="home-line"></p>
+      <div class="ways">
+        <button type="button" class="go" data-begin>Begin a sit</button>
+        <button type="button" class="plain">Import sits</button>
+      </div>
+      <p class="small">Touch a seal to look into it.</p>
+    </div>
+  </section>
+
+  <section class="hero first" data-stop="hero">
     <div>
       <h1>Every sit leaves a seal.</h1>
       <p>pulse listens to your heart and breath while you meditate, and draws what they did.</p>
@@ -151,39 +191,41 @@ dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blu
     <span id="scroll-cue">Scroll through a twenty-minute sit</span>
   </section>
 
-  <section data-stop="bell"><div>
+  <section class="first" data-stop="bell"><div>
     <h2>A bell, and you sit.</h2>
     <p>The seal opens where the hour hand stood when you began. This sit began at twenty to seven in the morning.</p>
   </div></section>
 
-  <section data-stop="dash"><div>
+  <section class="first" data-stop="dash"><div>
     <h2>Each in-breath leaves a dash.</h2>
     <p>The space after it is the out-breath. One ring holds five minutes, and the rings are written from the outside in.</p>
   </div></section>
 
-  <section data-stop="slow"><div>
+  <section class="first" data-stop="slow"><div>
     <h2>Your heart slows.</h2>
     <p>A ring is heavier while your heart beats faster, and thinner as it rests. The long line marks the moment it settled.</p>
   </div></section>
 
-  <section data-stop="move"><div>
+  <section class="first" data-stop="move"><div>
     <h2>You shift a knee.</h2>
     <p>That’s part of the sit too. It stays as a small dot, and the breathing goes on around it.</p>
   </div></section>
 
-  <section data-stop="step"><div>
+  <section class="first" data-stop="step"><div>
     <h2>Heart and breath keep time.</h2>
     <p>A resting heart quickens on the in-breath and slows on the out-breath. Where the two move together the dashes are bold, and in this sit that’s nearly everywhere.</p>
   </div></section>
 
-  <section data-stop="close"><div>
+  <section class="first" data-stop="close"><div>
     <h2>The bell again.</h2>
     <p>Twenty minutes, on one small seal. Nothing is scored, and no seal is better than another.</p>
+    <div class="ways"><button type="button" class="plain" id="page-hear">Hear this sit</button></div>
+    <p class="small">Twenty minutes in forty seconds. Each breath is a note, and the low tone under them is your heart. The wooden knock is your knee.</p>
   </div></section>
 
-  <section class="gather" data-stop="gather"><div>
+  <section class="gather first" data-stop="gather"><div>
     <h2>They gather.</h2>
-    <p>One seal for each sit, in the ink of its practice. Recent ones float close by, and older ones drift toward the far shore.</p>
+    <p>One seal for each sit, in the ink of its practice. Recent ones float close by, and older ones drift toward the far shore. Touch one to look into it.</p>
   </div></section>
 
   <section class="end" data-stop="end"><div>
@@ -209,33 +251,53 @@ dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blu
 <span class="float" id="clock" aria-hidden="true"></span>
 <span class="float" id="tag"></span>
 
-<div id="minute" hidden>
-  <p id="minute-ask" aria-live="polite"></p>
-  <p id="minute-more"></p>
+<div id="seals" hidden></div>
+
+<div class="over" id="minute" hidden>
+  <p class="line" id="minute-ask" aria-live="polite"></p>
+  <p class="under" id="minute-more"></p>
   <div class="ways">
     <button type="button" class="go after" id="minute-again">Another minute</button>
     <button type="button" class="plain" id="minute-leave">Back to the lake</button>
   </div>
 </div>
 
-<dialog id="begin" aria-label="Begin a sit">
+<div class="over" id="choose" tabindex="-1" role="dialog" aria-label="Begin a sit" hidden>
   <p class="sentence">Sit with
-    <select aria-label="Practice"><option>the breath</option><option>zazen</option><option>metta</option><option>a body scan</option><option>open awareness</option></select>
-    for <select aria-label="Length"><option>as long as it takes</option><option>ten minutes</option><option selected>twenty minutes</option><option>thirty minutes</option><option>forty-five minutes</option><option>an hour</option></select>,
-    beside <select aria-label="Scene"><option>the corona</option><option>a dark room</option></select>,
-    with <select aria-label="Bell"><option>a bowl</option><option>silence</option></select> at each end.</p>
+    <select id="practice" aria-label="Practice"><option value="breath">the breath</option><option value="zazen">zazen</option><option value="metta">metta</option><option value="body-scan">a body scan</option><option value="open-awareness">open awareness</option></select>
+    for <select id="minutes" aria-label="Length"><option value="0">as long as it takes</option><option value="10">ten minutes</option><option value="20" selected>twenty minutes</option></select>,
+    in <select id="scene" aria-label="Scene"><option value="corona">moonlight</option><option value="darkroom">the dark</option></select>.</p>
   <div class="ways">
-    <button type="button" class="go" data-mock>Connect the strap</button>
-    <button type="button" class="plain" data-mock>Use a simulated strap</button>
-    <button type="button" class="plain" id="begin-close">Not now</button>
+    <button type="button" class="go" id="connect">Connect the strap</button>
+    <button type="button" class="plain" id="simulate">Use a simulated strap</button>
+    <button type="button" class="plain" id="choose-close">Not now</button>
   </div>
-  <p class="small" id="begin-note" role="status">Wet the strap’s electrodes and put it on first. It wakes when it touches your skin.</p>
-</dialog>
+  <p class="small" id="choose-note" role="status">Wet the strap’s electrodes and put it on first. It wakes when it touches your skin.</p>
+</div>
+
+<div class="over" id="sit" tabindex="-1" hidden>
+  <p class="line" id="sit-line" aria-live="polite"></p>
+  <button type="button" id="sit-end">End the sit</button>
+</div>
+
+<div class="over" id="look" role="dialog" aria-label="One sit" hidden>
+  <p id="look-read"></p>
+  <p class="line" id="look-title"></p>
+  <p class="under" id="look-story"></p>
+  <div class="ways">
+    <button type="button" class="go" id="look-hear">Hear this sit</button>
+    <button type="button" class="plain" id="look-leave">Back to the lake</button>
+  </div>
+</div>
 
 <details id="notes">
   <summary>Mockup controls</summary>
   <div>
     <label>Season <select id="season"><option value="winter">Winter</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option></select></label>
+    <label>You are <select id="visitor"><option value="first">here for the first time</option><option value="returning">coming back</option></select></label>
+    <label>You came from <select id="from"><option value="">somewhere else</option><option value="podcast">the podcast</option></select></label>
+    <label>The heron waits <select id="heron"><option value="60">a minute</option><option value="5">five seconds</option></select></label>
+    <label>A sit runs <select id="rate"><option value="30">thirty times faster</option><option value="1">in real time</option></select></label>
     <label>One minute lasts <select id="length"><option value="60">60 seconds</option><option value="15">15 seconds</option></select></label>
     <label>Reduced motion <input type="checkbox" id="still"></label>
     <p>The heartbeats, breaths and seals come from pulse’s own simulated strap and analysis. The moon is tonight’s. Connect and Import don’t do anything here.</p>
@@ -245,27 +307,39 @@ dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blu
 <script src="sit.js"></script>
 <script src="ink.js"></script>
 <script src="water.js"></script>
+<script src="figures.js"></script>
+<script src="song.js"></script>
 <script src="lake.js"></script>
 <script>
   const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
   $('filters').innerHTML = Ink.FILTERS.join('');
   $('hanko').innerHTML = Ink.hankoSvg('pulse');
-  const month = new Date().getMonth(), season = query.get('season') || ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
+  const month = new Date().getMonth(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const given = { season: ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)], visitor: 'first', from: '', heron: '60', rate: '30', length: '60' };
+  // The siblings link here; their pilgrim walks in with you.
+  const sibling = /^https:\/\/([a-z]+\.)?pilgrimapp\.org\//.test(document.referrer) && !document.referrer.startsWith(location.origin);
+  if (sibling) given.from = 'podcast';
+  for (const id of Object.keys(given)) $(id).value = query.get(id) ?? given[id];
+  $('still').checked = calm.matches;
   const theme = query.get('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night');
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
-  $('season').value = season; $('still').checked = calm.matches; $('length').value = query.get('minute') || '60';
-  Lake.minuteLength(Number($('length').value));
-  Lake.season(season); Lake.still(calm.matches); Lake.theme(theme); Lake.start();
-  $('theme').onclick = () => Lake.theme(document.documentElement.dataset.theme === 'night' ? 'day' : 'night');
-  $('season').onchange = (e) => Lake.season(e.target.value);
+  const apply = {
+    season: (v) => Lake.season(v), length: (v) => Lake.minuteLength(Number(v)), heron: (v) => Lake.heronAfter(Number(v)), rate: (v) => Lake.sitRate(Number(v)),
+    visitor: (v) => Lake.returning(v === 'returning'), from: (v) => { if (v) { scrollTo(0, 0); $('visitor').value = 'first'; Lake.returning(false); Lake.arrive(); } },
+  };
+  Lake.still(calm.matches); Lake.theme(theme); Lake.start();
+  for (const id of ['season', 'length', 'heron', 'rate']) apply[id]($(id).value);
+  if ($('visitor').value === 'returning') apply.visitor('returning'); else if ($('from').value) Lake.arrive();
+  for (const id of Object.keys(apply)) $(id).onchange = (e) => apply[id](e.target.value);
   $('still').onchange = (e) => Lake.still(e.target.checked);
-  $('length').onchange = (e) => Lake.minuteLength(Number(e.target.value));
+  $('theme').onclick = () => Lake.theme(document.documentElement.dataset.theme === 'night' ? 'day' : 'night');
   $('sound').onclick = (e) => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Turn the bell off' : 'Turn the bell on'; Lake.sound(on); };
   $('minute-open').onclick = Lake.startMinute; $('minute-again').onclick = Lake.startMinute; $('minute-leave').onclick = Lake.leaveMinute;
-  document.querySelectorAll('[data-begin]').forEach((b) => (b.onclick = () => $('begin').showModal()));
-  $('begin-close').onclick = () => $('begin').close();
-  $('begin').onclick = (e) => { if (e.target === $('begin')) $('begin').close(); };
-  document.querySelectorAll('[data-mock]').forEach((b) => (b.onclick = () => ($('begin-note').textContent = 'This is where the strap would connect. The mockup stops here.')));
+  document.querySelectorAll('[data-begin]').forEach((b) => (b.onclick = Lake.choose));
+  $('choose-close').onclick = Lake.leaveChoose;
+  $('connect').onclick = () => ($('choose-note').textContent = 'The strap would connect here. In the mockup, use the simulated one.');
+  $('simulate').onclick = () => { Lake.beginSit($('practice').value, Number($('minutes').value), $('scene').value === 'darkroom'); $('visitor').value = 'returning'; };
+  $('sit-end').onclick = Lake.endSit;
+  $('page-hear').onclick = Lake.hearStory; $('look-hear').onclick = Lake.hearLook; $('look-leave').onclick = Lake.closeLook;
 </script>
 </body>
 </html>
