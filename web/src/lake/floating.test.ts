@@ -26,6 +26,7 @@ function scene(place: 'gather' | 'breath'): Scene {
     look: LOOKS.dark,
     now: 1,
     dt: 1 / 60,
+    reduced: false,
     rings: new Rings(),
     waves: [],
     stir: 0,

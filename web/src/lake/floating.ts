@@ -69,7 +69,7 @@ export class Floating implements Layer {
   }
 
   under(scene: Scene): void {
-    this.drift(scene.dt);
+    this.drift(scene.reduced ? Number.POSITIVE_INFINITY : scene.dt);
     if (scene.view.seals < 0.01) return;
     this.pads.forEach((pad, i) => this.draw(scene, pad, i));
   }

@@ -17,6 +17,7 @@ const SITTING_FRAME_MS = 1000 / 30;
 const LONGEST_STEP = 0.05;
 const RETURN_SECS = 1.4;
 const STIR_FADE_SECS = 1.3;
+const SEATED_SECS = 0.7;
 const TOUCH_PX = 70;
 const TOUCH_SECS = 0.12;
 const TOUCH_REACH = 9;
@@ -31,7 +32,9 @@ export interface Scene {
   look: LakeLook;
   /** Seconds the lake has been moving; it stands still when motion is reduced. */
   now: number;
+  /** Seconds since the last frame, moving or not, for what fades. */
   dt: number;
+  reduced: boolean;
   rings: Rings;
   /** The rings as they are in this frame. */
   waves: Ring[];
@@ -43,6 +46,8 @@ export interface Scene {
 
 /** Something drawn on the water, under whoever sits there or over everything. */
 export interface Layer {
+  /** Whether it hides everything beneath it, so nothing there need be drawn. */
+  covers?(): boolean;
   under?(scene: Scene): void;
   over?(scene: Scene): void;
 }
@@ -60,6 +65,8 @@ export interface Lake {
   look(theme: Theme, hemisphere: Hemisphere): void;
   /** Shows these; what was shown before stays until the camera has gone where it goes next. */
   show(...layers: Layer[]): void;
+  /** Seats someone on the stone where a place has a sitter, or leaves it empty. */
+  seat(taken: boolean): void;
   /** A heartbeat: a ring from the stone, while someone is on it. */
   beat(): void;
   ring(x: number, z: number, kind: RingKind): void;
@@ -82,6 +89,12 @@ interface Glide {
   gone: number;
   secs: number;
   arrived: () => void;
+}
+
+/** `from` eased toward `to`, arriving once it is as good as there. */
+export function toward(from: number, to: number, lifetimes: number): number {
+  const next = to + (from - to) * Math.exp(-lifetimes);
+  return Math.abs(next - to) < 0.01 ? to : next;
 }
 
 export function screenFrames(tick: (ms: number) => void): () => void {
@@ -117,6 +130,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   let resting = false;
   let moving = true;
   let [now, stirred, breath] = [0, 0, 0.5];
+  let [seated, taken] = [1, true];
   let [lastTick, lastDrawn] = [Number.NaN, Number.NEGATIVE_INFINITY];
   let wanted = '';
 
@@ -219,18 +233,22 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   function draw(step: number): void {
     const resized = size();
     moveCamera(step);
+    seated = toward(seated, taken ? 1 : 0, step / SEATED_SECS);
+    const seen: View = { ...view, sitter: view.sitter * seated };
     const dt = reduced ? 0 : step;
     now += dt;
     stirred *= Math.exp(-dt / STIR_FADE_SECS);
     falling?.step(dt, now);
     const pen = sized(ink, frame.width, frame.height, density);
     if (!pen) return;
-    const scene: Scene = { pen, density, view, frame, look, now, dt, rings, waves: rings.at(now), stir: stirred, breath };
-    if (moving || resized) water.draw(scene, moonPlace(frame), phase);
+    const scene: Scene = { pen, density, view: seen, frame, look, now, dt: step, reduced, rings, waves: rings.at(now), stir: stirred, breath };
     const shown = [...leaving, ...layers];
-    for (const layer of shown) layer.under?.(scene);
-    stone.draw(scene);
-    if (!reduced) falling?.draw(pen, view, frame, look.theme, now, 1);
+    if (resized || !shown.some((layer) => layer.covers?.())) {
+      if (moving || resized) water.draw(scene, moonPlace(frame), phase);
+      for (const layer of shown) layer.under?.(scene);
+      stone.draw(scene);
+      if (!reduced) falling?.draw(pen, view, frame, look.theme, now, 1);
+    }
     for (const layer of shown) layer.over?.(scene);
   }
 
@@ -295,8 +313,11 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
       leaving = [...leaving, ...layers].filter((layer) => !next.includes(layer));
       layers = next;
     },
+    seat(next) {
+      taken = next;
+    },
     beat() {
-      if (view.sitter > 0.5) ring(0, 0, 'beat');
+      if (view.sitter * seated > 0.5) ring(0, 0, 'beat');
     },
     ring,
     stir(amount) {

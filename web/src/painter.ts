@@ -1,57 +1,43 @@
 import type { Stroke } from './types';
 
-/** The share of the screen's height kept below the scene for its captions. */
-const SCENE_HEIGHT = 0.78;
-const FILL_WIDTH = 0.9;
-const FILL_HEIGHT = 0.92;
 const DOT_RADIUS = 0.012;
 const DOT_REST: [number, number, number] = [58, 51, 44];
 const DOT_PEAK: [number, number, number] = [201, 183, 156];
 const BAND_STOPS = 16;
 
-export interface Square {
+/** Where a scene's unit square lies: around `x`, `y`, `side` wide, and as tall as `tilt` lets it look. */
+export interface Placed {
   x: number;
   y: number;
   side: number;
+  /** 1 seen from straight above, toward 0 seen edge on. */
+  tilt: number;
 }
 
 export interface Look {
   ink: string;
-  paper: string;
   /** How far a darkroom print has developed, from 0 to 1; none for a scene drawn whole. */
   develop: number | null;
+  /** From 1 down to 0 as the scene is let go. */
+  strength: number;
 }
 
-/** Where a sit's scene goes on a canvas of `width` × `height`: a centered square above its captions. */
-export function sceneSquare(width: number, height: number): Square {
-  const room = height * SCENE_HEIGHT;
-  const side = Math.min(width * FILL_WIDTH, room * FILL_HEIGHT);
-  return { x: (width - side) / 2, y: (room - side) / 2, side };
-}
-
-/**
- * Paints the paper, then each stroke in the scene's square, as the CLI draws
- * them: lines stroked round at their width, dots filled, bands glowing.
- */
+/** Paints each stroke in its place, as the CLI draws them: lines stroked round at their width, dots filled, bands glowing. */
 export function paintStrokes(
   context: CanvasRenderingContext2D,
   strokes: Stroke[],
   look: Look,
+  { x, y, side, tilt }: Placed,
   pathOf: (d: string) => Path2D | string = (d) => new Path2D(d),
 ): void {
-  const { width, height } = context.canvas;
-  context.setTransform(1, 0, 0, 1, 0, 0);
-  context.globalAlpha = 1;
-  context.fillStyle = look.paper;
-  context.fillRect(0, 0, width, height);
-  const { x, y, side } = sceneSquare(width, height);
-  context.setTransform(side, 0, 0, side, x, y);
+  context.save();
+  context.transform(side, 0, 0, side * tilt, x - side / 2, y - (side * tilt) / 2);
   context.lineCap = 'round';
   context.lineJoin = 'round';
   context.strokeStyle = look.ink;
   context.fillStyle = look.ink;
   for (const stroke of strokes) {
-    context.globalAlpha = look.develop === null ? stroke.alpha : developed(stroke.alpha, look.develop);
+    context.globalAlpha = look.strength * (look.develop === null ? stroke.alpha : developed(stroke.alpha, look.develop));
     if (stroke.band) {
       paintBand(context, stroke.band, look.ink);
       continue;
@@ -64,7 +50,7 @@ export function paintStrokes(
       context.stroke(path);
     }
   }
-  context.setTransform(1, 0, 0, 1, 0, 0);
+  context.restore();
 }
 
 /** A band between `inner` and `outer`, strongest midway and fading to both edges along the CLI's smoothstep. */
@@ -99,12 +85,13 @@ export function developed(alpha: number, t: number): number {
 }
 
 /** Darkroom's faint dot at the scene's center, brighter as `glow` nears a beat. */
-export function paintDot(context: CanvasRenderingContext2D, glow: number, square: Square): void {
+export function paintDot(context: CanvasRenderingContext2D, glow: number, strength: number, { x, y, side }: Placed): void {
   context.beginPath();
-  context.arc(square.x + square.side / 2, square.y + square.side / 2, square.side * DOT_RADIUS, 0, Math.PI * 2);
-  context.globalAlpha = 1;
+  context.arc(x, y, side * DOT_RADIUS, 0, Math.PI * 2);
+  context.globalAlpha = strength;
   context.fillStyle = dotColor(glow);
   context.fill();
+  context.globalAlpha = 1;
 }
 
 /** The dot's color from rest to its peak, as the CLI mixes it. */

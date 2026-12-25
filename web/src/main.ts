@@ -18,6 +18,7 @@ import { FirstVisit } from './first-visit';
 import { UpgradeBlocked } from './idb';
 import { Journals } from './journal';
 import { createLake, type Lake } from './lake/lake';
+import { SitOnWater } from './lake/sit-on-water';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { browserLocks, type Locks } from './locks';
@@ -30,8 +31,8 @@ import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
 import { pageFooter, pageHeader, readPageBell, savePageBell } from './shell';
 import { legendText, metaLine, sitPage } from './sit';
-import { browserScreen, canvasRevealPainter, type FlowDeps, runSit } from './sit-flow';
-import { browserFrames, canvasDrawer } from './sit-screen';
+import { browserScreen, type FlowDeps, runSit } from './sit-flow';
+import { browserFrames } from './sit-screen';
 import { cantKeep, cantStart, cantUpgrade, chooseStore, servedByPulseOpen } from './start';
 import type { Stretch } from './stretch';
 import type { SessionStore } from './store';
@@ -82,6 +83,7 @@ interface LakeView {
 interface Page {
   store: SessionStore;
   lake: Lake;
+  sitOnWater: SitOnWater;
   view: LakeView | null;
   story: FirstVisit | null;
   /** The bowl the lake's own pages ring, once someone has turned it on. */
@@ -150,6 +152,7 @@ async function boot(): Promise<void> {
   const page: Page = {
     store,
     lake,
+    sitOnWater: new SitOnWater(inkOf),
     view: null,
     story: null,
     bell: new Bell(audioContext, 'bowl'),
@@ -301,7 +304,7 @@ function mount(page: Page, main: HTMLElement, view: LakeView): void {
 
 function changeTheme(page: Page, theme: Theme): void {
   page.theme = theme;
-  if (page.view) dress(page);
+  if (page.view || page.sitting) dress(page);
   else void render(page);
 }
 
@@ -476,6 +479,9 @@ async function startSit(page: Page, browser: Browser, strap: Strap, choices: Sit
   }
   page.sitting = true;
   page.showing = null;
+  page.view?.leave();
+  page.view = null;
+  page.lake.show(page.sitOnWater);
   const deps = flowDeps(page, browser, document.getElementById('app')!);
   try {
     await runSit(strap, choices, deps);
@@ -489,7 +495,11 @@ async function startSit(page: Page, browser: Browser, strap: Strap, choices: Sit
 
 function flowDeps(page: Page, browser: Browser, app: HTMLElement): FlowDeps {
   return {
-    show: (element) => app.replaceChildren(element),
+    show: (element) => {
+      const before = app.querySelector('main');
+      app.replaceChildren(element);
+      if (before) fadeOut(app, before, scrollY);
+    },
     clock: browserClock,
     keep: (session) => browser.store.keepSit(session),
     journals: browser.journals,
@@ -497,13 +507,18 @@ function flowDeps(page: Page, browser: Browser, app: HTMLElement): FlowDeps {
     screen: browserScreen(document, navigator),
     bell: (mode) => new Bell(audioContext, mode),
     frames: browserFrames,
-    drawer: canvasDrawer,
-    revealPainter: canvasRevealPainter,
-    ink: (practice) => inkOf(practice, 'dark'),
+    lake: {
+      go: (place, secs) => page.lake.go(place, secs),
+      show: (picture) => page.sitOnWater.show(picture),
+      beat: () => {
+        page.lake.seat(true);
+        page.lake.beat();
+      },
+      join: () => {},
+    },
     readSession: (session) => readSit(new TextEncoder().encode(session)),
-    sealSvg: (seal) => sealPicture(seal, 'dark'),
     savePng: (seal) =>
-      void sealPng(sealPicture(seal, 'dark'), 2048, PAPER.dark)
+      void sealPng(sealPicture(seal, page.theme), 2048, PAPER[page.theme])
         .then((png) => saveFile(png, downloadName(seal.caption.startedAt, seal.practice, 'seal', 'png')))
         .catch(failed),
     saveSession: (session, name) => saveFile(new Blob([session], { type: 'application/json' }), name),

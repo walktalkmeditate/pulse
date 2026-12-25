@@ -146,6 +146,40 @@ describe('the lake', () => {
     expect([empty, scenes.at(-1)!.rings.at(scenes.at(-1)!.now).length]).toEqual([0, 1]);
   });
 
+  it('lets whoever sits come and go, and beats for nobody', () => {
+    // #given
+    const scenes = watching();
+    lake.seat(false);
+    pass(4);
+    const gone = scenes.at(-1)!.view.sitter;
+    lake.beat();
+    pass(0.1);
+    const rings = scenes.at(-1)!.rings.at(scenes.at(-1)!.now).length;
+    // #when
+    lake.seat(true);
+    pass(0.4);
+    const coming = scenes.at(-1)!.view.sitter;
+    pass(4);
+    // #then
+    expect([gone, rings]).toEqual([0, 0]);
+    expect(coming).toBeGreaterThan(0);
+    expect(coming).toBeLessThan(1);
+    expect(scenes.at(-1)!.view.sitter).toBe(1);
+  });
+
+  it('draws nothing under a layer that covers it all', () => {
+    // #given
+    pass(0.1);
+    const before = drawn.calls.length;
+    let over = 0;
+    // #when
+    lake.show({ covers: () => true, over: () => void (over += 1) });
+    pass(0.2);
+    // #then
+    expect(over).toBeGreaterThan(5);
+    expect(drawn.calls.slice(before).filter((call) => call === 'fill')).toEqual([]);
+  });
+
   it('draws at most thirty times a second during a sit', async () => {
     // #given
     void lake.go('sit', 0);

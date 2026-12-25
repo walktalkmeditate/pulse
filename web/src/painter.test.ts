@@ -1,20 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { developed, dotColor, paintDot, paintStrokes, sceneSquare } from './painter';
+import { developed, dotColor, paintDot, paintStrokes, type Placed } from './painter';
 import type { Stroke } from './types';
 
 /** A 2D context that writes down what is drawn. */
-function recorder(width: number, height: number) {
+function recorder() {
   const calls: unknown[][] = [];
   const context = {
-    canvas: { width, height },
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
     globalAlpha: 1,
     lineCap: 'butt',
     lineJoin: 'miter',
-    setTransform: (...args: number[]) => void calls.push(['setTransform', ...args]),
-    fillRect: (...args: number[]) => void calls.push(['fillRect', context.fillStyle, ...args]),
+    save: () => void calls.push(['save']),
+    restore: () => void calls.push(['restore']),
+    transform: (...args: number[]) => void calls.push(['transform', ...args]),
     stroke: (path: unknown) =>
       void calls.push(['stroke', path, context.strokeStyle, context.lineWidth, Number(context.globalAlpha.toFixed(3))]),
     fill: (path: unknown, rule?: string) =>
@@ -31,33 +31,42 @@ function recorder(width: number, height: number) {
 
 const LINE: Stroke = { d: 'M0.1 0.1L0.9 0.9', width: 0.01, alpha: 0.8, fill: null, band: null };
 const DOT: Stroke = { d: 'M0.5 0.5Z', width: 0, alpha: 0.5, fill: 'nonzero', band: null };
+const PLACED: Placed = { x: 500, y: 400, side: 600, tilt: 0.5 };
+const LOOK = { ink: '#c8a87a', develop: null, strength: 1 };
 const BAND: Stroke = { d: '', width: 0, alpha: 0.2, fill: null, band: [0.3, 0.46] };
 
 describe('the painter', () => {
-  it('paints the paper, then each stroke as a path in the scene’s square, in the ink', () => {
+  it('paints each stroke as a path around the middle of its place, in the ink, narrowed by the tilt', () => {
     // #given
-    const { calls, context } = recorder(1000, 800);
-    const square = sceneSquare(1000, 800);
+    const { calls, context } = recorder();
     // #when
-    paintStrokes(context, [LINE, DOT], { ink: '#c8a87a', paper: '#12161D', develop: null }, (d) => `path:${d}`);
+    paintStrokes(context, [LINE, DOT], LOOK, PLACED, (d) => `path:${d}`);
     // #then
     expect(calls).toEqual([
-      ['setTransform', 1, 0, 0, 1, 0, 0],
-      ['fillRect', '#12161D', 0, 0, 1000, 800],
-      ['setTransform', square.side, 0, 0, square.side, square.x, square.y],
+      ['save'],
+      ['transform', 600, 0, 0, 300, 200, 250],
       ['stroke', 'path:M0.1 0.1L0.9 0.9', '#c8a87a', 0.01, 0.8],
       ['fill', 'path:M0.5 0.5Z', 'nonzero', '#c8a87a', 0.5],
-      ['setTransform', 1, 0, 0, 1, 0, 0],
+      ['restore'],
     ]);
+  });
+
+  it('paints everything fainter as it is let go', () => {
+    // #given
+    const { calls, context } = recorder();
+    // #when
+    paintStrokes(context, [LINE], { ...LOOK, strength: 0.5 }, PLACED, (d) => `path:${d}`);
+    // #then
+    expect(calls[2]).toEqual(['stroke', 'path:M0.1 0.1L0.9 0.9', '#c8a87a', 0.01, 0.4]);
   });
 
   it('glows a band between its rings as the CLI draws it, strongest midway and clear at both edges', () => {
     // #given
-    const { calls, context } = recorder(1000, 800);
+    const { calls, context } = recorder();
     // #when
-    paintStrokes(context, [BAND], { ink: '#c8a87a', paper: '#12161D', develop: null }, (d) => `path:${d}`);
+    paintStrokes(context, [BAND], LOOK, PLACED, (d) => `path:${d}`);
     // #then
-    const [, , , ...painted] = calls;
+    const [, , ...painted] = calls;
     const gradient = (painted[2]?.[3] ?? {}) as { args: number[]; stops: Map<number, string> };
     expect(painted.slice(0, 2)).toEqual([['beginPath'], ['arc', 0.5, 0.5, 0.46, 0, 6.283]]);
     expect([painted[2]?.[4], gradient.args]).toEqual([0.2, [0.5, 0.5, 0.3, 0.5, 0.5, 0.46]]);
@@ -82,29 +91,17 @@ describe('the painter', () => {
     ]);
   });
 
-  it('fits the scene in a square centred above the captions', () => {
-    // #given
-    const screens = [sceneSquare(1000, 800), sceneSquare(400, 900)];
-    // #when
-    const shapes = screens.map(({ x, y, side }) => [Math.round(x), Math.round(y), Math.round(side)]);
-    // #then
-    expect(shapes).toEqual([
-      [213, 25, 574],
-      [20, 171, 360],
-    ]);
-  });
-
   it('glows Darkroom’s dot from rest to its peak with each beat, as the CLI does', () => {
     // #given
-    const { calls, context } = recorder(1000, 800);
+    const { calls, context } = recorder();
     // #when
     const colors = [dotColor(0), dotColor(0.5), dotColor(1), dotColor(2)];
-    paintDot(context, 1, sceneSquare(1000, 800));
+    paintDot(context, 1, 1, PLACED);
     // #then
     expect(colors).toEqual(['#3a332c', '#827564', '#c9b79c', '#c9b79c']);
     expect(calls).toEqual([
       ['beginPath'],
-      ['arc', 500, 312, 6.889, 0, Number((Math.PI * 2).toFixed(3))],
+      ['arc', 500, 400, 7.2, 0, Number((Math.PI * 2).toFixed(3))],
       ['fill', undefined, undefined, '#c9b79c', 1],
     ]);
   });

@@ -42,6 +42,7 @@ async function flow(keepFails = false, room: Room | null = null) {
   const went: string[] = [];
   const screen: string[] = [];
   const saved: string[] = [];
+  const lake = { places: [] as string[], joined: [] as string[], beats: 0, shown: false };
   const deps: FlowDeps = {
     show: (element) => document.body.replaceChildren(element),
     clock,
@@ -54,11 +55,18 @@ async function flow(keepFails = false, room: Room | null = null) {
     screen: { hold: () => void screen.push('hold'), release: () => void screen.push('release') },
     bell: (mode) => new Bell(() => null, mode),
     frames: (draw) => clock.every(33, draw),
-    drawer: () => () => {},
-    revealPainter: () => () => {},
-    ink: () => '#c8a87a',
+    lake: {
+      go: (place) => {
+        lake.places.push(place);
+        return new Promise(() => {});
+      },
+      show: (picture) => {
+        lake.shown = picture !== null;
+      },
+      beat: () => void (lake.beats += 1),
+      join: (file) => void lake.joined.push(file),
+    },
     readSession: (session) => readSit(new TextEncoder().encode(session)),
-    sealSvg: () => '<svg xmlns="http://www.w3.org/2000/svg"></svg>',
     savePng: () => void saved.push('png'),
     saveSession: (_session, name) => void saved.push(name),
     goTo: (hash) => void went.push(hash),
@@ -67,7 +75,7 @@ async function flow(keepFails = false, room: Room | null = null) {
     touch: false,
     log: () => {},
   };
-  return { deps, store, journals, clock, held, went, screen, saved };
+  return { deps, store, journals, clock, held, went, screen, saved, lake };
 }
 
 async function settle(): Promise<void> {
@@ -101,9 +109,9 @@ async function landed(): Promise<void> {
 beforeAll(loadRealCore);
 
 describe('a sit from strap to keeping', () => {
-  it('keeps a recorded sit with its note, lets its journal go, and opens it', async () => {
+  it('keeps a recorded sit with its note, lets its journal go, and brings it home to the lake', async () => {
     // #given
-    const { deps, store, journals, clock, held, went, screen } = await flow();
+    const { deps, store, journals, clock, held, went, screen, lake } = await flow();
     void runSit(recordedStrap(clock), CHOICES, deps);
     await step(clock, 15, () => document.body.textContent?.includes('Begin') ?? false);
     click('Begin');
@@ -116,12 +124,42 @@ describe('a sit from strap to keeping', () => {
     const [kept] = (await store.list()).sits;
     expect([whileSitting.has(sitLock('flow-sit')), held.now.size]).toEqual([true, 0]);
     expect(kept?.seal.caption.note).toBe('rain');
-    expect([went, screen, await journals.ids()]).toEqual([[`#/sit/${kept?.file}`], ['hold', 'release'], []]);
+    expect([went, screen, await journals.ids()]).toEqual([['#/'], ['hold', 'release'], []]);
+    expect(lake.joined).toEqual([kept?.file]);
+  });
+
+  it('goes down to the stone at Begin and rises for the note, and never waits for the lake to arrive', async () => {
+    // #given
+    const { deps, clock, lake } = await flow();
+    void runSit(recordedStrap(clock), CHOICES, deps);
+    await step(clock, 15, () => document.body.textContent?.includes('Begin') ?? false);
+    const before = [...lake.places];
+    // #when
+    click('Begin');
+    const begun = [...lake.places];
+    await step(clock, 75, () => document.querySelector('input') !== null);
+    // #then
+    expect([before, begun, lake.places]).toEqual([[], ['sit'], ['sit', 'note']]);
+    expect(lake.shown).toBe(true);
+    expect(lake.beats).toBeGreaterThan(50);
+  });
+
+  it('takes its picture off the water when stopped, and never joins a sit that didn’t happen', async () => {
+    // #given
+    const { deps, clock, lake } = await flow();
+    void runSit(recordedStrap(clock), CHOICES, deps);
+    await step(clock, 2);
+    const shown = lake.shown;
+    // #when
+    click('Stop');
+    await settle();
+    // #then
+    expect([shown, lake.shown, lake.joined]).toEqual([true, false, []]);
   });
 
   it('plays a simulated sit through its reveal and keeps nothing', async () => {
     // #given
-    const { deps, store, journals, clock, saved, held } = await flow();
+    const { deps, store, journals, clock, saved, held, lake } = await flow();
     void runSit(simulatedStrap(simulator(7), clock), CHOICES, deps);
     await step(clock, 15, () => document.body.textContent?.includes('Begin') ?? false);
     click('Begin');
@@ -132,11 +170,12 @@ describe('a sit from strap to keeping', () => {
     // #then
     expect(document.body.textContent).toContain('This was a simulated sit; it isn’t kept.');
     expect([(await store.list()).sits, await journals.ids(), saved, held.now.size]).toEqual([[], [], ['png'], 0]);
+    expect(lake.joined).toEqual([]);
   });
 
-  it('goes back to all sits from the end of a simulated sit', async () => {
+  it('goes back to all sits from the end of a simulated sit, its seal gone from the water', async () => {
     // #given
-    const { deps, clock, went } = await flow();
+    const { deps, clock, went, lake } = await flow();
     void runSit(simulatedStrap(simulator(7), clock), CHOICES, deps);
     await step(clock, 15, () => document.body.textContent?.includes('Begin') ?? false);
     click('Begin');
@@ -144,7 +183,7 @@ describe('a sit from strap to keeping', () => {
     // #when
     click('← all sits');
     // #then
-    expect(went).toEqual(['#/']);
+    expect([went, lake.shown]).toEqual([['#/'], false]);
   });
 
   it('goes back to Begin a sit when stopped before it begins', async () => {

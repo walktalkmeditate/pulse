@@ -3,18 +3,19 @@ import type { SitChoices } from './choices';
 import type { Clock } from './clock';
 import { el } from './dom';
 import type { Journals } from './journal';
+import type { Place } from './lake/camera';
+import type { SitPicture } from './lake/sit-on-water';
 import { type Locks, sitLock } from './locks';
-import { paintStrokes } from './painter';
-import { sitHref } from './routes';
 import { metaLine } from './sit';
 import { noteScreen, playReveal, simulatedEnd } from './sit-end';
-import { type ScreenDeps, sitScreen, sizedContext } from './sit-screen';
+import { type ScreenDeps, sitScreen } from './sit-screen';
 import { Sit } from './sitting';
 import type { Strap } from './strap';
-import { PAPER } from './theme';
 import type { ReadSit, RevealFrame, Seal, SitSetup } from './types';
 import { PULSE_VERSION } from './version';
 import { liveSit } from './wasm';
+
+const TILT_SECS = 3;
 
 export const RECORDED_BY = `pulse ${PULSE_VERSION} (web)`;
 
@@ -22,6 +23,16 @@ export const RECORDED_BY = `pulse ${PULSE_VERSION} (web)`;
 export interface ScreenControl {
   hold(): void;
   release(): void;
+}
+
+/** The lake a sit happens on. A sit tells it what to show and never waits for it. */
+export interface SitLake {
+  go(place: Place, secs: number): Promise<void>;
+  /** Shows a moment of the sit; null lets its seal fade into the water. */
+  show(picture: SitPicture | null): void;
+  beat(): void;
+  /** The sit just kept under this name joins the others on the water. */
+  join(file: string): void;
 }
 
 export interface FlowDeps {
@@ -35,11 +46,8 @@ export interface FlowDeps {
   screen: ScreenControl;
   bell(mode: BellMode): Bell;
   frames: ScreenDeps['frames'];
-  drawer(ink: string): ScreenDeps['draw'];
-  revealPainter(canvas: HTMLCanvasElement, ink: string): (frame: RevealFrame) => void;
-  ink(practice: string): string;
+  lake: SitLake;
   readSession(session: string): ReadSit;
-  sealSvg(seal: Seal): string;
   savePng(seal: Seal): void;
   saveSession(session: string, name: string): void;
   goTo(hash: string): void;
@@ -50,8 +58,8 @@ export interface FlowDeps {
 }
 
 /**
- * A sit from a connected strap to its keeping: the sit screen, the reveal,
- * the note, then the new sit's own page. A recorded sit holds its lock and
+ * A sit from a connected strap to its keeping: the sit, the reveal and the
+ * note, all on the lake, which the new seal then joins. A recorded sit holds its lock and
  * keeps its journal until it is kept; if the browser won't keep it, it is
  * downloaded and its journal stays to recover. A simulated sit keeps nothing.
  * A strap that won't start sending lets everything go, and its problem is thrown.
@@ -70,7 +78,8 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
   };
   const release = strap.simulated ? () => {} : await deps.locks.hold(sitLock(id));
   const bell = deps.bell(choices.bell);
-  const ink = deps.ink(choices.practice);
+  const { lake } = deps;
+  const { practice } = choices;
   const sit = new Sit({
     core: liveSit(setup),
     strap,
@@ -86,11 +95,13 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
     scene: choices.scene,
     reduced: deps.reduced,
     frames: deps.frames,
-    draw: deps.drawer(ink),
+    draw: (strokes, glow) => lake.show({ practice, strokes, develop: null, glow }),
+    beat: () => lake.beat(),
     begin: () => {
       bell.unlock();
       deps.screen.hold();
       sit.enter();
+      void lake.go('sit', TILT_SECS);
     },
     stop: () => sit.quit(),
   });
@@ -99,6 +110,7 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
     await sit.start();
   } catch (err) {
     view.destroy();
+    lake.show(null);
     strap.close();
     sit.release();
     release();
@@ -107,6 +119,7 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
   const end = await sit.ended;
   view.destroy();
   if (end.kind === 'stopped') {
+    lake.show(null);
     release();
     deps.screen.release();
     sit.release();
@@ -115,26 +128,24 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
   }
 
   const read = deps.readSession(sit.session(null));
-  const canvas = view.element.querySelector('canvas');
-  const paint = canvas ? deps.revealPainter(canvas, ink) : () => {};
+  const paint = ({ strokes, develop }: RevealFrame) => lake.show({ practice, strokes, develop, glow: null });
+  void lake.go('note', TILT_SECS);
   await playReveal({ sit, seal: read.seal, clock: deps.clock, reduced: deps.reduced, frames: deps.frames, paint }, document);
   deps.screen.release();
 
   if (strap.simulated) {
     sit.release();
-    deps.show(
-      simulatedEnd(deps.sealSvg(read.seal), {
-        png: () => deps.savePng(read.seal),
-        again: () => deps.goTo('#/begin'),
-        home: () => deps.goTo('#/'),
-      }),
-    );
+    const leave = (hash: string) => () => {
+      lake.show(null);
+      deps.goTo(hash);
+    };
+    deps.show(simulatedEnd({ png: () => deps.savePng(read.seal), again: leave('#/begin'), home: leave('#/') }));
     return;
   }
 
   const caption = metaLine(read.summary.startedAt, read.summary.practice, read.summary.durationSecs);
   await new Promise<void>((resolve) => {
-    const note = noteScreen(deps.sealSvg(read.seal), caption, async (written) => {
+    const note = noteScreen(caption, async (written) => {
       const session = sit.session(written);
       sit.release();
       try {
@@ -142,12 +153,16 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
         await sit.journalKept();
         await deps.journals.remove(id);
         release();
-        deps.goTo(kept ? sitHref(kept) : '#/');
+        lake.show(null);
+        if (kept) lake.join(kept);
+        deps.goTo('#/');
       } catch (err) {
         deps.saveSession(session, read.name);
         const whole = await sit.journalKept();
         if (!whole) await deps.journals.remove(id).catch((gone: unknown) => deps.log(`couldn’t let the journal go: ${gone}`));
         release();
+        lake.show(null);
+        void lake.go('choose', TILT_SECS);
         deps.show(couldntKeep(err, read.name, whole));
       }
       resolve();
@@ -167,18 +182,10 @@ function couldntKeep(err: unknown, name: string, journaled: boolean): HTMLElemen
   const then = journaled ? `, and will be offered again on your next visit.` : `; import that file to keep it.`;
   return el(
     'div',
-    { class: 'home' },
+    { class: 'choosing' },
     el('p', { class: 'notice' }, `This browser couldn’t keep the sit (${reason}). It was downloaded as ${name}${then}`),
     el('a', { class: 'back', href: '#/' }, '← all sits'),
   );
-}
-
-/** Draws reveal frames on the sit screen's canvas, a darkroom print developing as it goes. */
-export function canvasRevealPainter(canvas: HTMLCanvasElement, ink: string): (frame: RevealFrame) => void {
-  return (frame) => {
-    const context = sizedContext(canvas);
-    if (context) paintStrokes(context, frame.strokes, { ink, paper: PAPER.dark, develop: frame.develop });
-  };
 }
 
 /**

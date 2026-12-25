@@ -74,8 +74,8 @@ const STANDS: Record<Place, Stand> = {
   end: { ...REST, pitch: 10, dist: 6.4, cx: 0.7, cy: 0.56, tall: 0.41, seals: 1, dawn: 1 },
   home: { ...REST, pitch: 11.5, dist: 4.7, cx: 0.64, cy: 0.8, tall: 0.74, seal: 0, seals: 1, sitter: 0, dawn: 0.12 },
   choose: { ...REST, pitch: 15, dist: 3.7, cx: 0.7, cy: 0.8, tall: 0.8, seal: 0 },
-  sit: { ...REST, pitch: OVERHEAD, dist: 3.35, cx: 0.5, cy: 0.475, tall: 0.46, seal: 0 },
-  note: { ...REST, pitch: OVERHEAD, dist: 3.9, cx: 0.5, cy: 0.38, tall: 0.36, seal: 0 },
+  sit: { ...REST, pitch: OVERHEAD, dist: 4, cx: 0.5, cy: 0.475, tall: 0.46, seal: 0 },
+  note: { ...REST, pitch: OVERHEAD, dist: 5.8, cx: 0.5, cy: 0.38, tall: 0.36, seal: 0 },
   minute: { ...REST, pitch: OVERHEAD, dist: 4.1, cx: 0.5, cy: 0.41, tall: 0.41, seal: 0, minute: 1 },
 };
 

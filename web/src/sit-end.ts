@@ -1,5 +1,5 @@
 import type { Clock } from './clock';
-import { el, picture } from './dom';
+import { el } from './dom';
 import type { RevealFrame, Seal } from './types';
 
 export interface RevealDeps {
@@ -42,11 +42,11 @@ export function playReveal(deps: RevealDeps, skipFrom: EventTarget): Promise<voi
 }
 
 /**
- * The finished sit's seal and caption, and "A word about this sit?": Save or
+ * Under the finished seal, its caption and "A word about this sit?": Save or
  * Enter keeps the word, Skip or Esc keeps none. Enter and Esc are named only
  * where there are keys.
  */
-export function noteScreen(sealSvg: string, caption: string, done: (note: string | null) => void, touch: boolean): HTMLElement {
+export function noteScreen(caption: string, done: (note: string | null) => void, touch: boolean): HTMLElement {
   const field = el('input', { type: 'text', class: 'note-field', 'aria-label': 'A word about this sit' });
   let answered = false;
   const answer = (note: string | null) => {
@@ -59,36 +59,33 @@ export function noteScreen(sealSvg: string, caption: string, done: (note: string
     if (event.key === 'Enter') answer(written());
     else if (event.key === 'Escape') answer(null);
   });
-  const save = el('button', { class: 'begin', type: 'button' }, 'Save');
+  const save = el('button', { class: 'go', type: 'button' }, 'Save');
   save.addEventListener('click', () => answer(written()));
-  const skip = el('button', { class: 'link', type: 'button' }, 'Skip');
+  const skip = el('button', { class: 'plain', type: 'button' }, 'Skip');
   skip.addEventListener('click', () => answer(null));
   return el(
     'div',
     { class: 'sit-screen sit-end' },
-    picture(sealSvg, 'end-seal'),
     el('p', { class: 'end-caption' }, caption),
-    el('p', {}, 'A word about this sit?'),
+    el('p', { class: 'line' }, 'A word about this sit?'),
     field,
-    el('p', { class: 'actions' }, save, ' ', skip),
+    el('p', { class: 'ways' }, save, skip),
     ...(touch ? [] : [el('p', { class: 'small' }, 'Enter to save · Esc to skip')]),
   );
 }
 
-/** How a simulated sit ends: not kept, with its seal to keep as a picture, another sit, and the way back to all sits. */
-export function simulatedEnd(sealSvg: string, actions: { png(): void; again(): void; home(): void }): HTMLElement {
-  const png = el('button', { class: 'link', type: 'button' }, 'seal as PNG');
+/** How a simulated sit ends, under its seal: not kept, but the seal can be, as a picture, another sit, and the way back to all sits. */
+export function simulatedEnd(actions: { png(): void; again(): void; home(): void }): HTMLElement {
+  const png = el('button', { class: 'plain', type: 'button' }, 'seal as PNG');
   png.addEventListener('click', actions.png);
-  const again = el('button', { class: 'begin', type: 'button' }, 'Begin a sit');
+  const again = el('button', { class: 'go', type: 'button' }, 'Begin a sit');
   again.addEventListener('click', actions.again);
-  const home = el('button', { class: 'link', type: 'button' }, '← all sits');
+  const home = el('button', { class: 'plain', type: 'button' }, '← all sits');
   home.addEventListener('click', actions.home);
   return el(
     'div',
     { class: 'sit-screen sit-end' },
-    picture(sealSvg, 'end-seal'),
-    el('p', {}, 'This was a simulated sit; it isn’t kept.'),
-    el('p', { class: 'actions' }, png, ' ', again),
-    el('p', {}, home),
+    el('p', { class: 'line' }, 'This was a simulated sit; it isn’t kept.'),
+    el('p', { class: 'ways' }, again, png, home),
   );
 }

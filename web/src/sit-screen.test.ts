@@ -21,8 +21,9 @@ class FakeSit implements ScreenSit {
   elapsed(): number | null {
     return this.now.phase === 'sitting' ? 470 : null;
   }
+  glowing = 0.75;
   glow(): number {
-    return 0.75;
+    return this.glowing;
   }
   frame(): Stroke[] {
     return STROKES;
@@ -60,7 +61,8 @@ function screen(scene: 'corona' | 'darkroom' = 'corona', touch = false) {
     scene,
     reduced: false,
     frames: (draw) => clock.every(33, draw),
-    draw: (_canvas, strokes, glow) => void drawn.push([strokes, glow]),
+    draw: (strokes, glow) => void drawn.push([strokes, glow]),
+    beat: () => void calls.push('beat'),
     begin: () => void calls.push('begin'),
     stop: () => void calls.push('stop'),
   });
@@ -325,6 +327,35 @@ describe('the sit screen', () => {
     step(0.1);
     // #then
     expect(drawn.at(-1)).toEqual([STROKES, 0.75]);
+  });
+
+  it('beats once for each time the heart’s glow rises, before the sit and during it', () => {
+    // #given
+    const { sit, step, calls } = screen();
+    // #when
+    for (const glow of [0.1, 0.9, 0.7, 0.4]) {
+      sit.glowing = glow;
+      step(0.034);
+    }
+    sit.now = { phase: 'sitting', streams: BOTH };
+    for (const glow of [0.95, 0.5]) {
+      sit.glowing = glow;
+      step(0.034);
+    }
+    // #then
+    expect(calls).toEqual(['beat', 'beat']);
+  });
+
+  it('writes in light ink over the dark, whatever the page’s theme', () => {
+    // #given
+    const { sit, step, view } = screen('darkroom');
+    step();
+    const before = view.element.classList.contains('over-dark');
+    // #when
+    sit.now = { phase: 'sitting', streams: BOTH };
+    step();
+    // #then
+    expect([before, view.element.classList.contains('over-dark')]).toEqual([false, true]);
   });
 
   it('leaves only the scene for the reveal once put away, even with the corner showing', () => {
