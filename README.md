@@ -61,11 +61,13 @@ so when its analysis improves, every old sit is redrawn with it.
   <img src="docs/images/corona.png" width="640" alt="The Corona scene on a dark screen: a pale circle ringed by short lines, one for each recent heartbeat, their lengths rising and falling with the breath">
 </p>
 
-The screen shows a scene and nothing else. **Corona** begins with the opening bell's
-ripple drawing a circle. Around it, 96 lines, one for each recent heartbeat, carry the
-wave of your heart speeding and slowing with each breath, while the seal writes itself
-inside, one breath at a time. **Darkroom** is blank paper with one faint dot beating
-with your heart; at the end, the seal develops out of the paper like a print in a tray.
+A sit is one of two scenes, with nothing to read. In the terminal it has the screen to
+itself; on the website it is drawn on the lake, around whoever sits there. **Corona**
+(the website calls it *moonlight*) begins with the opening bell's ripple drawing a
+circle. Around it, 96 lines, one for each recent heartbeat, carry the wave of your heart
+speeding and slowing with each breath, while the seal writes itself inside, one breath at
+a time. **Darkroom** (*the dark*) is blank paper with one faint dot beating with your
+heart; at the end, the seal develops out of the paper like a print in a tray.
 
 Nothing interrupts. If the strap drops out or loses contact, pulse records it and
 reconnects quietly in the background. In the browser, a key or a tap shows the time and
@@ -112,9 +114,21 @@ beat.
 
 ## In your browser
 
-[pulse.pilgrimapp.org](https://pulse.pilgrimapp.org) records, keeps and reads sits
-entirely in the browser.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/lake-dark.jpg">
+    <img src="docs/images/lake-light.jpg" width="720" alt="The website: a lake below low hills and a full moon, an empty stone with a lit lantern, and fourteen seals floating on the water around it, beside the words “The stone is yours.”">
+  </picture>
+</p>
 
+[pulse.pilgrimapp.org](https://pulse.pilgrimapp.org) is a lake with a stone to sit on.
+It records, keeps and reads sits entirely in the browser. A sit happens on the water,
+with a ring for each heartbeat; when it ends, its seal floats off to join your others.
+The newest fourteen stay around the stone, each a way into its sit, and the wall of them
+all is below.
+
+- **No strap yet?** Breathe for a minute: hold anywhere on each in-breath and let go on
+  the out-breath, and each breath leaves a dash on a ring. It keeps nothing.
 - **Record** in Chrome or Edge, on a computer or on Android, over Web Bluetooth. On a
   phone, keep the page open; the screen stays on.
 - **Keep:** sits live in your browser's storage, on your device. pulse asks the browser

@@ -106,6 +106,16 @@ Later: following the breath through changes in posture (most of what `shifting` 
 
 Also for 0.1.1: the live scene no longer flickers in kitty terminals (branch `terminal-flicker`, checked by the author in Ghostty).
 
+## Still Water (0.2.0)
+**Goal**: The website belongs to the same world as pilgrimapp.org and the podcast, and is the place you sit: a lake with a stone, where a first visit is told by scrolling through a sit, a sit is one unbroken shot from the first word to the kept seal, and your sits float around you when you come back.
+**Success Criteria**: The spec's (`Success`): a seal is learned by scrolling, a minute works without a strap, nothing cuts to another screen between Begin and the new seal joining the others, and nothing a sitter relies on is lost. What the first visit says about its sit is checked against that sit's data.
+**Tests**: `web/src/story.test.ts` (the story is true), `telling`, `minute`, `begin`, `home` and `sit-flow` tests, and `web/src/lake/*.test.ts`; `web/scripts/shoot.ts` photographs every state of the built site in headless Chrome.
+**Spec**: `docs/superpowers/specs/2026-12-24-still-water-design.md` (release 1)
+**Plan**: `docs/superpowers/plans/2026-12-24-still-water-release-1.md`
+**Status**: Built on branch `still-water`. Still to do before it ships: Safari, Firefox, a phone, and a real sit of twenty minutes or more, by the author.
+
+Later (0.3.0, its own plan): hearing a sit, looking into a floating seal, the pilgrim walking in from the sibling sites, and the heron.
+
 ## Stage 5b: Scenes
 **Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits.
 **Success Criteria**: All five scenes selectable in both front ends.

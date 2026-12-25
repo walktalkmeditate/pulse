@@ -129,25 +129,36 @@ Shown when there are sits, in the browser's store or under `pulse open`.
 | `rings.ts` | Rings on the water and how they bend a line |
 | `ridges.ts`, `water.ts` | The far shore; the shader, its fallback and its budget |
 | `figures.ts` | Stone, lantern, cushion, sitter |
-| `floating.ts` | Where seals float, how they shift, their links |
+| `floating.ts` | Where seals float and how they shift; `home.ts` lays their links over them |
+| `seal-on-water.ts`, `sit-on-water.ts` | A seal written around the stone; a sit's frames from the core, and the dark |
 | `falling.ts`, `moon.ts` | The season; the moon |
 | `lake.ts` | The scene: one frame loop, one mode at a time, the interface below |
 
 ```ts
+/** One frame's drawing, under whoever sits or over everything. */
+export interface Layer {
+  covers?(): boolean;
+  under?(scene: Scene): void;
+  over?(scene: Scene): void;
+}
+
 export interface Lake {
   readonly element: HTMLElement;
   go(place: Place, secs?: number): Promise<void>;
-  scrolled(position: ScrollMix): void;
+  scrolled(mix: ScrollMix): void;
   look(theme: Theme, hemisphere: Hemisphere): void;
-  seals(sits: Listed[]): void;
-  sitting(frame: SitFrame | null): void;
+  show(...layers: Layer[]): void;
+  seat(taken: boolean): void;
   beat(): void;
-  join(sit: Listed): Promise<void>;
+  ring(x: number, z: number, kind: RingKind): void;
+  stir(amount: number): void;
+  breathe(fullness: number): void;
+  rest(resting: boolean): void;
   destroy(): void;
 }
 ```
 
-`main.ts` keeps one `Lake` for the life of the page and places each route's words over it. `sit-flow.ts` keeps its shape: its `drawer`, `revealPainter` and `show` are given lake versions, so the engine, journal and strap code don't change. The core gains one WASM function, `exampleSit()`, which returns the example sit's seal and reading; `exampleSeal()` goes.
+`main.ts` keeps one `Lake` for the life of the page and places each route's words over it. What is on the water comes in layers (the story, the minute, a sit, the floating seals), each drawing its own; what was shown stays until the camera has left it. `sit-flow.ts` keeps its shape and tells the lake what to show without ever waiting for it, so the engine, journal and strap code don't change. The core gains one WASM function, `exampleSit()`, which returns the example sit's seal and reading; `exampleSeal()` goes.
 
 ## Testing
 

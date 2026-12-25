@@ -6,7 +6,7 @@
   --ink-rgb: 44, 36, 30;
   --lantern: light-dark(#8a5a17, #e2a65a);
   --edge: clamp(20px, 7.4vw, 118px);
-  --quiet: light-dark(rgba(44, 36, 30, 0.62), rgba(232, 225, 213, 0.62));
+  --quiet: light-dark(rgba(44, 36, 30, 0.7), rgba(232, 225, 213, 0.7));
   --line: rgba(128, 120, 110, 0.22);
   --display: 'Cormorant Garamond', Georgia, serif;
   --ui: 'Lato', 'Helvetica Neue', sans-serif;

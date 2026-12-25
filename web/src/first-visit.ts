@@ -13,7 +13,7 @@ import { importButton } from './transfer';
 import type { Opened } from './types';
 
 const HEADER_FADES = { from: 72, to: 108 };
-const CLOCK_ALPHA = 0.8;
+const CLOCK_ALPHA = 0.9;
 const CORONA_REACH = 1.36;
 const SEAL_REACH = 1.12;
 const TIMED: Place[] = ['breath', 'settling', 'moving', 'inStep', 'close'];
