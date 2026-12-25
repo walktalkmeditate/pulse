@@ -63,7 +63,7 @@ export const STORY: Part[] = [
     place: 'gather',
     title: 'They gather.',
     words:
-      'One seal for each sit, in the ink of its practice. Recent ones float close by, and older ones drift toward the far shore.',
+      'One seal for each sit, in the ink of its practice. Recent ones float close by, and older ones drift toward the far shore. Touch one to look into it.',
     until: WHOLE_SIT,
   },
   { place: 'end', title: 'Come and sit.', words: '', until: WHOLE_SIT },

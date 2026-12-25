@@ -1,13 +1,18 @@
 import type { HeartPoint } from './heart-curve';
 import { moonWas } from './lake/moon';
 import { capital, counted, lengthWords, numberWords, practiceWords } from './spoken';
-import type { Opened, Summary } from './types';
+import type { Opened, Seal, Summary } from './types';
 import { MONTHS } from './wall';
 
 /** "twenty minutes of the breath". */
-export function sitWords({ durationSecs, practice }: Summary): string {
+export function sitWords({ durationSecs, practice }: Pick<Summary, 'durationSecs' | 'practice'>): string {
   const length = durationSecs < 60 ? 'less than a minute' : lengthWords(Math.round(durationSecs / 60));
   return `${length} of ${practiceWords(practice)}`;
+}
+
+/** The same, for a seal whose sit isn't at hand. */
+export function sealWords({ caption: { minutes, practice } }: Seal): string {
+  return sitWords({ durationSecs: minutes * 60, practice });
 }
 
 /** "December 16" in the sit's own local date, with the year when it isn't this one. */
@@ -28,6 +33,12 @@ export function lookWords(opened: Opened, today: Date): LookWords {
   const { summary } = opened;
   const day = `${dayWords(summary.startedAt, today)}, and the moon was ${moonWas(new Date(summary.startedAt))}.`;
   return { title: `${capital(sitWords(summary))}.`, story: [day, ...happened(opened)].join(' '), reading: howToRead(opened) };
+}
+
+/** Words for a sit nobody sat. */
+export function exampleWords(opened: Opened): LookWords {
+  const story = ['An example, from pulse’s simulated strap.', ...happened(opened)].join(' ');
+  return { title: `${capital(sitWords(opened.summary))}.`, story, reading: howToRead(opened) };
 }
 
 function happened({ seal: { settling, movements } }: Opened): string[] {

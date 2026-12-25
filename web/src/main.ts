@@ -19,6 +19,7 @@ import { HomeView } from './home';
 import { UpgradeBlocked } from './idb';
 import { Journals } from './journal';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
+import { exampleId, exampleSeals } from './lake/examples';
 import { Floating } from './lake/floating';
 import { createLake, type Lake } from './lake/lake';
 import { SitOnWater } from './lake/sit-on-water';
@@ -36,7 +37,7 @@ import { holdControl, pageFooter, pageHeader, readPageBell, savePageBell } from 
 import { legendText, metaLine, sitPage } from './sit';
 import { browserScreen, type FlowDeps, runSit } from './sit-flow';
 import { browserFrames } from './sit-screen';
-import { lookWords } from './sit-words';
+import { exampleWords, lookWords } from './sit-words';
 import { Song } from './song';
 import { cantKeep, cantStart, cantUpgrade, chooseStore, servedByPulseOpen } from './start';
 import type { Stretch } from './stretch';
@@ -59,6 +60,7 @@ import {
   inkScrollPicture,
   loadCore,
   open,
+  openExample,
   plotterPicture,
   portraitOf,
   practiceSealPixels,
@@ -92,6 +94,8 @@ interface Page {
   lake: Lake;
   sitOnWater: SitOnWater;
   floating: Floating;
+  /** The example seals of a first visit, afloat. */
+  examples: Floating;
   /** The sit just kept, until the lake has welcomed it. */
   joined: string | null;
   view: LakeView | null;
@@ -107,6 +111,8 @@ interface Page {
   kept: KeptWall<LakeView>;
   showing: { view: LakeView; look: string } | null;
   sit: OpenedSit | null;
+  /** The example last looked into, kept so its song goes on when the page is built again. */
+  example: { n: number; opened: Opened } | null;
   practiceSeals: Map<string, HTMLCanvasElement>;
   /** Files the last import couldn't read, shown once on the home page. */
   importProblems: ImportReport['invalid'];
@@ -167,6 +173,7 @@ async function boot(): Promise<void> {
     lake,
     sitOnWater: new SitOnWater(inkOf),
     floating: new Floating(inkOf),
+    examples: examplesAfloat(),
     joined: null,
     view: null,
     drawings: 0,
@@ -182,6 +189,7 @@ async function boot(): Promise<void> {
     kept: new KeptWall(),
     showing: null,
     sit: null,
+    example: null,
     practiceSeals: new Map(),
     importProblems: [],
     keepNote: store.kind === 'browser' && (await needsKeepNote(navigator.storage, localStorage, false)),
@@ -227,7 +235,7 @@ async function render(page: Page): Promise<void> {
   document.body.dataset.ground = onLake ? 'lake' : 'paper';
   page.lake.look(page.theme, page.hemisphere);
   page.lake.rest(!onLake);
-  const wholeScreen = route.page === 'begin' || route.page === 'minute';
+  const wholeScreen = route.page === 'begin' || route.page === 'minute' || route.page === 'example';
   app.replaceChildren(header(page), main, ...(wholeScreen ? [] : [footer(page)]));
   const again = app.dataset.showing === location.hash;
   app.dataset.showing = location.hash;
@@ -241,6 +249,10 @@ async function render(page: Page): Promise<void> {
     } else if (route.page === 'minute') {
       page.sit = null;
       mount(page, main, minute(page));
+    } else if (route.page === 'example') {
+      page.sit = null;
+      scrollTo(0, 0);
+      mount(page, main, lookAtExample(page, route.n, wasOnLake, again));
     } else if (route.page !== 'sit') {
       page.sit = null;
       const look = `${page.theme}|${page.hemisphere}|${route.page === 'practice' ? route.name : ''}`;
@@ -293,6 +305,31 @@ function look(page: Page, sit: OpenedSit, glides: boolean, opened: boolean): Loo
     below: [paperOf(page, sit)],
     home: () => (location.hash = '#/'),
   });
+}
+
+/** One of the first visit's examples, looked into as any sit is. */
+function lookAtExample(page: Page, n: number, glides: boolean, opened: boolean): LookView {
+  if (page.example?.n !== n) page.example = { n, opened: openExample(n) };
+  const example = page.example.opened;
+  return new LookView(example, {
+    lake: page.lake,
+    floating: page.examples,
+    song: page.song,
+    inkOf,
+    id: exampleId(n),
+    words: exampleWords(example),
+    seated: true,
+    glides,
+    opened,
+    below: [],
+    home: () => (location.hash = '#/'),
+  });
+}
+
+function examplesAfloat(): Floating {
+  const floating = new Floating(inkOf);
+  floating.set(exampleSeals());
+  return floating;
 }
 
 function paperOf(page: Page, sit: OpenedSit): HTMLElement {
@@ -374,6 +411,7 @@ function story(page: Page, cutShort: Unfinished[]): FirstVisit {
     inkOf,
     bell: () => ringPageBell(page),
     song: page.song,
+    floating: page.examples,
     reduced: reducedMotion(),
     today: new Date(),
     onImport: (files) => void importInto(page, files),

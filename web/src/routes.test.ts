@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BEGIN_HREF, MINUTE_HREF, parseRoute, practiceHref, sitHref } from './routes';
+import { exampleSeals } from './lake/examples';
+import { BEGIN_HREF, exampleHref, EXAMPLES, MINUTE_HREF, parseRoute, practiceHref, sitHref } from './routes';
 
 describe('routes', () => {
   it('opens on the wall', () => {
@@ -43,6 +44,17 @@ describe('routes', () => {
     const route = parseRoute(hash);
     // #then
     expect([hash, route]).toEqual(['#/minute', { page: 'minute' }]);
+  });
+
+  it('opens each of the examples, and no other', () => {
+    // #given
+    const all = Array.from({ length: EXAMPLES }, (_, i) => i + 1);
+    // #then
+    expect(EXAMPLES).toBe(exampleSeals().length);
+    expect(all.map((n) => parseRoute(exampleHref(n)))).toEqual(all.map((n) => ({ page: 'example', n })));
+    for (const hash of ['#/example/0', `#/example/${EXAMPLES + 1}`, '#/example/x', '#/example/01', '#/example/']) {
+      expect(parseRoute(hash)).toEqual({ page: 'wall' });
+    }
   });
 
   it('treats a broken practice link as the wall', () => {

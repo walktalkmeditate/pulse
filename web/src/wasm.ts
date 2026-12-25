@@ -2,7 +2,6 @@ import init, {
   analysisVersion as coreAnalysisVersion,
   assembleJournal as coreAssembleJournal,
   braidSvg,
-  exampleSit as coreExampleSit,
   hankoSvg,
   inkScrollSvg,
   LiveSit,
@@ -17,7 +16,9 @@ import init, {
   readSit as coreReadSit,
   Simulator,
   sealSvg,
+  simulatedSit,
 } from './wasm/pulse_wasm.js';
+import { exampleSeals } from './lake/examples';
 import type { Stretch } from './stretch';
 import type { Theme } from './theme';
 import type {
@@ -56,8 +57,15 @@ export function analysisVersion(): number {
   return coreAnalysisVersion();
 }
 
+/** The sit the first visit tells. */
 export function exampleSit(): Opened {
-  return JSON.parse(coreExampleSit());
+  return JSON.parse(simulatedSit(7, 1200, '2026-12-17T06:40:00+09:00', 'zazen'));
+}
+
+/** One of the examples afloat, simulated again with its heart and breath; `n` counts from one. */
+export function openExample(n: number): Opened {
+  const { startedAt, practice, minutes } = exampleSeals()[n - 1]!.seal.caption;
+  return JSON.parse(simulatedSit(n, minutes * 60, startedAt, practice));
 }
 
 export function sealPicture(seal: Seal, theme: Theme): string {

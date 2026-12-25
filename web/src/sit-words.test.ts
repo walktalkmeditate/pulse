@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { heartCurve } from './heart-curve';
 import { type Made, madeSit } from './made-sit';
-import { lookWords, momentWords } from './sit-words';
+import { exampleWords, lookWords, momentWords } from './sit-words';
 
 const TODAY = new Date('2026-12-24T12:00:00Z');
 const breaths = Array.from({ length: 100 }, (_, i): [number, number, boolean] => [i * 10, 3, false]);
@@ -38,6 +38,16 @@ describe('a sit in words', () => {
     // #then
     expect(words({ practice: '<b>tea</b>' }).title).toBe('Twenty minutes of <b>tea</b>.');
     expect(words({ duration: 20 }).title).toBe('Less than a minute of zazen.');
+  });
+
+  it('says an example is one', () => {
+    // #given
+    const example = madeSit({ duration: 1200, bpm: () => 60, breaths, settling: 400, movements: [500] });
+    // #when
+    const { title, story } = exampleWords(example);
+    // #then
+    expect(title).toBe('Twenty minutes of zazen.');
+    expect(story).toBe('An example, from pulse’s simulated strap. Your heart settled after six minutes, and you moved once.');
   });
 
   it('explains the picture by what is in it', () => {

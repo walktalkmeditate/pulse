@@ -21,9 +21,6 @@ mod live;
 pub use live::{Simulated, Sitting, assemble_journal, read_journal};
 
 const MAX_PRACTICE_SEAL: usize = 2048;
-const EXAMPLE_SEED: u64 = 7;
-const EXAMPLE_SECS: f64 = 1200.0;
-const EXAMPLE_START: &str = "2026-12-17T06:40:00+09:00";
 
 /// A session checked for keeping: its id, the name it is kept under, and
 /// what a list keeps of it.
@@ -60,9 +57,14 @@ pub fn analysis_version() -> u32 {
     ANALYSIS_VERSION
 }
 
-#[wasm_bindgen(js_name = exampleSit)]
-pub fn example_sit_json() -> Result<String, JsError> {
-    example_sit().map_err(|err| JsError::new(&err))
+#[wasm_bindgen(js_name = simulatedSit)]
+pub fn simulated_sit_json(
+    seed: u32,
+    secs: f64,
+    started_at: &str,
+    practice: &str,
+) -> Result<String, JsError> {
+    simulated_sit(seed, secs, started_at, practice).map_err(|err| JsError::new(&err))
 }
 
 #[wasm_bindgen(js_name = sealSvg)]
@@ -161,14 +163,19 @@ pub fn read_sit(session: &[u8]) -> Result<String, String> {
     })
 }
 
-/// One simulated sit that never changes, opened as any other, for a first visit.
-pub fn example_sit() -> Result<String, String> {
+/// A simulated sit, opened as any other: the same for the same `seed`.
+pub fn simulated_sit(
+    seed: u32,
+    secs: f64,
+    started_at: &str,
+    practice: &str,
+) -> Result<String, String> {
     opened(&simulated_session(
-        EXAMPLE_SEED,
-        EXAMPLE_SECS,
-        EXAMPLE_START,
-        EXAMPLE_START,
-        "zazen",
+        u64::from(seed),
+        secs,
+        started_at,
+        started_at,
+        practice,
     ))
 }
 

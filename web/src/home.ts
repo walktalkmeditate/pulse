@@ -1,17 +1,17 @@
 import { el, HeldFocus, prose } from './dom';
-import { MoonCaption, putBeside } from './lake/captions';
-import type { Floating, Placed } from './lake/floating';
+import { MoonCaption } from './lake/captions';
+import type { Floating } from './lake/floating';
 import { MOST_AFLOAT } from './lake/floating';
 import type { Lake, Layer, Scene } from './lake/lake';
 import { restUnderPaper } from './lake/resting';
+import { SealLinks } from './lake/seal-links';
 import { BEGIN_HREF, sitHref } from './routes';
 import { dayWords, sitWords } from './sit-words';
 import { capital, counted, numberWords } from './spoken';
-import type { Listed, Listing } from './types';
+import type { Listing } from './types';
 
 const RISE_SECS = 3;
-const LEAST_TARGET = 26;
-const TAG_GAP = 12;
+const SHOWN = 0.6;
 const FIRST_IN_TERMINAL = 'No sits yet. Record one with `pulse sit`.';
 
 export interface HomeDeps {
@@ -38,11 +38,9 @@ export class HomeView implements Layer {
   /** Its tiles are pictures in the theme's colors, so a new theme needs them drawn again. */
   readonly themed = true;
   private readonly words = el('p', {});
-  private readonly links = new Map<string, HTMLAnchorElement>();
-  private readonly tag = el('p', { class: 'tag', 'aria-hidden': 'true', hidden: '' });
+  private readonly links: SealLinks;
   private readonly kept: HTMLElement | null;
   private readonly moon: MoonCaption;
-  private named: string | null = null;
   private joined: string | null;
   private stopResting = () => {};
   private readonly focus: HeldFocus;
@@ -56,7 +54,11 @@ export class HomeView implements Layer {
     this.moon = new MoonCaption(today);
     this.say();
     this.kept = joined === null ? null : el('p', { class: 'kept', role: 'status' }, 'Kept. ', el('a', { href: sitHref(joined) }, 'See this sit'));
-    for (const sit of listing.sits.slice(0, MOST_AFLOAT)) this.links.set(sit.file, this.link(sit));
+    const newest = listing.sits.slice(0, MOST_AFLOAT).map(({ file, summary }) => {
+      const name = `${capital(sitWords(summary))}, ${dayWords(summary.startedAt, today)}`;
+      return { id: file, href: sitHref(file), name };
+    });
+    this.links = new SealLinks('Your newest sits', newest, () => scrollTo(0, 0));
     this.element = el(
       'div',
       { class: 'home' },
@@ -74,8 +76,8 @@ export class HomeView implements Layer {
         ),
         this.moon.element,
       ),
-      el('nav', { class: 'afloat', 'aria-label': 'Your newest sits' }, ...this.links.values()),
-      this.tag,
+      this.links.element,
+      this.links.tag,
       el('div', { class: 'below' }, ...below),
     );
     this.focus = new HeldFocus(this.element);
@@ -101,20 +103,12 @@ export class HomeView implements Layer {
     this.focus.take();
     this.kept?.remove();
     this.joined = null;
-    this.named = null;
+    this.links.forget();
     this.say();
   }
 
-  over(scene: Scene): void {
-    const placed = new Map(this.deps.floating.placed().map((seal) => [seal.id, seal]));
-    for (const [file, link] of this.links) {
-      const seal = placed.get(file);
-      link.hidden = !seal || scene.view.seals < 0.6;
-      if (seal && !link.hidden) lay(link, seal);
-    }
-    const named = this.named === null ? undefined : placed.get(this.named);
-    this.tag.hidden = !named;
-    if (named) putBeside(this.tag, named.x, named.y - named.ry - TAG_GAP - this.tag.offsetHeight, 1);
+  over({ view }: Scene): void {
+    this.links.follow(this.deps.floating.placed(), view.seals > SHOWN);
   }
 
   private say(): void {
@@ -122,35 +116,6 @@ export class HomeView implements Layer {
     const none = this.listing.sits.length === 0 && !canBegin;
     this.words.replaceChildren(...prose(none ? FIRST_IN_TERMINAL : homeWords(this.listing, this.joined, today)));
   }
-
-  private link(sit: Listed): HTMLAnchorElement {
-    const { startedAt } = sit.summary;
-    const name = `${capital(sitWords(sit.summary))}, ${dayWords(startedAt, this.deps.today)}`;
-    const link = el('a', { href: sitHref(sit.file), 'aria-label': name, hidden: '' });
-    const point = () => {
-      this.named = sit.file;
-      this.tag.textContent = name;
-    };
-    const unpoint = () => {
-      if (this.named === sit.file) this.named = null;
-    };
-    link.addEventListener('pointerenter', point);
-    link.addEventListener('pointerleave', unpoint);
-    link.addEventListener('focus', () => {
-      if (!link.matches(':focus-visible')) return;
-      point();
-      scrollTo(0, 0);
-    });
-    link.addEventListener('blur', unpoint);
-    return link;
-  }
-}
-
-function lay(link: HTMLElement, { x, y, rx, ry }: Placed): void {
-  const [width, height] = [2 * rx, Math.max(LEAST_TARGET, 2 * ry)];
-  link.style.width = `${width.toFixed(1)}px`;
-  link.style.height = `${height.toFixed(1)}px`;
-  link.style.transform = `translate(${(x - width / 2).toFixed(1)}px, ${(y - height / 2).toFixed(1)}px)`;
 }
 
 /** "Thirteen sits on the lake. The latest is twenty minutes of zazen, on December 16." */

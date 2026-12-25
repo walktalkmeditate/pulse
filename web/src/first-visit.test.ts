@@ -2,8 +2,11 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FirstVisit } from './first-visit';
 import { frameOf, type Place, type ScrollMix, viewAt } from './lake/camera';
+import { exampleSeals } from './lake/examples';
 import { Floating } from './lake/floating';
 import type { Lake, Layer, Scene } from './lake/lake';
+import { LOOKS } from './lake/looks';
+import { recordCanvases } from './lake/recording-canvas';
 import { loadRealCore } from './real-core';
 import { STORY } from './story';
 import type { Opened } from './types';
@@ -15,6 +18,7 @@ let layers: Layer[];
 let picked: string[][];
 let story: FirstVisit;
 let playing: boolean;
+let floating: Floating;
 
 beforeAll(() => {
   loadRealCore();
@@ -26,6 +30,8 @@ beforeEach(() => {
   layers = [];
   picked = [];
   playing = false;
+  floating = new Floating(() => '#c8a87a');
+  floating.set(exampleSeals());
   vi.stubGlobal('scrollTo', (_x: number, y: number) => {
     vi.stubGlobal('scrollY', y);
   });
@@ -50,6 +56,7 @@ beforeEach(() => {
       stop: () => void (playing = false),
       moment: (of) => (playing && of === sit ? 480 : null),
     },
+    floating,
     reduced: false,
     today: new Date('2026-12-24T12:00:00Z'),
     onImport: (files) => void picked.push(files.map((file) => file.name)),
@@ -74,7 +81,7 @@ describe('the first visit', () => {
 
   it('leads to a sit, a minute without a strap, and the terminal', () => {
     // #given
-    const ways = [...story.element.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
+    const ways = [...story.element.querySelectorAll('section a')].map((a) => [a.textContent, a.getAttribute('href')]);
     // #then
     expect(ways).toEqual([
       ['Begin a sit', '#/begin'],
@@ -154,6 +161,30 @@ describe('the first visit', () => {
     story.enter();
     // #then
     expect(document.activeElement).toBe(link);
+  });
+
+  it('lets each example be looked into while they gather, and says it is one', () => {
+    // #given
+    const drawn = recordCanvases();
+    story.enter();
+    const links = [...story.element.querySelectorAll<HTMLAnchorElement>('.afloat a')];
+    const show = (place: Place) => {
+      const frame = frameOf(1440, 900);
+      const pen = document.createElement('canvas').getContext('2d')!;
+      const scene = { pen, frame, view: viewAt(place, frame), look: LOOKS.dark, dt: 0.1, now: 1 } as Scene;
+      floating.under(scene);
+      for (const layer of layers) if (layer !== floating) layer.over?.(scene);
+      return links.filter((link) => !link.hidden).length;
+    };
+    // #when
+    const [breath, gather] = [show('breath'), show('gather')];
+    drawn.restore();
+    // #then
+    expect(breath).toBe(0);
+    expect(gather).toBeGreaterThan(8);
+    expect(links[0]!.getAttribute('href')).toBe('#/example/1');
+    expect(links[0]!.getAttribute('aria-label')).toBe('An example: twenty minutes of zazen');
+    expect(story.element.querySelector('.gather')!.textContent).toContain('Touch one to look into it.');
   });
 
   describe('the song at its end', () => {

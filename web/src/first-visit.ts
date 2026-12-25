@@ -3,10 +3,12 @@ import { HearButton } from './hear';
 import type { Place } from './lake/camera';
 import { MoonCaption, putUnderSeal } from './lake/captions';
 import { exampleSeals } from './lake/examples';
-import { Floating } from './lake/floating';
+import type { Floating } from './lake/floating';
 import type { Lake } from './lake/lake';
+import { SealLinks } from './lake/seal-links';
 import { SealOnWater } from './lake/seal-on-water';
-import { BEGIN_HREF, MINUTE_HREF } from './routes';
+import { BEGIN_HREF, exampleHref, MINUTE_HREF } from './routes';
+import { sealWords } from './sit-words';
 import type { Song } from './song';
 import { type Part, STORY, scrollMix } from './story';
 import { Telling } from './telling';
@@ -18,6 +20,7 @@ const HEADER_FADES = { from: 72, to: 108 };
 const CLOCK_ALPHA = 0.9;
 const CORONA_REACH = 1.36;
 const SEAL_REACH = 1.12;
+const SHOWN = 0.6;
 const TIMED: Place[] = ['breath', 'settling', 'moving', 'inStep', 'close'];
 const SONG_WORDS =
   'Twenty minutes in forty seconds. Each breath is a note, and the low tone under them is your heart. The wooden knock is your knee.';
@@ -35,6 +38,8 @@ export interface FirstVisitDeps {
   inkOf(practice: string, theme: Theme): string;
   bell(): void;
   song: Pick<Song, 'play' | 'stop' | 'moment'>;
+  /** The example seals, afloat. */
+  floating: Floating;
   reduced: boolean;
   today: Date;
   onImport(files: File[]): void;
@@ -51,7 +56,7 @@ export class FirstVisit {
   private readonly clock = el('p', { class: 'clock', 'aria-hidden': 'true' });
   private readonly moon: MoonCaption;
   private readonly telling: Telling;
-  private readonly floating: Floating;
+  private readonly links: SealLinks;
   private readonly hear: HearButton;
   private readonly sections: HTMLElement[];
   private scrollY = 0;
@@ -65,15 +70,18 @@ export class FirstVisit {
     this.moon = new MoonCaption(today);
     this.hear = new HearButton(song, example, 'plain');
     this.telling = new Telling(example, { lake, water: new SealOnWater(inkOf), bell, sung: () => this.hear.moment, reduced });
-    this.floating = new Floating(inkOf);
-    this.floating.set(exampleSeals());
+    this.links = new SealLinks(
+      'Example sits',
+      exampleSeals().map(({ id, seal }, i) => ({ id, href: exampleHref(i + 1), name: `An example: ${sealWords(seal)}` })),
+    );
     this.sections = STORY.map((part) => {
       if (part.place === 'arrival') return this.arrival(part);
       if (part.place === 'end') return ending(part, onImport);
       if (part.place !== 'close') return chapter(part);
       return chapter(part, el('p', { class: 'ways' }, this.hear.element), el('p', { class: 'small' }, SONG_WORDS));
     });
-    this.element = el('div', { class: 'story' }, ...this.sections, this.clock);
+    const [told, end] = [this.sections.slice(0, -1), this.sections.at(-1)!];
+    this.element = el('div', { class: 'story' }, ...told, this.links.element, end, this.links.tag, this.clock);
     this.focus = new HeldFocus(this.element);
   }
 
@@ -84,9 +92,11 @@ export class FirstVisit {
 
   enter(): void {
     this.telling.resume();
-    this.deps.lake.seat(true);
-    this.deps.lake.show(this.telling, this.floating, this.moon, {
+    const { lake, floating } = this.deps;
+    lake.seat(true);
+    lake.show(this.telling, floating, this.moon, {
       over: (scene) => {
+        this.links.follow(floating.placed(), scene.view.seals > SHOWN);
         const { near, minutes } = this.telling;
         if (this.clock.textContent !== minutes) this.clock.textContent = minutes;
         this.moon.shown = near === 'arrival';
@@ -106,6 +116,7 @@ export class FirstVisit {
     this.scrollY = scrollY;
     this.hear.stop();
     this.hear.say();
+    this.links.forget();
     this.focus.take();
     removeEventListener('scroll', this.follow);
     removeEventListener('resize', this.follow);

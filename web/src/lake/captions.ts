@@ -8,9 +8,9 @@ const MOON_GAP = 16;
 const FOOT_ROOM = 34;
 const EDGE = 16;
 
-/** Moves words to a point on the screen, centered under it but never past the right edge. */
+/** Moves words to a point on the screen, centered under it but never past an edge. */
 export function putBeside(words: HTMLElement, x: number, y: number, alpha: number): void {
-  words.style.transform = `translate(min(${x.toFixed(1)}px - 50%, 100vw - 100% - ${EDGE}px), ${y.toFixed(1)}px)`;
+  words.style.transform = `translate(max(${EDGE}px, min(${x.toFixed(1)}px - 50%, 100vw - 100% - ${EDGE}px)), ${y.toFixed(1)}px)`;
   words.style.opacity = alpha.toFixed(2);
 }
 
