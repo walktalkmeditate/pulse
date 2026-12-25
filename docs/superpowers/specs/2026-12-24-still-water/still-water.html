@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en" data-theme="night">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Still Water, a mockup for pulse</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+:root {
+  --paper: #12161D; --paper-rgb: 18, 22, 29; --ink: #EEE9DF; --ink-rgb: 238, 233, 223;
+  --vermilion: #C24E36; --seal-cut: #F6E7DA; --warm: #E2A65A;
+  --serif: 'Cormorant Garamond', 'Iowan Old Style', Georgia, serif; --ui: 'Lato', 'Helvetica Neue', sans-serif;
+  --edge: clamp(22px, 7.4vw, 118px);
+  color-scheme: dark;
+}
+[data-theme="day"] {
+  --paper: #F3F1EB; --paper-rgb: 243, 241, 235; --ink: #2C241E; --ink-rgb: 44, 36, 30;
+  --vermilion: #B5442E; --seal-cut: #F7EEE4; --warm: #8A5A17;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html { background: var(--paper); }
+body { margin: 0; color: var(--ink); font: 400 21px/1.5 var(--serif); -webkit-font-smoothing: antialiased; overflow-x: hidden; }
+button, select { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; text-decoration-color: rgba(var(--ink-rgb), .4); }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--warm); outline-offset: 4px; border-radius: 2px; }
+
+#water, #ink { position: fixed; inset: 0; width: 100%; height: 100%; }
+#water { opacity: 0; transition: opacity .9s ease; }
+#water.ready { opacity: 1; }
+#ink { pointer-events: none; }
+main, .top, .float { position: relative; z-index: 2; }
+
+.top { position: fixed; inset: 0 0 auto; display: flex; justify-content: space-between; align-items: center; padding: 22px var(--edge) 0; pointer-events: none; }
+.top > * { pointer-events: auto; }
+.mark { display: flex; align-items: center; gap: 13px; text-decoration: none; font-size: 30px; line-height: 1; }
+.hanko { width: 38px; height: 38px; display: block; }
+.hanko .body { fill: var(--vermilion); } .hanko .frame { fill: none; stroke: var(--seal-cut); stroke-width: 1.1; opacity: .75; } .hanko .glyph { fill: var(--seal-cut); }
+.tools { display: flex; align-items: center; gap: 20px; font: 400 14px/1 var(--ui); color: rgba(var(--ink-rgb), .74); }
+.tools button:hover { color: var(--ink); }
+#theme { width: 40px; height: 40px; margin: -8px; display: grid; place-items: center; }
+#theme span { width: 17px; height: 17px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 14px rgba(var(--ink-rgb), .35); }
+[data-theme="day"] #theme span { background: none; box-shadow: inset -5px -2px 0 0 var(--ink); }
+
+section { min-height: 128vh; padding: 0 var(--edge); display: flex; align-items: center; }
+section > div { width: min(25rem, 34vw); }
+h1, h2 { font-weight: 300; letter-spacing: -.012em; margin: 0; text-wrap: balance; }
+h1 { font-size: clamp(46px, min(5.7vw, 9.2vh), 92px); line-height: .98; }
+h2 { font-size: clamp(36px, 3.7vw, 58px); line-height: 1.04; }
+p { margin: 20px 0 0; text-wrap: pretty; }
+
+.hero { min-height: 100svh; align-items: flex-start; position: relative; }
+.hero > div { width: min(35rem, 46vw); padding-top: max(92px, 12.5vh); }
+.hero p { max-width: 27rem; font-size: 23px; line-height: 1.42; }
+.ways { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 26px; margin-top: 30px; font: 400 16px/1.3 var(--ui); }
+.go { background: var(--ink); color: var(--paper); padding: 13px 24px 14px; border-radius: 3px; transition: background-color .2s; }
+.go:hover { background: rgba(var(--ink-rgb), .86); }
+.plain { text-decoration: underline; text-underline-offset: 5px; text-decoration-thickness: 1px; text-decoration-color: rgba(var(--ink-rgb), .45); }
+.plain:hover { text-decoration-color: currentColor; }
+.small { font: 400 14px/1.55 var(--ui); color: rgba(var(--ink-rgb), .72); }
+.hero .small { font-size: 14px; line-height: 1.55; }
+#scroll-cue { position: absolute; left: var(--edge); bottom: 30px; font-style: italic; font-size: 19px; color: rgba(var(--ink-rgb), .78); }
+
+section.gather { min-height: 190vh; align-items: flex-start; }
+section.gather > div { position: sticky; top: 15vh; width: min(27rem, 42vw); }
+section.end { min-height: 100svh; align-items: stretch; padding-bottom: 26px; }
+section.end > div { width: 100%; display: flex; flex-direction: column; justify-content: space-between; gap: 48px; padding-top: 15vh; }
+.end .ways { margin-top: 26px; }
+.shore { display: grid; grid-template-columns: 17rem 21rem 17rem; gap: 34px clamp(28px, 5vw, 76px); padding-top: 26px; }
+.shore h3 { font-weight: 500; font-size: 22px; line-height: 1.2; margin: 0 0 6px; }
+.shore p { margin: 0; }
+code { font: 400 13px/1.5 ui-monospace, 'SF Mono', Menlo, monospace; }
+footer { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 34px; }
+
+.float { position: fixed; left: 0; top: 0; opacity: 0; pointer-events: none; white-space: nowrap; }
+#moon-caption, #clock { font: 400 13px/1.3 var(--ui); color: rgba(var(--ink-rgb), .8); }
+#clock { font: italic 400 19px/1.3 var(--serif); color: var(--ink); }
+#tag { background: rgba(var(--paper-rgb), .9); padding: 7px 13px 9px; border-radius: 3px; font-size: 18px; line-height: 1.25; transition: opacity .15s; z-index: 3; }
+
+main { transition: opacity .7s; }
+.in-minute { overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.in-minute main, .in-minute .tools { opacity: 0; pointer-events: none; }
+#minute { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; padding: 0 24px max(30px, 4.5vh); cursor: pointer; }
+#minute[hidden] { display: none; }
+#minute-ask { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; margin: 0; min-height: 1.2em; }
+#minute-more { font-size: 19px; margin: 6px 0 0; color: rgba(var(--ink-rgb), .8); max-width: 34rem; }
+#minute .ways { justify-content: center; margin-top: 18px; }
+#minute .after { display: none; } .minute-done #minute .after { display: inline-block; }
+
+dialog { border: 0; padding: 0; margin: auto; background: none; color: var(--ink); max-width: min(46rem, 100vw - 44px); }
+dialog::backdrop { background: rgba(var(--paper-rgb), .84); backdrop-filter: blur(7px); }
+[data-theme="day"] dialog::backdrop { background: rgba(243, 241, 235, .86); }
+.sentence { font-weight: 300; font-size: clamp(31px, 4.5vw, 54px); line-height: 1.42; margin: 0; letter-spacing: -.01em; }
+.sentence select { appearance: none; field-sizing: content; max-width: 100%; color: var(--warm); border-bottom: 1px solid currentColor; line-height: 1.1; padding: 0 2px 2px; font-style: italic; font-weight: 400; }
+.sentence option { font: 16px var(--ui); color: #2C241E; background: #F3F1EB; }
+
+#notes { position: fixed; right: 18px; bottom: 16px; z-index: 5; font: 400 13px/1.5 var(--ui); color: var(--ink); max-width: min(310px, 100vw - 36px); }
+#notes summary { cursor: pointer; list-style: none; padding: 7px 13px; background: rgba(var(--paper-rgb), .78); border: 1px solid rgba(var(--ink-rgb), .22); border-radius: 3px; width: max-content; margin-left: auto; }
+#notes summary::-webkit-details-marker { display: none; }
+#notes > div { background: rgba(var(--paper-rgb), .95); border: 1px solid rgba(var(--ink-rgb), .22); border-radius: 3px; padding: 14px 16px; margin-bottom: 8px; }
+#notes label { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; }
+#notes select { border-bottom: 1px solid rgba(var(--ink-rgb), .4); }
+#notes option { color: #2C241E; background: #F3F1EB; }
+#notes p { margin: 10px 0 0; }
+.in-minute #notes { display: none; }
+
+@media (max-width: 819px), (max-aspect-ratio: 1/1) {
+  body { font-size: 20px; }
+  .top { padding-top: 16px; }
+  section { align-items: flex-start; padding-top: 76vh; }
+  .hero, section.gather, section.end { padding-top: 0; }
+  section > div { width: 100%; max-width: 27rem; }
+  .hero > div { width: 100%; padding-top: 88px; }
+  .hero p { font-size: 20px; margin-top: 14px; max-width: 21rem; }
+  .hero .ways { margin-top: 20px; }
+  .hero .small { display: none; }
+  #scroll-cue { bottom: 20px; }
+  section:not(.hero):not(.end):not(.gather) > div { background: radial-gradient(ellipse 90% 80% at 40% 55%, rgba(var(--paper-rgb), .8), rgba(var(--paper-rgb), 0)); }
+  section.gather > div { width: 100%; top: 11vh; }
+  section.end { padding-bottom: 80px; min-height: 130svh; } section.end > div { padding-top: 11vh; }
+  .shore { grid-template-columns: 1fr; gap: 20px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<canvas id="water" aria-hidden="true"></canvas>
+<canvas id="ink" aria-hidden="true"></canvas>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs id="filters"></defs></svg>
+
+<div class="top">
+  <a class="mark" href="#top" aria-label="pulse, home"><span class="hanko" id="hanko"></span>pulse</a>
+  <div class="tools">
+    <button type="button" id="sound" aria-pressed="false">Turn the bell on</button>
+    <button type="button" id="theme" aria-label="Change between night and day"><span></span></button>
+  </div>
+</div>
+
+<main id="top">
+  <section class="hero" data-stop="hero">
+    <div>
+      <h1>Every sit leaves a seal.</h1>
+      <p>pulse listens to your heart and breath while you meditate, and draws what they did.</p>
+      <div class="ways">
+        <button type="button" class="go" data-begin>Begin a sit</button>
+        <button type="button" class="plain" id="minute-open">Try a minute without a strap</button>
+      </div>
+      <p class="small">Recording needs a Polar H10 strap, and Chrome or Edge.</p>
+    </div>
+    <span id="scroll-cue">Scroll through a twenty-minute sit</span>
+  </section>
+
+  <section data-stop="bell"><div>
+    <h2>A bell, and you sit.</h2>
+    <p>The seal opens where the hour hand stood when you began. This sit began at twenty to seven in the morning.</p>
+  </div></section>
+
+  <section data-stop="dash"><div>
+    <h2>Each in-breath leaves a dash.</h2>
+    <p>The space after it is the out-breath. One ring holds five minutes, and the rings are written from the outside in.</p>
+  </div></section>
+
+  <section data-stop="slow"><div>
+    <h2>Your heart slows.</h2>
+    <p>A ring is heavier while your heart beats faster, and thinner as it rests. The long line marks the moment it settled.</p>
+  </div></section>
+
+  <section data-stop="move"><div>
+    <h2>You shift a knee.</h2>
+    <p>That’s part of the sit too. It stays as a small dot, and the breathing goes on around it.</p>
+  </div></section>
+
+  <section data-stop="step"><div>
+    <h2>Heart and breath keep time.</h2>
+    <p>A resting heart quickens on the in-breath and slows on the out-breath. Where the two move together the dashes are bold, and in this sit that’s nearly everywhere.</p>
+  </div></section>
+
+  <section data-stop="close"><div>
+    <h2>The bell again.</h2>
+    <p>Twenty minutes, on one small seal. Nothing is scored, and no seal is better than another.</p>
+  </div></section>
+
+  <section class="gather" data-stop="gather"><div>
+    <h2>They gather.</h2>
+    <p>One seal for each sit, in the ink of its practice. Recent ones float close by, and older ones drift toward the far shore.</p>
+  </div></section>
+
+  <section class="end" data-stop="end"><div>
+    <div>
+      <h2>Come and sit.</h2>
+      <div class="ways">
+        <button type="button" class="go" data-begin>Begin a sit</button>
+        <button type="button" class="plain">Import sits</button>
+      </div>
+    </div>
+    <div>
+      <div class="shore">
+        <div><h3>In your browser</h3><p class="small">Chrome or Edge, on a computer or an Android phone, with a Polar H10 around your chest.</p></div>
+        <div><h3>In your terminal</h3><p class="small"><code>brew install walktalkmeditate/tap/pulse</code><br>Then <code>pulse sit</code>. Your sits move between the two.</p></div>
+        <div><h3>Yours alone</h3><p class="small">There’s no account, and nothing is uploaded. Export every sit whenever you like.</p></div>
+      </div>
+      <footer class="small"><a href="https://pilgrimapp.org">Pilgrim</a><a href="https://podcast.pilgrimapp.org">Pilgrim on the Path</a><a href="https://github.com/walktalkmeditate/pulse">Source</a><span>pulse is not a medical device.</span></footer>
+    </div>
+  </div></section>
+</main>
+
+<span class="float" id="moon-caption"></span>
+<span class="float" id="clock" aria-hidden="true"></span>
+<span class="float" id="tag"></span>
+
+<div id="minute" hidden>
+  <p id="minute-ask" aria-live="polite"></p>
+  <p id="minute-more"></p>
+  <div class="ways">
+    <button type="button" class="go after" id="minute-again">Another minute</button>
+    <button type="button" class="plain" id="minute-leave">Back to the lake</button>
+  </div>
+</div>
+
+<dialog id="begin" aria-label="Begin a sit">
+  <p class="sentence">Sit with
+    <select aria-label="Practice"><option>the breath</option><option>zazen</option><option>metta</option><option>a body scan</option><option>open awareness</option></select>
+    for <select aria-label="Length"><option>as long as it takes</option><option>ten minutes</option><option selected>twenty minutes</option><option>thirty minutes</option><option>forty-five minutes</option><option>an hour</option></select>,
+    beside <select aria-label="Scene"><option>the corona</option><option>a dark room</option></select>,
+    with <select aria-label="Bell"><option>a bowl</option><option>silence</option></select> at each end.</p>
+  <div class="ways">
+    <button type="button" class="go" data-mock>Connect the strap</button>
+    <button type="button" class="plain" data-mock>Use a simulated strap</button>
+    <button type="button" class="plain" id="begin-close">Not now</button>
+  </div>
+  <p class="small" id="begin-note" role="status">Wet the strap’s electrodes and put it on first. It wakes when it touches your skin.</p>
+</dialog>
+
+<details id="notes">
+  <summary>Mockup controls</summary>
+  <div>
+    <label>Season <select id="season"><option value="winter">Winter</option><option value="spring">Spring</option><option value="summer">Summer</option><option value="autumn">Autumn</option></select></label>
+    <label>One minute lasts <select id="length"><option value="60">60 seconds</option><option value="15">15 seconds</option></select></label>
+    <label>Reduced motion <input type="checkbox" id="still"></label>
+    <p>The heartbeats, breaths and seals come from pulse’s own simulated strap and analysis. The moon is tonight’s. Connect and Import don’t do anything here.</p>
+  </div>
+</details>
+
+<script src="sit.js"></script>
+<script src="ink.js"></script>
+<script src="water.js"></script>
+<script src="lake.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id), query = new URLSearchParams(location.search);
+  $('filters').innerHTML = Ink.FILTERS.join('');
+  $('hanko').innerHTML = Ink.hankoSvg('pulse');
+  const month = new Date().getMonth(), season = query.get('season') || ['winter', 'spring', 'summer', 'autumn'][Math.floor(((month + 1) % 12) / 3)];
+  const theme = query.get('theme') || (matchMedia('(prefers-color-scheme: light)').matches ? 'day' : 'night');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  $('season').value = season; $('still').checked = calm.matches; $('length').value = query.get('minute') || '60';
+  Lake.minuteLength(Number($('length').value));
+  Lake.season(season); Lake.still(calm.matches); Lake.theme(theme); Lake.start();
+  $('theme').onclick = () => Lake.theme(document.documentElement.dataset.theme === 'night' ? 'day' : 'night');
+  $('season').onchange = (e) => Lake.season(e.target.value);
+  $('still').onchange = (e) => Lake.still(e.target.checked);
+  $('length').onchange = (e) => Lake.minuteLength(Number(e.target.value));
+  $('sound').onclick = (e) => { const on = e.target.getAttribute('aria-pressed') !== 'true'; e.target.setAttribute('aria-pressed', on); e.target.textContent = on ? 'Turn the bell off' : 'Turn the bell on'; Lake.sound(on); };
+  $('minute-open').onclick = Lake.startMinute; $('minute-again').onclick = Lake.startMinute; $('minute-leave').onclick = Lake.leaveMinute;
+  document.querySelectorAll('[data-begin]').forEach((b) => (b.onclick = () => $('begin').showModal()));
+  $('begin-close').onclick = () => $('begin').close();
+  $('begin').onclick = (e) => { if (e.target === $('begin')) $('begin').close(); };
+  document.querySelectorAll('[data-mock]').forEach((b) => (b.onclick = () => ($('begin-note').textContent = 'This is where the strap would connect. The mockup stops here.')));
+</script>
+</body>
+</html>
