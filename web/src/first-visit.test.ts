@@ -1,59 +1,135 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from 'vitest';
-import { firstVisit } from './first-visit';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FirstVisit } from './first-visit';
+import type { ScrollMix } from './lake/camera';
+import type { Lake, Layer } from './lake/lake';
+import { loadRealCore } from './real-core';
+import { STORY } from './story';
+import type { Opened } from './types';
+import { exampleSit, inkOf } from './wasm';
 
-const SEAL = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"><g stroke="#7a5c36"></g></svg>';
+let sit: Opened;
+let mixes: ScrollMix[];
+let layers: Layer[];
+let picked: string[][];
+let story: FirstVisit;
 
-function visit(picked: string[][] = []): HTMLElement {
-  return firstVisit(SEAL, (files) => void picked.push(files.map((file) => file.name)));
-}
+beforeAll(() => {
+  loadRealCore();
+  sit = exampleSit();
+});
+
+beforeEach(() => {
+  mixes = [];
+  layers = [];
+  picked = [];
+  vi.stubGlobal('scrollTo', (_x: number, y: number) => {
+    vi.stubGlobal('scrollY', y);
+  });
+  vi.stubGlobal('scrollY', 0);
+  const lake: Pick<Lake, 'scrolled' | 'show' | 'beat' | 'ring' | 'stir' | 'breathe'> = {
+    scrolled: (mix) => void mixes.push(mix),
+    show: (...shown) => {
+      layers = shown;
+    },
+    beat: () => {},
+    ring: () => {},
+    stir: () => {},
+    breathe: () => {},
+  };
+  story = new FirstVisit(sit, {
+    lake,
+    inkOf,
+    bell: () => {},
+    reduced: false,
+    today: new Date('2026-12-24T12:00:00Z'),
+    onImport: (files) => void picked.push(files.map((file) => file.name)),
+  });
+  document.body.replaceChildren(story.element);
+});
+
+afterEach(() => {
+  story.leave();
+  vi.unstubAllGlobals();
+});
+
+const text = (selector: string) => [...story.element.querySelectorAll(selector)].map((found) => found.textContent);
 
 describe('the first visit', () => {
-  it('shows an example seal, says what pulse does, and that nothing leaves the browser', () => {
-    // #given
-    const page = visit();
-    // #when
-    const seal = page.querySelector('.first-seal');
-    const paragraphs = [...page.querySelectorAll('p')].map((p) => p.textContent);
+  it('tells the story in the page’s own headings and words, in order', () => {
     // #then
-    expect([seal?.getAttribute('role'), seal?.getAttribute('aria-label'), seal?.querySelector('svg') !== null]).toEqual([
-      'img',
-      'An example seal',
-      true,
-    ]);
-    expect(page.querySelector('h1')?.textContent).toBe('Every sit leaves a seal.');
-    expect(paragraphs).toEqual([
-      'pulse listens to a Polar H10 strap while you meditate, then draws what your heart and breath did. Nothing is scored and nothing is better than anything else.',
-      'Begin a sitImport sits',
-      'Recording needs a Polar H10 and Chrome or Edge.',
-      'Recording in your terminal? Bring your sits here with pulse export.',
-      'Your sits stay in this browser; nothing is uploaded.',
-    ]);
-    expect(page.querySelector('a.begin')?.getAttribute('href')).toBe('#/begin');
-    expect(page.querySelector('code')?.textContent).toBe('pulse export');
+    expect(text('h1')).toEqual([STORY[0]!.title]);
+    expect(text('h2')).toEqual(STORY.slice(1).map((part) => part.title));
+    for (const { words } of STORY) expect(story.element.textContent).toContain(words);
   });
 
-  it('unfolds the whole key under “How to read a seal”', () => {
+  it('leads to a sit, a minute without a strap, and the terminal', () => {
     // #given
-    const page = visit();
-    // #when
-    const key = page.querySelector('details.seal-key');
+    const ways = [...story.element.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')]);
     // #then
-    expect(key?.querySelector('summary')?.textContent).toBe('How to read a seal');
-    expect(key?.querySelectorAll('li')).toHaveLength(7);
-    expect(key?.querySelector('li')?.textContent).toBe('A ring for every five minutes, from the outside in.');
+    expect(ways).toEqual([
+      ['Begin a sit', '#/begin'],
+      ['Try a minute without a strap', '#/minute'],
+      ['Begin a sit', '#/begin'],
+    ]);
+    expect(text('code')).toEqual(['brew install walktalkmeditate/tap/pulse', 'pulse sit', 'pulse export']);
+    expect(text('h3')).toEqual(['In your browser', 'In your terminal', 'Yours alone']);
+    expect(story.element.textContent).toContain('Recording needs a Polar H10 strap, and Chrome or Edge.');
+    expect(story.element.textContent).toContain('nothing is uploaded');
   });
 
   it('imports the zips and session files picked', () => {
     // #given
-    const picked: string[][] = [];
-    const page = visit(picked);
-    const input = page.querySelector('input[type="file"]') as HTMLInputElement;
+    const input = story.element.querySelector('input[type="file"]') as HTMLInputElement;
     Object.defineProperty(input, 'files', { value: [new File([''], 'pulse-sits.zip')] });
     // #when
     input.dispatchEvent(new Event('change'));
     // #then
     expect(picked).toEqual([['pulse-sits.zip']]);
-    expect(page.querySelector('button.begin')?.textContent).toBe('Import sits');
+  });
+
+  it('puts notes right under the ways in', () => {
+    // #given
+    const note = document.createElement('p');
+    note.textContent = 'A sit was cut short.';
+    // #when
+    story.say(note, null);
+    // #then
+    expect(story.element.querySelector('section')?.contains(note)).toBe(true);
+    // #when
+    story.say(null);
+    // #then
+    expect(note.isConnected).toBe(false);
+  });
+
+  it('names tonight’s moon', () => {
+    // #then
+    expect(text('.moon-caption')).toEqual(['Tonight, a full moon']);
+  });
+
+  it('follows the scroll while it is up, and lets go when left', () => {
+    // #given
+    story.enter();
+    const entered = mixes.length;
+    // #when
+    window.dispatchEvent(new Event('scroll'));
+    const followed = mixes.length;
+    story.leave();
+    window.dispatchEvent(new Event('scroll'));
+    // #then
+    expect([entered, followed, mixes.length]).toEqual([1, 2, 2]);
+    expect(layers.length).toBeGreaterThan(1);
+  });
+
+  it('comes back to where the scroll was', () => {
+    // #given
+    story.enter();
+    vi.stubGlobal('scrollY', 2400);
+    story.leave();
+    vi.stubGlobal('scrollY', 0);
+    // #when
+    story.enter();
+    // #then
+    expect(scrollY).toBe(2400);
   });
 });

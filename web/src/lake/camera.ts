@@ -60,7 +60,7 @@ interface Stand extends Omit<View, 'cx' | 'cy'> {
 }
 
 const REST = { tx: 0, tz: 0, seal: 1, corona: 0, seals: 0, dawn: 0, sitter: 1, minute: 0 };
-const ABOVE = { ...REST, pitch: OVERHEAD, dist: 3.35, cx: 0.67, cy: 0.5, tall: 0.33, corona: 1 };
+const ABOVE = { ...REST, pitch: OVERHEAD, dist: 3.6, cx: 0.67, cy: 0.5, tall: 0.33, corona: 1 };
 
 const STANDS: Record<Place, Stand> = {
   arrival: { ...REST, pitch: 8.5, dist: 3.5, cx: 0.67, cy: 0.755, tall: 0.77 },
@@ -70,7 +70,7 @@ const STANDS: Record<Place, Stand> = {
   moving: ABOVE,
   inStep: ABOVE,
   close: { ...ABOVE, dist: 3.1, corona: 0, dawn: 0.1 },
-  gather: { ...REST, pitch: 16.5, dist: 5.2, cx: 0.6, cy: 0.75, tall: 0.7, seals: 1, dawn: 0.55 },
+  gather: { ...REST, pitch: 16.5, dist: 5.2, cx: 0.6, cy: 0.79, tall: 0.7, seals: 1, dawn: 0.55 },
   end: { ...REST, pitch: 10, dist: 6.4, cx: 0.7, cy: 0.56, tall: 0.41, seals: 1, dawn: 1 },
   home: { ...REST, pitch: 11.5, dist: 4.7, cx: 0.64, cy: 0.8, tall: 0.74, seal: 0, seals: 1, sitter: 0, dawn: 0.12 },
   choose: { ...REST, pitch: 15, dist: 3.7, cx: 0.74, cy: 0.72, tall: 0.8, seal: 0 },

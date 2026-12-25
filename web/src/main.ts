@@ -14,7 +14,7 @@ import { readChoices, type SitChoices, saveChoices } from './choices';
 import { browserClock } from './clock';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
-import { firstVisit } from './first-visit';
+import { FirstVisit } from './first-visit';
 import { UpgradeBlocked } from './idb';
 import { Journals } from './journal';
 import { createLake, type Lake } from './lake/lake';
@@ -27,7 +27,7 @@ import { recoverSit, type Unfinished, unfinishedSits } from './recovery';
 import { recoveredText, recoveryNotes } from './recovery-notes';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
-import { pageFooter, pageHeader, readPageBell } from './shell';
+import { pageFooter, pageHeader, readPageBell, savePageBell } from './shell';
 import { legendText, metaLine, sitPage } from './sit';
 import { browserScreen, canvasRevealPainter, type FlowDeps, runSit } from './sit-flow';
 import { browserFrames, canvasDrawer } from './sit-screen';
@@ -69,9 +69,18 @@ const LARGE_SEAL_PX = 320;
 const APP_PADDING_PX = 48;
 const CHART_PX = { least: 300, most: 860 };
 
+/** A page over the lake that follows it, from when it is put up until it is taken down. */
+interface LakeView {
+  element: HTMLElement;
+  enter(): void;
+  leave(): void;
+}
+
 interface Page {
   store: SessionStore;
   lake: Lake;
+  view: LakeView | null;
+  story: FirstVisit | null;
   /** The bowl the lake's own pages ring, once someone has turned it on. */
   bell: Bell;
   bellOn: boolean;
@@ -138,6 +147,8 @@ async function boot(): Promise<void> {
   const page: Page = {
     store,
     lake,
+    view: null,
+    story: null,
     bell: new Bell(audioContext, 'bowl'),
     bellOn: readPageBell(localStorage),
     theme: chosenTheme(readPref(document.cookie, THEME_KEY), system.matches),
@@ -157,21 +168,25 @@ async function boot(): Promise<void> {
   };
   document.documentElement.dataset.theme = page.theme;
   addEventListener('hashchange', () => void render(page));
+  for (const gesture of ['pointerdown', 'keydown']) {
+    addEventListener(gesture, () => {
+      if (page.bellOn) page.bell.unlock();
+    });
+  }
   acceptDrops(window, (files, folders) => {
     if (parseRoute(location.hash).page === 'wall') void importInto(page, files, folders);
   });
   system.addEventListener('change', () => {
     const theme = chosenTheme(readPref(document.cookie, THEME_KEY), system.matches);
-    if (theme !== page.theme) {
-      page.theme = theme;
-      void render(page);
-    }
+    if (theme !== page.theme) changeTheme(page, theme);
   });
   await render(page);
 }
 
 async function render(page: Page): Promise<void> {
   if (page.sitting) return;
+  page.view?.leave();
+  page.view = null;
   if (page.showing) {
     page.kept.keep(page.showing.element, page.showing.look, scrollY);
     page.showing = null;
@@ -188,16 +203,26 @@ async function render(page: Page): Promise<void> {
   try {
     if (route.page === 'begin' && page.browser) {
       page.sit = null;
+      page.lake.show();
+      void page.lake.go('choose');
       main.append(beginView(page, page.browser));
     } else if (route.page !== 'sit') {
       page.sit = null;
       const look = `${page.theme}|${page.hemisphere}|${route.page === 'practice' ? route.name : ''}`;
       const kept = page.kept.take(look);
-      const built = kept
-        ? null
-        : route.page === 'practice'
-          ? practiceView(page, await page.store.list(), route.name)
-          : home(page, await page.store.list(), await unfinished(page));
+      const listing = kept ? null : await page.store.list();
+      const cutShort = listing && route.page !== 'practice' ? await unfinished(page) : [];
+      if (!main.isConnected) return;
+      if (listing && route.page !== 'practice' && isFirstVisit(page, listing)) {
+        mount(page, main, story(page, cutShort));
+        return;
+      }
+      if (onLake) {
+        page.lake.show();
+        void page.lake.go('home');
+      }
+      const built =
+        listing && (route.page === 'practice' ? practiceView(page, listing, route.name) : home(page, listing, cutShort));
       const shown = kept?.element ?? built!.element;
       main.append(shown);
       page.showing = { element: shown, look };
@@ -243,14 +268,55 @@ async function render(page: Page): Promise<void> {
   }
 }
 
+/** Puts up a page that follows the lake, under a header with a bell for it. */
+function mount(page: Page, main: HTMLElement, view: LakeView): void {
+  page.view = view;
+  main.append(view.element);
+  dress(page);
+  view.enter();
+}
+
+function changeTheme(page: Page, theme: Theme): void {
+  page.theme = theme;
+  if (page.view) dress(page);
+  else void render(page);
+}
+
+/** Gives what is up the page's theme without building it again, so a story or a minute goes on where it was. */
+function dress(page: Page): void {
+  document.documentElement.dataset.theme = page.theme;
+  page.lake.look(page.theme, page.hemisphere);
+  const old = document.querySelector('header.top');
+  const held = old?.contains(document.activeElement) ? document.activeElement?.className : null;
+  const fresh = header(page);
+  old?.replaceWith(fresh);
+  if (held) fresh.querySelector<HTMLElement>(`.${held}`)?.focus();
+}
+
+function isFirstVisit(page: Page, listing: Listing): boolean {
+  return page.store.kind === 'browser' && listing.sits.length === 0 && listing.problems.length === 0;
+}
+
+/** The first visit, kept for the life of the page so that coming back to it lands where the scroll was. */
+function story(page: Page, cutShort: Unfinished[]): FirstVisit {
+  page.story ??= new FirstVisit(exampleSit(), {
+    lake: page.lake,
+    inkOf,
+    bell: () => {
+      if (page.bellOn) page.bell.ring();
+    },
+    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    today: new Date(),
+    onImport: (files) => void importInto(page, files),
+  });
+  page.story.say(recoveryNotesFor(page, cutShort), couldntImport(page.importProblems));
+  page.importProblems = [];
+  return page.story;
+}
+
 function home(page: Page, listing: Listing, cutShort: Unfinished[]): { element: HTMLElement; paint: () => void } {
   const problems = couldntImport(page.importProblems);
   const notes = recoveryNotesFor(page, cutShort);
-  if (page.store.kind === 'browser' && listing.sits.length === 0 && listing.problems.length === 0) {
-    page.importProblems = [];
-    const welcome = firstVisit(sealPicture(exampleSit().seal, page.theme), (files) => void importInto(page, files));
-    return { element: el('div', { class: 'home' }, notes, problems, welcome), paint: () => {} };
-  }
   const row = practiceRow(practices(listing), (practice) => practiceCanvas(page, practice, ROW_SEAL_PX));
   const wall = wallPage(listing, {
     theme: page.theme,
@@ -559,11 +625,20 @@ function header(page: Page): HTMLElement {
   return pageHeader({
     theme: page.theme,
     changeTheme: () => {
-      page.theme = otherTheme(page.theme);
+      changeTheme(page, otherTheme(page.theme));
       document.cookie = prefCookie(THEME_KEY, page.theme);
-      void render(page);
     },
-    bell: null,
+    bell: page.view && {
+      on: page.bellOn,
+      turn: (on) => {
+        page.bellOn = on;
+        savePageBell(localStorage, on);
+        if (on) {
+          page.bell.unlock();
+          page.bell.ring();
+        }
+      },
+    },
   });
 }
 
