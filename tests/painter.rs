@@ -110,29 +110,42 @@ fn finishing_paints_the_last_frame_first() {
 }
 
 #[test]
-fn frames_are_paced_by_the_terminal_kind() {
+fn a_painter_that_has_drawn_nothing_is_due() {
     let (terminal, _) = slow(0);
-    let mut painter = Painter::spawn(caps(), PAPER, terminal);
-    assert!(painter.due(Motion::Full));
-    painter.paint(job("a")).unwrap();
-    assert!(!painter.due(Motion::Full));
-    assert!(!painter.due(Motion::Reduced));
-    sleep(Duration::from_millis(110));
-    assert!(painter.due(Motion::Full));
-    assert!(!painter.due(Motion::Reduced));
+    let painter = Painter::spawn(caps(), PAPER, terminal);
+    assert!(painter.due_at(Instant::now(), Motion::Full));
+    assert!(painter.due_at(Instant::now(), Motion::Reduced));
+}
+
+#[test]
+fn full_motion_gets_at_most_ten_frames_a_second() {
+    assert_paced(caps(), Motion::Full, Duration::from_millis(100));
+}
+
+#[test]
+fn reduced_motion_gets_at_most_one_frame_a_second() {
+    assert_paced(caps(), Motion::Reduced, Duration::from_secs(1));
 }
 
 #[test]
 fn kitty_terminals_get_at_most_ten_frames_a_second() {
-    let (terminal, _) = slow(0);
     let kitty = Caps {
         graphics: Graphics::Kitty,
         ..caps()
     };
-    let mut painter = Painter::spawn(kitty, PAPER, terminal);
+    assert_paced(kitty, Motion::Full, Duration::from_millis(100));
+}
+
+/// Asks about times counted from just before and just after the paint, so a
+/// machine that stalls in between can't change the answer.
+fn assert_paced(caps: Caps, motion: Motion, interval: Duration) {
+    let (terminal, _) = slow(0);
+    let mut painter = Painter::spawn(caps, PAPER, terminal);
+    let before = Instant::now();
     painter.paint(job("a")).unwrap();
-    sleep(Duration::from_millis(60));
-    assert!(!painter.due(Motion::Full));
+    let after = Instant::now();
+    assert!(!painter.due_at(before + interval - Duration::from_millis(5), motion));
+    assert!(painter.due_at(after + interval, motion));
 }
 
 #[test]

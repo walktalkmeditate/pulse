@@ -59,12 +59,16 @@ impl Painter {
     }
 
     pub fn due(&self, motion: Motion) -> bool {
+        self.due_at(Instant::now(), motion)
+    }
+
+    pub fn due_at(&self, now: Instant, motion: Motion) -> bool {
         let interval = match motion {
             Motion::Reduced => 1.0,
             Motion::Full => 0.1,
         };
         self.requested_at
-            .is_none_or(|at| at.elapsed().as_secs_f64() >= interval - 0.001)
+            .is_none_or(|at| now.saturating_duration_since(at).as_secs_f64() >= interval - 0.001)
     }
 
     pub fn paint(&mut self, job: Job) -> io::Result<()> {
