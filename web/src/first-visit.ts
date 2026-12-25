@@ -7,6 +7,7 @@ import type { Floating } from './lake/floating';
 import type { Lake } from './lake/lake';
 import { SealLinks } from './lake/seal-links';
 import { SealOnWater } from './lake/seal-on-water';
+import { Walk } from './lake/walk';
 import { BEGIN_HREF, exampleHref, MINUTE_HREF } from './routes';
 import { sealWords } from './sit-words';
 import type { Song } from './song';
@@ -34,7 +35,7 @@ const PLACES_TO_SIT: [string, string][] = [
 ];
 
 export interface FirstVisitDeps {
-  lake: Pick<Lake, 'scrolled' | 'show' | 'seat' | 'beat' | 'ring' | 'stir' | 'breathe'>;
+  lake: Pick<Lake, 'scrolled' | 'show' | 'seat' | 'lantern' | 'beat' | 'ring' | 'stir' | 'breathe'>;
   inkOf(practice: string, theme: Theme): string;
   bell(): void;
   song: Pick<Song, 'play' | 'stop' | 'moment'>;
@@ -43,6 +44,8 @@ export interface FirstVisitDeps {
   reduced: boolean;
   today: Date;
   onImport(files: File[]): void;
+  /** Whether the pilgrim comes along from a sibling site, and walks in. */
+  arriving: boolean;
 }
 
 /**
@@ -60,6 +63,7 @@ export class FirstVisit {
   private readonly hear: HearButton;
   private readonly sections: HTMLElement[];
   private scrollY = 0;
+  private walk: Walk | null = null;
   private readonly focus: HeldFocus;
 
   constructor(
@@ -82,6 +86,7 @@ export class FirstVisit {
     });
     const [told, end] = [this.sections.slice(0, -1), this.sections.at(-1)!];
     this.element = el('div', { class: 'story' }, ...told, this.links.element, end, this.links.tag, this.clock);
+    if (deps.arriving && !reduced) this.walk = this.walkIn();
     this.focus = new HeldFocus(this.element);
   }
 
@@ -93,13 +98,16 @@ export class FirstVisit {
   enter(): void {
     this.telling.resume();
     const { lake, floating } = this.deps;
-    lake.seat(true);
-    lake.show(this.telling, floating, this.moon, {
+    lake.seat(this.walk === null);
+    lake.lantern(this.walk === null);
+    this.telling.waiting = this.walk !== null;
+    lake.show(...(this.walk ? [this.walk] : []), this.telling, floating, this.moon, {
       over: (scene) => {
         this.links.follow(floating.placed(), scene.view.seals > SHOWN);
         const { near, minutes } = this.telling;
         if (this.clock.textContent !== minutes) this.clock.textContent = minutes;
         this.moon.shown = near === 'arrival';
+        if (near !== 'arrival') this.walk?.hurry();
         if (near !== 'close') this.hear.stop();
         this.hear.say();
         putUnderSeal(this.clock, scene, near === 'close' ? SEAL_REACH : CORONA_REACH, TIMED.includes(near) ? CLOCK_ALPHA : 0);
@@ -114,12 +122,26 @@ export class FirstVisit {
 
   leave(): void {
     this.scrollY = scrollY;
+    this.walk?.hurry();
+    this.walk = null;
     this.hear.stop();
     this.hear.say();
     this.links.forget();
     this.focus.take();
     removeEventListener('scroll', this.follow);
     removeEventListener('resize', this.follow);
+  }
+
+  private walkIn(): Walk {
+    const { lake } = this.deps;
+    return new Walk({
+      ring: (x, z) => lake.ring(x, z, 'touch'),
+      arrived: () => {
+        this.telling.waiting = false;
+        lake.seat(true);
+        lake.lantern(true);
+      },
+    });
   }
 
   private readonly follow = () => {

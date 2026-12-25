@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { FirstVisit } from './first-visit';
+import { FirstVisit, type FirstVisitDeps } from './first-visit';
 import { frameOf, type Place, type ScrollMix, viewAt } from './lake/camera';
 import { exampleSeals } from './lake/examples';
 import { Floating } from './lake/floating';
-import type { Lake, Layer, Scene } from './lake/lake';
+import type { Layer, Scene } from './lake/lake';
 import { LOOKS } from './lake/looks';
 import { recordCanvases } from './lake/recording-canvas';
+import { Walk } from './lake/walk';
 import { loadRealCore } from './real-core';
 import { STORY } from './story';
 import type { Opened } from './types';
@@ -19,6 +20,7 @@ let picked: string[][];
 let story: FirstVisit;
 let playing: boolean;
 let floating: Floating;
+let did: string[];
 
 beforeAll(() => {
   loadRealCore();
@@ -36,12 +38,18 @@ beforeEach(() => {
     vi.stubGlobal('scrollY', y);
   });
   vi.stubGlobal('scrollY', 0);
-  const lake: Pick<Lake, 'scrolled' | 'show' | 'seat' | 'beat' | 'ring' | 'stir' | 'breathe'> = {
+  build();
+});
+
+function build(over: Partial<FirstVisitDeps> = {}): void {
+  did = [];
+  const lake: FirstVisitDeps['lake'] = {
     scrolled: (mix) => void mixes.push(mix),
     show: (...shown) => {
       layers = shown;
     },
-    seat: () => {},
+    seat: (taken) => void did.push(taken ? 'seated' : 'empty'),
+    lantern: (lit) => void did.push(lit ? 'lit' : 'dark'),
     beat: () => {},
     ring: () => {},
     stir: () => {},
@@ -60,9 +68,11 @@ beforeEach(() => {
     reduced: false,
     today: new Date('2026-12-24T12:00:00Z'),
     onImport: (files) => void picked.push(files.map((file) => file.name)),
+    arriving: false,
+    ...over,
   });
   document.body.replaceChildren(story.element);
-});
+}
 
 afterEach(() => {
   story.leave();
@@ -185,6 +195,57 @@ describe('the first visit', () => {
     expect(links[0]!.getAttribute('href')).toBe('#/example/1');
     expect(links[0]!.getAttribute('aria-label')).toBe('An example: twenty minutes of zazen');
     expect(story.element.querySelector('.gather')!.textContent).toContain('Touch one to look into it.');
+  });
+
+  describe('someone walking in from a sibling site', () => {
+    const walkers = () => layers.filter((layer) => layer instanceof Walk);
+
+    it('is waited for by an empty, unlit stone', () => {
+      // #given
+      build({ arriving: true });
+      // #when
+      story.enter();
+      // #then
+      expect(walkers()).toHaveLength(1);
+      expect(did).toEqual(['empty', 'dark']);
+    });
+
+    it('sits down once there, and does not walk in again', () => {
+      // #given
+      build({ arriving: true });
+      story.enter();
+      // #when
+      (walkers()[0] as Walk).hurry();
+      const there = did.slice(2);
+      story.leave();
+      story.enter();
+      // #then
+      expect(there).toEqual(['seated', 'lit']);
+      expect(walkers()).toEqual([]);
+    });
+
+    it('is seated at once when the page is left', () => {
+      // #given
+      build({ arriving: true });
+      story.enter();
+      // #when
+      story.leave();
+      // #then
+      expect(did.slice(2)).toEqual(['seated', 'lit']);
+    });
+
+    it('is already seated for anyone else, and when motion is reduced', () => {
+      for (const over of [{ arriving: false }, { arriving: true, reduced: true }]) {
+        // #given
+        build(over);
+        // #when
+        story.enter();
+        // #then
+        expect(walkers()).toEqual([]);
+        expect(did).toEqual(['seated', 'lit']);
+        story.leave();
+      }
+    });
   });
 
   describe('the song at its end', () => {

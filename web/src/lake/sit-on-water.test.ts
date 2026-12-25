@@ -3,8 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Stroke } from '../types';
 import { frameOf, viewAt } from './camera';
 import type { Scene } from './lake';
-import { LOOKS } from './looks';
-import { Rings } from './rings';
+import { madeScene } from './made-scene';
 import { type SitPicture, SitOnWater } from './sit-on-water';
 
 const RIM: Stroke = { d: 'M0.7848 0.5L0.5 0.5', width: 0.01, alpha: 0.8, fill: null, band: null };
@@ -36,20 +35,7 @@ function scene(dt = 1 / 30): Scene {
     arc: () => {},
     fill: () => void (dots += 1),
   };
-  return {
-    pen: pen as unknown as CanvasRenderingContext2D,
-    density: 1,
-    view: viewAt('sit', frame),
-    frame,
-    look: LOOKS.dark,
-    now: 1,
-    dt,
-    reduced: false,
-    rings: new Rings(),
-    waves: [],
-    stir: 0,
-    breath: 0.5,
-  };
+  return madeScene({ pen: pen as unknown as CanvasRenderingContext2D, view: viewAt('sit', frame), frame, dt });
 }
 
 function pass(water: SitOnWater, secs: number): void {

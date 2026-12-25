@@ -10,6 +10,7 @@ import { beginPage } from './begin';
 import { type AudioLike, Bell } from './bell';
 import { bluetoothOf, bluetoothState, connectStrap } from './bluetooth';
 import { BrowserStore } from './browser-store';
+import { cameFromSibling } from './came-from';
 import { readChoices, type SitChoices, saveChoices } from './choices';
 import { browserClock } from './clock';
 import { el, prose } from './dom';
@@ -101,6 +102,8 @@ interface Page {
   view: LakeView | null;
   /** How many times the page has been drawn: a drawing still loading gives way to a later one. */
   drawings: number;
+  /** Whether this visit followed a link from a sibling site to the first page. */
+  arriving: boolean;
   story: FirstVisit | null;
   /** The bowl the lake's own pages ring, once someone has turned it on. */
   bell: Bell;
@@ -167,6 +170,7 @@ async function boot(): Promise<void> {
   const system = matchMedia('(prefers-color-scheme: dark)');
   const saved = readPref(document.cookie, HEMISPHERE_KEY);
   const lake = createLake({ reduced: reducedMotion() });
+  lake.rest(true);
   document.body.prepend(lake.element);
   const page: Page = {
     store,
@@ -177,6 +181,7 @@ async function boot(): Promise<void> {
     joined: null,
     view: null,
     drawings: 0,
+    arriving: route === '#/' && followedALink() && cameFromSibling(document.referrer, location.origin),
     story: null,
     bell: new Bell(audioContext, 'bowl'),
     bellOn: readPageBell(() => localStorage),
@@ -234,7 +239,7 @@ async function render(page: Page): Promise<void> {
   const onLake = route.page !== 'practice';
   document.body.dataset.ground = onLake ? 'lake' : 'paper';
   page.lake.look(page.theme, page.hemisphere);
-  page.lake.rest(!onLake);
+  if (!onLake) page.lake.rest(true);
   const wholeScreen = route.page === 'begin' || route.page === 'minute' || route.page === 'example';
   app.replaceChildren(header(page), main, ...(wholeScreen ? [] : [footer(page)]));
   const again = app.dataset.showing === location.hash;
@@ -373,6 +378,12 @@ function fadeOut(app: HTMLElement, words: HTMLElement, scrolled: number): void {
   app.append(words);
 }
 
+/** Whether this page was opened anew, not reloaded or come back to. */
+function followedALink(): boolean {
+  const [visit] = performance.getEntriesByType('navigation');
+  return visit instanceof PerformanceNavigationTiming && visit.type === 'navigate';
+}
+
 function reducedMotion(): boolean {
   return matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
@@ -380,6 +391,7 @@ function reducedMotion(): boolean {
 /** Puts up a page that follows the lake, under a header with a bell for it. */
 function mount(page: Page, main: HTMLElement, view: LakeView): void {
   page.view = view;
+  if (document.body.dataset.ground === 'lake') page.lake.rest(false);
   main.append(view.element);
   dress(page);
   view.enter();
@@ -415,6 +427,7 @@ function story(page: Page, cutShort: Unfinished[]): FirstVisit {
     reduced: reducedMotion(),
     today: new Date(),
     onImport: (files) => void importInto(page, files),
+    arriving: page.arriving,
   });
   page.story.say(recoveryNotesFor(page, cutShort), couldntImport(page.importProblems));
   page.importProblems = [];

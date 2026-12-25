@@ -3,10 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { el } from './dom';
 import { frameOf, type Spot, viewOver } from './lake/camera';
 import { Floating } from './lake/floating';
-import type { Layer, Scene } from './lake/lake';
-import { LOOKS } from './lake/looks';
+import type { Layer } from './lake/lake';
+import { madeScene } from './lake/made-scene';
 import { type Drawn, recordCanvases } from './lake/recording-canvas';
-import { Rings } from './lake/rings';
 import { stripOf } from './lake/uncoiled';
 import { type LookDeps, LookView } from './look';
 import { madeSit } from './made-sit';
@@ -71,20 +70,7 @@ function look(over: Partial<LookDeps> = {}, of = sit): LookView {
 
 function pass(secs: number): void {
   for (let gone = 0; gone < secs - 1e-9; gone += 0.05) {
-    const scene: Scene = {
-      pen: document.createElement('canvas').getContext('2d')!,
-      density: 1,
-      view: viewOver(overs.at(-1)!(FRAME), FRAME),
-      frame: FRAME,
-      look: LOOKS.dark,
-      now: 1,
-      dt: 0.05,
-      reduced: false,
-      rings: new Rings(),
-      waves: [],
-      stir: 0,
-      breath: 0.5,
-    };
+    const scene = madeScene({ view: viewOver(overs.at(-1)!(FRAME), FRAME), frame: FRAME, dt: 0.05 });
     for (const layer of layers) layer.under?.(scene);
     for (const layer of layers) layer.over?.(scene);
   }

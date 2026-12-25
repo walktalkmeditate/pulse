@@ -4,9 +4,8 @@ import { madeSit } from '../made-sit';
 import type { Opened } from '../types';
 import { frameOf, project, type Spot, viewAt, viewOver } from './camera';
 import type { Scene } from './lake';
-import { LOOKS } from './looks';
+import { madeScene } from './made-scene';
 import { type Drawn, recordCanvases } from './recording-canvas';
-import { Rings } from './rings';
 import { BOUNDARY, ringRadius } from './seal-geometry';
 import { stripOf, Uncoiled, unrolled } from './uncoiled';
 
@@ -24,21 +23,7 @@ beforeEach(() => {
 });
 
 function scene(over: Partial<Scene> = {}): Scene {
-  return {
-    pen: document.createElement('canvas').getContext('2d')!,
-    density: 1,
-    view: VIEW,
-    frame: FRAME,
-    look: LOOKS.dark,
-    now: 1,
-    dt: 1 / 60,
-    reduced: false,
-    rings: new Rings(),
-    waves: [],
-    stir: 0,
-    breath: 0.5,
-    ...over,
-  };
+  return madeScene({ view: VIEW, frame: FRAME, ...over });
 }
 
 function uncoiled(of: Opened = sit): { layer: Uncoiled; yielded: () => string | null; pass: (secs: number, over?: Partial<Scene>) => void } {

@@ -39,7 +39,7 @@ const FRAGMENT = `
 precision highp float;
 uniform vec2 uSize, uCenter, uTarget, uMoonAt, uShore;
 uniform vec3 uCam;
-uniform float uScale, uTime, uStir, uBreath, uDawn, uDay, uRidge, uPhase, uReach;
+uniform float uScale, uTime, uStir, uBreath, uDawn, uDay, uRidge, uPhase, uReach, uLantern;
 uniform vec3 uPaper, uMist, uInk, uLit, uWarm, uMoon;
 uniform vec4 uRings[${MOST_RINGS}];
 uniform sampler2D uFar;
@@ -111,7 +111,7 @@ void main() {
     vec2 L = P - vec2(.33, .12);
     float off = clamp((L.x + slope.x * 6.) * 13., -9., 9.);
     float path = exp(-off * off) * smoothstep(0., .12, L.y) * exp(-max(L.y, 0.) * 1.5) * c;
-    col = mix(col, uWarm, mix(1., .55, uDay) * (exp(-length(L) * 2.4) * (.8 + .2 * uBreath) * .26 + path * .34));
+    col = mix(col, uWarm, uLantern * mix(1., .55, uDay) * (exp(-length(L) * 2.4) * (.8 + .2 * uBreath) * .26 + path * .34));
   }
   col = mix(col, mix(uPaper, uMist, mix(.30, .16, uDay)), exp(-abs(rise) * 26.) * mix(.34, .30, uDay) * (.75 + .25 * uBreath));
   col += (hash(px + fract(uTime)) - .5) * mix(.012, .016, uDay);
@@ -183,7 +183,7 @@ export function movingWater(canvas: HTMLCanvasElement): Water | null {
       across = [from, to];
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, picture);
     },
-    draw({ view, frame, look, now, stir, breath, waves }, moon, phase) {
+    draw({ view, frame, look, now, stir, breath, lantern, waves }, moon, phase) {
       const shown = moonOnScreen(view, frame, moon);
       set('uSize', frame.width, canvas.height / scale);
       set('uCenter', view.cx * frame.width, view.cy * frame.height);
@@ -195,6 +195,7 @@ export function movingWater(canvas: HTMLCanvasElement): Water | null {
       set('uTime', now);
       set('uStir', stir);
       set('uBreath', breath);
+      set('uLantern', lantern);
       set('uDawn', view.dawn);
       set('uDay', look.theme === 'light' ? 1 : 0);
       set('uRidge', look.ridgeStrength);

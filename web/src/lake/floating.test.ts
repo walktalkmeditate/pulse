@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { madeScene } from './made-scene';
 import { type Drawn, recordCanvases } from './recording-canvas';
 import { exampleSeals } from './examples';
 import { type Afloat, Floating, MOST_AFLOAT, type Placed, sizeOf } from './floating';
 import { frameOf, viewAt, viewOver } from './camera';
 import type { Scene } from './lake';
-import { LOOKS } from './looks';
-import { Rings } from './rings';
 
 let drawn: Drawn;
 
@@ -17,20 +16,7 @@ beforeEach(() => {
 afterEach(() => drawn.restore());
 
 function scene(place: 'gather' | 'breath' | 'home' | 'note', dt = 1 / 60, reduced = false, frame = frameOf(1440, 900)): Scene {
-  return {
-    pen: document.createElement('canvas').getContext('2d')!,
-    density: 1,
-    view: viewAt(place, frame),
-    frame,
-    look: LOOKS.dark,
-    now: 1,
-    dt,
-    reduced,
-    rings: new Rings(),
-    waves: [],
-    stir: 0,
-    breath: 0.5,
-  };
+  return madeScene({ view: viewAt(place, frame), frame, dt, reduced });
 }
 
 const sits = (n: number, minutes = 20): Afloat[] => {

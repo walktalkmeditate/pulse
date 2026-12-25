@@ -325,4 +325,24 @@ describe('the lake', () => {
     // #then
     expect(scenes.at(-1)!.view.looked).toBe(0);
   });
+
+  it('opens on an empty, unlit stone when nobody is there yet, and lights it when they are', () => {
+    // #given
+    const scenes = watching();
+    lake.seat(false);
+    lake.lantern(false);
+    pass(0.02);
+    const before = [scenes.at(-1)!.view.sitter, scenes.at(-1)!.lantern];
+    // #when
+    lake.seat(true);
+    lake.lantern(true);
+    pass(0.3);
+    const lighting = scenes.at(-1)!.lantern;
+    pass(5);
+    // #then
+    expect(before).toEqual([0, 0]);
+    expect(lighting).toBeGreaterThan(0);
+    expect(lighting).toBeLessThan(1);
+    expect([scenes.at(-1)!.view.sitter, scenes.at(-1)!.lantern]).toEqual([1, 1]);
+  });
 });

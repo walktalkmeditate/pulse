@@ -3,11 +3,10 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { type HomeDeps, HomeView, homeWords } from './home';
 import { exampleSeals } from './lake/examples';
 import { Floating } from './lake/floating';
-import type { Layer, Scene } from './lake/lake';
+import type { Layer } from './lake/lake';
 import { frameOf, viewAt } from './lake/camera';
-import { LOOKS } from './lake/looks';
+import { madeScene } from './lake/made-scene';
 import { type Drawn, recordCanvases } from './lake/recording-canvas';
-import { Rings } from './lake/rings';
 import { loadRealCore } from './real-core';
 import { sitWords } from './sit-words';
 import type { Listed, Listing } from './types';
@@ -121,20 +120,7 @@ describe('the way back to the lake', () => {
 
   function frame(): void {
     const at = frameOf(1440, 900);
-    const scene: Scene = {
-      pen: document.createElement('canvas').getContext('2d')!,
-      density: 1,
-      view: viewAt('home', at),
-      frame: at,
-      look: LOOKS.dark,
-      now: 1,
-      dt: 1 / 60,
-      reduced: false,
-      rings: new Rings(),
-      waves: [],
-      stir: 0,
-      breath: 0.5,
-    };
+    const scene = madeScene({ view: viewAt('home', at), frame: at });
     for (const layer of layers) layer.under?.(scene);
     for (const layer of layers) layer.over?.(scene);
   }

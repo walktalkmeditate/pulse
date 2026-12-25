@@ -27,6 +27,8 @@ export interface TellingDeps {
 export class Telling implements Layer {
   /** How far into the sit the seal is, in words. */
   minutes = '';
+  /** Nothing is told while someone is still on the way to the stone. */
+  waiting = false;
   private mix = REST;
   private arrived = 0;
   private living = 0;
@@ -55,6 +57,7 @@ export class Telling implements Layer {
   }
 
   under(scene: Scene): void {
+    if (this.waiting) return;
     const { reduced, water } = this.deps;
     this.arrived = reduced ? 1 : Math.min(1, this.arrived + scene.dt / ARRIVING_SECS);
     this.living += scene.dt;

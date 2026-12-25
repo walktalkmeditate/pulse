@@ -44,6 +44,8 @@ export interface Scene {
   stir: number;
   /** How full the breath is, from 0 to 1; 0.5 when nobody's is shown. */
   breath: number;
+  /** How brightly the stone's lantern burns, from 0 to 1. */
+  lantern: number;
 }
 
 /** Something drawn on the water, under whoever sits there or over everything. */
@@ -71,6 +73,8 @@ export interface Lake {
   show(...layers: Layer[]): void;
   /** Seats someone on the stone where a place has a sitter, or leaves it empty. */
   seat(taken: boolean): void;
+  /** Lights the stone's lantern, or puts it out. */
+  lantern(lit: boolean): void;
   /** A heartbeat: a ring from the stone, while someone is on it. */
   beat(): void;
   ring(x: number, z: number, kind: RingKind): void;
@@ -138,6 +142,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   let stale = true;
   let [now, stirred, breath] = [0, 0, 0.5];
   let [seated, taken] = [1, true];
+  let [burning, lit] = [1, true];
   let [lastTick, lastDrawn] = [Number.NaN, Number.NEGATIVE_INFINITY];
   let wanted = '';
 
@@ -197,6 +202,8 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     );
   }
 
+  /** Until the first frame there is nothing on the screen to ease from. */
+  const begun = () => Number.isFinite(lastDrawn);
   const goal = () => {
     if (mix) return between(mix, frame, reduced);
     return spot ? viewOver(spot(frame), frame) : viewAt(place, frame);
@@ -252,7 +259,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
       if (!glide && budget.frame(gap) === 'still') moving = false;
       if (ms - lastDrawn < SITTING_FRAME_MS - 1) return;
     }
-    const step = Math.min(LONGEST_STEP, Number.isFinite(lastDrawn) ? (ms - lastDrawn) / 1000 : 0);
+    const step = Math.min(LONGEST_STEP, begun() ? (ms - lastDrawn) / 1000 : 0);
     lastDrawn = ms;
     draw(step);
   }
@@ -261,6 +268,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     if (size() || glide) stale = true;
     moveCamera(step);
     seated = toward(seated, taken ? 1 : 0, step / SEATED_SECS);
+    burning = toward(burning, lit ? 1 : 0, step / SEATED_SECS);
     const seen: View = { ...view, sitter: view.sitter * seated };
     const dt = reduced ? 0 : step;
     now += dt;
@@ -268,7 +276,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     falling?.step(dt, now);
     const pen = sized(ink, frame.width, frame.height, density);
     if (!pen) return;
-    const scene: Scene = { pen, density, view: seen, frame, look, now, dt: step, reduced, rings, waves: rings.at(now), stir: stirred, breath };
+    const scene: Scene = { pen, density, view: seen, frame, look, now, dt: step, reduced, rings, waves: rings.at(now), stir: stirred, breath, lantern: burning };
     const shown = [...leaving, ...layers];
     if (!shown.some((layer) => layer.covers?.())) {
       if (moving || stale) water.draw(scene, moonPlace(frame), phase);
@@ -340,6 +348,11 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     },
     seat(next) {
       taken = next;
+      if (!begun()) seated = taken ? 1 : 0;
+    },
+    lantern(next) {
+      lit = next;
+      if (!begun()) burning = lit ? 1 : 0;
     },
     beat() {
       if (view.sitter * seated > 0.5) ring(0, 0, 'beat');

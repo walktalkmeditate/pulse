@@ -134,4 +134,18 @@ describe('telling the example sit', () => {
     expect(shown.at(-1)).toBe(until('close'));
     expect(did.filter((what) => what !== 'beat')).toEqual([]);
   });
+
+  it('waits for whoever is still on the way, then begins from the start', () => {
+    // #given
+    const { told, pass } = telling();
+    told.waiting = true;
+    // #when
+    pass(5);
+    const waited = [shown.length, did.length, told.minutes];
+    told.waiting = false;
+    pass(0.1);
+    // #then
+    expect(waited).toEqual([0, 0, '']);
+    expect(shown[0]).toBeLessThan(20);
+  });
 });

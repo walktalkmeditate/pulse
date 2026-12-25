@@ -15,7 +15,7 @@ interface Point {
 }
 
 /** Where and how large a figure is drawn: `scale` pixels to a unit, its foot at `x`, `y`, seen at the camera's tilt. */
-interface Pose {
+export interface Pose {
   look: LakeLook;
   sin: number;
   cos: number;
@@ -41,36 +41,53 @@ export function light(pen: Pen, { x, y }: Point, reach: number, tone: Tone, alph
   pen.fill();
 }
 
-function slab(pen: Pen, pose: Pose, lift: number): void {
+/** A flat stone: half its width and depth, its height above the water, and a number its uneven edge comes from. */
+export interface Slab {
+  rx: number;
+  rz: number;
+  height: number;
+  seed: number;
+}
+
+const STONE: Slab = { rx: 0.44, rz: 0.345, height: 0.05, seed: 1 };
+
+function slab(pen: Pen, pose: Pose, { rx, rz, seed }: Slab, lift: number): void {
   const { scale, sin } = pose;
   const center = at(pose, 0, lift, 0);
   pen.beginPath();
   for (let i = 0; i <= 48; i += 1) {
     const angle = (i / 48) * TURN;
-    const cut = 1 + 0.035 * Math.sin(angle * 3 + 1) + 0.02 * Math.sin(angle * 7 + 2);
-    const [x, y] = [center.x + Math.cos(angle) * 0.44 * scale * cut, center.y + Math.sin(angle) * 0.345 * scale * sin * cut];
+    const cut = 1 + 0.035 * Math.sin(angle * 3 + seed) + 0.02 * Math.sin(angle * 7 + seed * 2);
+    const [x, y] = [center.x + Math.cos(angle) * rx * scale * cut, center.y + Math.sin(angle) * rz * scale * sin * cut];
     if (i === 0) pen.moveTo(x, y);
     else pen.lineTo(x, y);
   }
   pen.closePath();
 }
 
-function drawPlace(pen: Pen, pose: Pose, empty: number): Point {
-  const { look, scale, sin, cos } = pose;
+export function stoneAt(pen: Pen, pose: Pose, stone: Slab): void {
+  const { look, scale } = pose;
   pen.fillStyle = rgba(look.stone.side, 1);
   for (let i = 0; i <= 8; i += 1) {
-    slab(pen, pose, (0.05 * i) / 8);
+    slab(pen, pose, stone, (stone.height * i) / 8);
     pen.fill();
   }
   pen.fillStyle = rgba(look.stone.top, 1);
-  slab(pen, pose, 0.05);
+  slab(pen, pose, stone, stone.height);
   pen.fill();
   pen.strokeStyle = rgba(look.ink, 0.3);
   pen.lineWidth = Math.max(0.7, scale * 0.0045);
   pen.stroke();
+}
+
+function drawPlace(pen: Pen, pose: Pose, empty: number, lit: number): Point {
+  const { look, scale, sin, cos } = pose;
+  stoneAt(pen, pose, STONE);
   if (empty > 0.01) drawCushion(pen, pose, empty);
 
   const lantern = at(pose, 0.345, 0.11, 0.1);
+  if (lit < 0.01) return lantern;
+  pen.globalAlpha = lit;
   const [w, h] = [0.034 * scale, (0.05 * cos + 0.034 * sin) * scale];
   pen.fillStyle = rgba(look.lantern, 0.96);
   pen.beginPath();
@@ -88,6 +105,7 @@ function drawPlace(pen: Pen, pose: Pose, empty: number): Point {
     pen.lineTo(lantern.x + w * 0.7, lantern.y + side * h * 0.92);
   }
   pen.stroke();
+  pen.globalAlpha = 1;
   return lantern;
 }
 
@@ -265,7 +283,7 @@ export class Stone {
     const twin = mirrored > 0.02 ? sized(this.reflected, w, h, 1) : null;
     if (twin) {
       const waterline = h - scale * 0.1;
-      this.place(twin, { ...pose, x: w / 2, y: waterline }, view.sitter, 1);
+      this.place(twin, { ...pose, x: w / 2, y: waterline }, scene, 1);
       const shore = foot.y + 0.34 * scale * sin;
       for (let y = 0; y < waterline; y += SLICE) {
         const z = 0.34 + y / (scale * Math.max(sin, 0.12));
@@ -275,13 +293,14 @@ export class Stone {
       }
       pen.globalAlpha = 1;
     }
-    const lantern = this.place(pen, pose, view.sitter, scene.density);
-    light(pen, lantern, scale * 0.52, look.lantern, (look.theme === 'light' ? 0.2 : 0.4) * (0.82 + 0.18 * scene.breath));
+    const lantern = this.place(pen, pose, scene, scene.density);
+    const glow = (look.theme === 'light' ? 0.2 : 0.4) * (0.82 + 0.18 * scene.breath);
+    light(pen, lantern, scale * 0.52, look.lantern, glow * scene.lantern);
   }
 
   /** Draws the stone, then the sitter as one picture, so a sitter half there never shows their own bones. */
-  private place(pen: Pen, pose: Pose, sitter: number, density: number): Point {
-    const lantern = drawPlace(pen, pose, 1 - sitter);
+  private place(pen: Pen, pose: Pose, { view: { sitter }, lantern: lit }: Scene, density: number): Point {
+    const lantern = drawPlace(pen, pose, 1 - sitter, lit);
     if (sitter > 0.99) {
       drawSitter(pen, pose);
     } else if (sitter > 0.01) {
