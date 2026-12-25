@@ -4,7 +4,7 @@ import type { Frame } from './lake/camera';
 import type { Floating } from './lake/floating';
 import type { Lake, Layer, Scene } from './lake/lake';
 import { restUnderPaper } from './lake/resting';
-import { stripOf, Uncoiled } from './lake/uncoiled';
+import { Uncoiled } from './lake/uncoiled';
 import { type LookWords, momentWords } from './sit-words';
 import type { Song } from './song';
 import type { Theme } from './theme';
@@ -81,6 +81,9 @@ export class LookView implements Layer {
     void lake.over(floating.spotOf(id), glides && !opened ? undefined : 0);
     if (below.length > 0) this.stopResting = restUnderPaper(lake);
     addEventListener('keydown', this.onKey);
+    void document.fonts?.ready.then(() => {
+      this.laidFor = null;
+    });
     this.element.focus({ preventScroll: true });
   }
 
@@ -92,7 +95,7 @@ export class LookView implements Layer {
 
   over({ frame }: Scene): void {
     const opened = this.uncoiled.open === 1;
-    if (opened && this.laidFor !== frame) this.lay(frame);
+    if (this.laidFor !== frame) this.lay(frame);
     this.uncoiled.sung = this.hear.moment;
     this.uncoiled.moment = this.pointed;
     this.hear.say();
@@ -151,10 +154,14 @@ export class LookView implements Layer {
     return range;
   }
 
-  /** Lays the control over the line as it is drawn on this screen. */
+  /** Finds the line room above the words at their longest, and lays the control over it. */
   private lay(frame: Frame): void {
     this.laidFor = frame;
-    const { left, right, heart, breath } = stripOf(frame);
+    const said = this.reading.textContent;
+    this.reading.textContent = this.deps.words.reading;
+    this.uncoiled.room = this.reading.offsetTop || Number.POSITIVE_INFINITY;
+    this.reading.textContent = said;
+    const { left, right, heart, breath } = this.uncoiled.strip(frame);
     const top = heart.top - REACH_PX.above;
     this.range.style.left = `${left}px`;
     this.range.style.width = `${right - left}px`;

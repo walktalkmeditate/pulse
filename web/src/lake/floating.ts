@@ -142,7 +142,7 @@ export class Floating implements Layer {
     this.all().forEach((pad, i) => {
       if (seals > 0.9) pad.leaving = false;
       pad.at = null;
-      if ((seals > 0.01 || pad.leaving) && pad.id !== this.yielded) this.draw(scene, pad, i);
+      if (seals > 0.01 || pad.leaving) this.draw(scene, pad, i);
     });
     this.yielded = null;
   }
@@ -176,6 +176,7 @@ export class Floating implements Layer {
     const near = clamp(1.2 - at.depth / 20, 0.4, 1);
     const tiltHere = slope(view, frame, at.y);
     pad.at = { x: at.x, y: at.y, rx: scale, ry: scale * tiltHere };
+    if (pad.id === this.yielded) return;
     const strength = this.strength(pad, i, view, near);
     if (strength < 0.01) return;
     const ink: Tone = toneOf(this.inkOf(pad.seal.practice, look.theme));

@@ -492,6 +492,7 @@
   flex-direction: column;
   height: 100svh;
   justify-content: flex-end;
+  min-height: 480px;
   padding: 0 24px max(22px, 3.4vh);
   position: relative;
   text-align: center;

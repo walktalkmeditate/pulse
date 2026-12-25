@@ -117,6 +117,17 @@ describe('looking into a sit', () => {
     expect([reading(), range().hidden]).toEqual([expect.stringContaining('Your heart above'), false]);
   });
 
+  it('keeps its line above the words, however little room they leave', () => {
+    // #given
+    look();
+    Object.defineProperty(find('.reading'), 'offsetTop', { value: 240 });
+    // #when
+    pass(3);
+    // #then
+    const bottom = Number.parseFloat(range().style.top) + Number.parseFloat(range().style.height);
+    expect(bottom).toBeLessThanOrEqual(240);
+  });
+
   it('says the moment pointed at, until the pointer goes', () => {
     // #given
     look();

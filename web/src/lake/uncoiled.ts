@@ -19,6 +19,8 @@ const LEAST_BPM_SPAN = 8;
 const DASH = { perWidth: 640, widest: 11, closest: 14, stepsARing: 40 };
 const DOT = { off: 0.02, lift: 900, size: 4.5 };
 const TICK_PX = 17;
+/** What the line of time keeps clear of: the page's header, and the words beneath it. */
+const GAPS = { header: 62, words: 32 };
 const UNSUNG = 0.3;
 const TURN = Math.PI * 2;
 
@@ -32,10 +34,14 @@ export interface Strip {
   breath: number;
 }
 
-export function stripOf({ width, height, wide }: Frame): Strip {
+/** Lays it out on a screen whose words begin `room` pixels down: on a short one it draws together to stay above them. */
+export function stripOf({ width, height, wide }: Frame, room = Number.POSITIVE_INFINITY): Strip {
   const side = wide ? 0.11 * width : 24;
-  const [top, bottom, breath] = wide ? [0.17, 0.44, 0.54] : [0.16, 0.38, 0.46];
-  return { left: side, right: width - side, heart: { top: top * height, bottom: bottom * height }, breath: breath * height };
+  const [above, below, line] = wide ? [0.17, 0.44, 0.54] : [0.16, 0.38, 0.46];
+  const breath = Math.min(line * height, room - GAPS.words);
+  const top = Math.max(GAPS.header, (above / line) * breath);
+  const bottom = top + (breath - top) * ((below - above) / (line - above));
+  return { left: side, right: width - side, heart: { top, bottom }, breath };
 }
 
 interface Moment {
@@ -54,10 +60,10 @@ export function unrolled(
   seal: Seal,
   spot: Spot,
   { view, frame }: { view: View; frame: Frame },
+  strip: Strip,
   open: number,
   duration: number,
 ): (ring: number, t: number, off: number) => Moment {
-  const strip = stripOf(frame);
   return (ring, t, off) => {
     const share = t / duration;
     const k = smooth(open * (1 + IN_TURN) - share * IN_TURN);
@@ -83,6 +89,8 @@ export class Uncoiled implements Layer {
   moment: number | null = null;
   /** Seconds into the sit its song has come, while it plays. */
   sung: number | null = null;
+  /** How far down the screen the words beneath it begin, in pixels. */
+  room = Number.POSITIVE_INFINITY;
   private readonly curve: (HeartPoint | null)[];
   private readonly duration: number;
   private folding = false;
@@ -104,6 +112,10 @@ export class Uncoiled implements Layer {
   heartAt(t: number): HeartPoint | null {
     const step = Math.round((t / this.duration) * CURVE_STEPS);
     return this.curve[Math.min(Math.max(step, 0), CURVE_STEPS)]!;
+  }
+
+  strip(frame: Frame): Strip {
+    return stripOf(frame, this.room);
   }
 
   /** Coils it again, as the camera leaves. */
@@ -149,8 +161,8 @@ export class Uncoiled implements Layer {
   private drawBreath(scene: Scene, spot: Spot, ink: Tone): void {
     const { pen, view, frame } = scene;
     const { seal } = this.sit;
-    const strip = stripOf(frame);
-    const point = unrolled(seal, spot, scene, this.open, this.duration);
+    const strip = this.strip(frame);
+    const point = unrolled(seal, spot, scene, strip, this.open, this.duration);
     const scale = ((frame.focal / view.dist) * spot.size) / BOUNDARY;
     const crowded = (strip.right - strip.left) / Math.max(1, seal.marks.length) < DASH.closest;
     for (const mark of seal.marks) {
@@ -213,7 +225,7 @@ export class Uncoiled implements Layer {
   private drawMoment({ pen, frame, look }: Scene): void {
     const t = this.sung ?? this.moment;
     if (t === null) return;
-    const strip = stripOf(frame);
+    const strip = this.strip(frame);
     const x = this.across(frame)((t / this.duration) * CURVE_STEPS);
     pen.strokeStyle = rgba(look.ink, 0.3);
     pen.lineWidth = 1;
@@ -226,12 +238,12 @@ export class Uncoiled implements Layer {
   }
 
   private across(frame: Frame): (step: number) => number {
-    const { left, right } = stripOf(frame);
+    const { left, right } = this.strip(frame);
     return (step) => left + ((right - left) * step) / CURVE_STEPS;
   }
 
   private height(frame: Frame): (bpm: number) => number {
-    const { top, bottom } = stripOf(frame).heart;
+    const { top, bottom } = this.strip(frame).heart;
     const points = this.curve.filter((point) => point !== null);
     const low = points.reduce((least, point) => Math.min(least, point.low), Number.POSITIVE_INFINITY);
     const high = points.reduce((most, point) => Math.max(most, point.high), Number.NEGATIVE_INFINITY);

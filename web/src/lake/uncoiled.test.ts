@@ -7,7 +7,7 @@ import type { Scene } from './lake';
 import { madeScene } from './made-scene';
 import { type Drawn, recordCanvases } from './recording-canvas';
 import { BOUNDARY, ringRadius } from './seal-geometry';
-import { stripOf, Uncoiled, unrolled } from './uncoiled';
+import { type Strip, stripOf, Uncoiled, unrolled } from './uncoiled';
 
 const SPOT: Spot = { x: 1.95, z: -0.7, size: 0.6 };
 const FRAME = frameOf(1440, 900);
@@ -41,7 +41,7 @@ function uncoiled(of: Opened = sit): { layer: Uncoiled; yielded: () => string | 
 }
 
 describe('where a moment of the sit lies', () => {
-  const at = (open: number, t: number) => unrolled(sit.seal, SPOT, { view: VIEW, frame: FRAME }, open, 600)(Math.floor(t / 300), t, 0);
+  const at = (open: number, t: number) => unrolled(sit.seal, SPOT, { view: VIEW, frame: FRAME }, stripOf(FRAME), open, 600)(Math.floor(t / 300), t, 0);
 
   it('is on the seal’s own ring while it is coiled', () => {
     // #given
@@ -80,6 +80,18 @@ describe('the line of time', () => {
       // #then
       expect([left > 0, right < width, heart.top > 60, heart.bottom < breath, breath < height * 0.6]).toEqual(Array(5).fill(true));
     }
+  });
+
+  it('draws together above the words where a screen is short, in the same proportions', () => {
+    // #given
+    const phone = frameOf(375, 647);
+    const [roomy, tight] = [stripOf(phone), stripOf(phone, 235)];
+    const share = ({ heart, breath }: Strip) => (heart.bottom - heart.top) / (breath - heart.top);
+    // #then
+    expect(tight.breath).toBeLessThan(235 - 18);
+    expect(tight.heart.top).toBeGreaterThan(55);
+    expect(share(tight)).toBeCloseTo(share(roomy), 6);
+    expect(stripOf(phone, 600)).toEqual(roomy);
   });
 
   it('opens once the camera is down, taking the seal over from the lake', () => {

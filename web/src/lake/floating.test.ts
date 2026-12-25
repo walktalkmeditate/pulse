@@ -213,9 +213,11 @@ describe('the seals on the lake', () => {
       // #when
       floating.yielded = 'sit 1';
       const yielded = strengths(floating, over(floating, 'sit 1'));
+      const stillThere = floating.placed().map(({ id }) => id);
       const after = strengths(floating, over(floating, 'sit 1'));
       // #then
       expect([yielded, after]).toEqual([[], [1]]);
+      expect(stillThere).toEqual(['sit 1']);
     });
   });
 });

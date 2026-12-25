@@ -288,12 +288,11 @@ async function render(page: Page): Promise<void> {
     }
   } catch (err) {
     if (drawing !== page.drawings) return;
-    main.append(el('p', { class: 'notice' }, ...prose(message(err))));
-    if (route.page !== 'sit') return;
     document.body.dataset.ground = 'paper';
     app.querySelector('.fading')?.remove();
     page.lake.rest(true);
-    main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
+    main.append(el('p', { class: 'notice' }, ...prose(message(err))));
+    if (route.page === 'sit') main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
   }
 }
 
