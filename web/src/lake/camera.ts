@@ -1,6 +1,7 @@
 /** Straight down, a hair short of it so the horizon stays defined. */
 const OVERHEAD = 89.9;
 const REST_SHARE = 0.12;
+const TURNS_FIRST = 0.35;
 
 /** Where the camera is, and how much of each thing on the water shows, from 0 to 1. */
 export interface View {
@@ -19,6 +20,8 @@ export interface View {
   dawn: number;
   sitter: number;
   minute: number;
+  /** How far the camera has come down to look into one floating seal. */
+  looked: number;
 }
 
 export interface Frame {
@@ -45,6 +48,13 @@ export type Place =
   | 'note'
   | 'minute';
 
+/** A round of water with a seal on it: its middle and its radius. */
+export interface Spot {
+  x: number;
+  z: number;
+  size: number;
+}
+
 /** A scroll position: `at` of the way from one place to the next. */
 export interface ScrollMix {
   from: Place;
@@ -59,7 +69,7 @@ interface Stand extends Omit<View, 'cx' | 'cy'> {
   tall: number;
 }
 
-const REST = { tx: 0, tz: 0, seal: 1, corona: 0, seals: 0, dawn: 0, sitter: 1, minute: 0 };
+const REST = { tx: 0, tz: 0, seal: 1, corona: 0, seals: 0, dawn: 0, sitter: 1, minute: 0, looked: 0 };
 const ABOVE = { ...REST, pitch: OVERHEAD, dist: 3.6, cx: 0.67, cy: 0.5, tall: 0.33, corona: 1 };
 
 const STANDS: Record<Place, Stand> = {
@@ -96,6 +106,27 @@ export function mixViews(from: View, to: View, k: number): View {
   const mixed = { ...from };
   for (const key of Object.keys(from) as (keyof View)[]) mixed[key] = from[key] + (to[key] - from[key]) * k;
   return mixed;
+}
+
+/** The view straight down on a floating seal, with room beneath it for words. */
+export function viewOver({ x, z, size }: Spot, frame: Frame): View {
+  const { width, height, wide, focal } = frame;
+  const radius = wide ? 0.29 * height : Math.min(0.4 * width, 0.27 * height);
+  const over = { pitch: OVERHEAD, dist: (size * focal) / radius, cx: 0.5, cy: wide ? 0.38 : 0.36 };
+  return { ...REST, ...over, tx: x, tz: z, seal: 0, seals: 1, looked: 1 };
+}
+
+/**
+ * Eases between views. On the way down to a seal the camera turns before it
+ * sinks, and on the way up it rises before it turns back, so the far shore
+ * never sweeps past.
+ */
+export function swoop(from: View, to: View, k: number): View {
+  const eased = mixViews(from, to, smooth(k));
+  if (k <= 0 || k >= 1) return eased;
+  const sinks = to.looked - from.looked;
+  const turned = smooth(k * (1 + TURNS_FIRST * Math.abs(sinks)) - (sinks < 0 ? -TURNS_FIRST * sinks : 0));
+  return { ...eased, pitch: from.pitch + (to.pitch - from.pitch) * turned };
 }
 
 /** The view for a scroll position: it rests at each place, then moves on; with reduced motion it steps. */

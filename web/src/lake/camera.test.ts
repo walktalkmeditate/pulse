@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { between, frameOf, mixViews, onWater, type Place, project, viewAt } from './camera';
+import { between, frameOf, mixViews, onWater, type Place, project, smooth, swoop, viewAt, viewOver } from './camera';
 
 const SCREENS = [
   [1440, 900],
@@ -84,5 +84,47 @@ describe('the lake’s camera', () => {
     // #then
     expect(between({ from: 'arrival', to: 'bell', at: 0.4 }, frame, true)).toEqual(viewAt('arrival', frame));
     expect(between({ from: 'arrival', to: 'bell', at: 0.6 }, frame, true)).toEqual(viewAt('bell', frame));
+  });
+
+  it('looks down on a seal wherever it floats, and shows the whole of it on every screen', () => {
+    const spots = [{ x: -1.9, z: 0.55, size: 0.82 }, { x: 1.4, z: -11, size: 0.5 }];
+    for (const [width, height] of SCREENS) {
+      for (const spot of spots) {
+        // #given
+        const frame = frameOf(width, height);
+        const view = viewOver(spot, frame);
+        // #when
+        const middle = project(view, frame, spot.x, 0, spot.z);
+        const right = project(view, frame, spot.x + spot.size, 0, spot.z).x;
+        const top = project(view, frame, spot.x, 0, spot.z - spot.size).y;
+        // #then
+        expect(middle.x).toBeCloseTo(width / 2, 0);
+        expect(right).toBeLessThan(width);
+        expect(top).toBeGreaterThan(0);
+        expect(right - middle.x).toBeGreaterThan(width * 0.1);
+      }
+    }
+  });
+
+  it('turns before it sinks to a seal, and rises from it before it turns back', () => {
+    // #given
+    const frame = frameOf(1440, 900);
+    const [home, seal] = [viewAt('home', frame), viewOver({ x: 1.95, z: -0.7, size: 0.6 }, frame)];
+    const share = (from: number, to: number, now: number) => (now - from) / (to - from);
+    // #when
+    const [down, up] = [swoop(home, seal, 0.5), swoop(seal, home, 0.5)];
+    // #then
+    expect(share(home.pitch, seal.pitch, down.pitch)).toBeGreaterThan(share(home.dist, seal.dist, down.dist) + 0.1);
+    expect(share(seal.pitch, home.pitch, up.pitch)).toBeLessThan(share(seal.dist, home.dist, up.dist) - 0.1);
+    expect([swoop(home, seal, 0), swoop(home, seal, 1)]).toEqual([home, seal]);
+    expect([swoop(seal, home, 0), swoop(seal, home, 1)]).toEqual([seal, home]);
+  });
+
+  it('eases between places that look at no seal as it always has', () => {
+    // #given
+    const frame = frameOf(1440, 900);
+    const [from, to] = [viewAt('home', frame), viewAt('choose', frame)];
+    // #then
+    expect(swoop(from, to, 0.3)).toEqual(mixViews(from, to, smooth(0.3)));
   });
 });

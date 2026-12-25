@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { viewAt } from './camera';
+import { viewAt, viewOver } from './camera';
 import { createLake, type Lake, type Scene } from './lake';
 import { type Drawn, recordCanvases } from './recording-canvas';
 
@@ -290,5 +290,39 @@ describe('the lake', () => {
     lake.destroy();
     // #then
     expect([resting, awake > 0, tick]).toEqual([0, true, null]);
+  });
+
+  it('comes down over a point of water, stays over it as the screen turns, and goes on from there', async () => {
+    // #given
+    const scenes = watching();
+    const spot = { x: 1.95, z: -0.7, size: 0.6 };
+    const there = vi.fn();
+    lake.go('home', 0);
+    pass(0.1);
+    // #when
+    void lake.over(() => spot, 2).then(there);
+    pass(1);
+    const halfway = scenes.at(-1)!.view.looked;
+    pass(1.1);
+    await Promise.resolve();
+    const over = scenes.at(-1)!;
+    // #then
+    expect(halfway).toBeGreaterThan(0.2);
+    expect(halfway).toBeLessThan(0.8);
+    expect(there).toHaveBeenCalled();
+    expect(over.view).toMatchObject(viewOver(spot, over.frame));
+    // #when
+    vi.stubGlobal('innerWidth', 500);
+    pass(0.1);
+    const turned = scenes.at(-1)!;
+    vi.unstubAllGlobals();
+    // #then
+    expect(turned.frame.width).toBe(500);
+    expect(turned.view.dist).toBeCloseTo(viewOver(spot, turned.frame).dist, 6);
+    // #when
+    lake.go('home', 1);
+    pass(1.1);
+    // #then
+    expect(scenes.at(-1)!.view.looked).toBe(0);
   });
 });

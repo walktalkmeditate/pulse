@@ -1,4 +1,4 @@
-import type { Seal } from '../types';
+import type { Seal, SealMark } from '../types';
 import { smooth } from './camera';
 
 // The core's own measures (pulse-core's seal.rs); a test holds these to what it draws.
@@ -46,29 +46,31 @@ function spacing(seal: Seal): number {
   return gaps > 0 ? Math.min(MAX_SPACING, (FIRST_RING - INNERMOST_RING) / gaps) : MAX_SPACING;
 }
 
-function ringOf(seal: Seal, t: number): number {
+export function ringOf(seal: Seal, t: number): number {
   return Math.min(Math.max(Math.floor(t / seal.ringSecs), 0), Math.max(seal.weights.length - 1, 0));
 }
 
-function angleOf(seal: Seal, ring: number, t: number): number {
+export function angleOf(seal: Seal, ring: number, t: number): number {
   return seal.startAngle + ((t - ring * seal.ringSecs) / seal.ringSecs) * TURN;
+}
+
+/** How wide a mark is drawn, in the seal's unit square: heavier on a ring where the heart beat faster, and in step. */
+export function widthOf(seal: Seal, mark: SealMark): number {
+  const widest = Math.min(WIDEST, 0.62 * spacing(seal));
+  return (0.24 + 0.76 * (seal.weights[mark.ring] ?? 0)) * widest * (mark.stroke === 'inStep' ? IN_STEP : 1);
 }
 
 /** What the seal holds `until` seconds into its sit, the breath under way cut short. */
 export function sealUntil(seal: Seal, until: number): SealSoFar {
-  const widest = Math.min(WIDEST, 0.62 * spacing(seal));
   const dashes = seal.marks
     .filter((mark) => mark.start < until)
-    .map((mark) => {
-      const bold = mark.stroke === 'inStep';
-      return {
-        radius: ringRadius(seal, mark.ring),
-        from: angleOf(seal, mark.ring, mark.start),
-        to: angleOf(seal, mark.ring, Math.min(mark.end, until)),
-        width: (0.24 + 0.76 * (seal.weights[mark.ring] ?? 0)) * widest * (bold ? IN_STEP : 1),
-        bold,
-      };
-    });
+    .map((mark) => ({
+      radius: ringRadius(seal, mark.ring),
+      from: angleOf(seal, mark.ring, mark.start),
+      to: angleOf(seal, mark.ring, Math.min(mark.end, until)),
+      width: widthOf(seal, mark),
+      bold: mark.stroke === 'inStep',
+    }));
   const guides = seal.weights.flatMap((_, ring) => {
     const from = ring * seal.ringSecs;
     if (until <= from) return [];

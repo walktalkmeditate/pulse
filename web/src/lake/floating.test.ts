@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { type Drawn, recordCanvases } from './recording-canvas';
 import { exampleSeals } from './examples';
 import { type Afloat, Floating, MOST_AFLOAT, type Placed, sizeOf } from './floating';
-import { frameOf, viewAt } from './camera';
+import { frameOf, viewAt, viewOver } from './camera';
 import type { Scene } from './lake';
 import { LOOKS } from './looks';
 import { Rings } from './rings';
@@ -163,5 +163,73 @@ describe('the seals on the lake', () => {
     expect(sizes[0]).toBeLessThan(sizes[1]!);
     expect(sizes[1]).toBeLessThan(sizes[2]!);
     expect(sizes[2]).toBe(sizes[3]);
+  });
+
+  describe('looked into', () => {
+    const over = (floating: Floating, id: string, looked = 1, dt = 0.1): Scene => {
+      const from = scene('home', dt);
+      return { ...from, view: { ...viewOver(floating.spotOf(id)(from.frame), from.frame), looked } };
+    };
+    /** What each stroke's strength was, newest seal first. */
+    const strengths = (floating: Floating, looking: Scene) => {
+      const seen = new Set<string>();
+      const { pen } = looking;
+      Object.defineProperty(pen, 'strokeStyle', { set: (style: string) => seen.add(style), configurable: true });
+      floating.under(looking);
+      return [...seen].map((style) => Number(style.split(',').at(-1)!.replace(')', '')));
+    };
+
+    it('stay whole while the others fade', () => {
+      // #given
+      const { floating } = floated(sits(4));
+      const [, second] = sits(4);
+      floating.look(second!);
+      // #when
+      const strong = strengths(floating, over(floating, second!.id));
+      // #then
+      expect(strong.filter((strength) => strength > 0)).toEqual([1]);
+    });
+
+    it('are given their own place on the water, on any screen', () => {
+      // #given
+      const { floating } = floated(sits(3));
+      const [wide, narrow] = [frameOf(1440, 900), frameOf(390, 844)].map((frame) => floating.spotOf('sit 1')(frame));
+      const now = floating.at('sit 1', scene('home'))!;
+      // #then
+      expect(Math.abs(narrow!.x)).toBeLessThan(Math.abs(wide!.x));
+      expect(narrow!.z).toBe(wide!.z);
+      expect(Math.hypot(now.x - wide!.x, now.z - wide!.z)).toBeLessThan(0.1);
+    });
+
+    it('come up near the far shore when they are too old to float, and go again', () => {
+      // #given
+      const [old] = sits(1);
+      const { floating } = floated(sits(20).slice(0, 14));
+      // #when
+      floating.look(old!);
+      floating.under(over(floating, old!.id));
+      const here = floating.at(old!.id, scene('home'));
+      floating.set(sits(20).slice(0, 14));
+      floating.under(over(floating, old!.id, 0.5));
+      const leaving = floating.at(old!.id, scene('home'));
+      floating.under(scene('home'));
+      // #then
+      expect(here!.z).toBeLessThan(-9);
+      expect(leaving).not.toBeNull();
+      expect(floating.at(old!.id, scene('home'))).toBeNull();
+      expect(floating.afloat.map(({ id }) => id)).not.toContain(old!.id);
+    });
+
+    it('are left to whoever draws them, one frame at a time', () => {
+      // #given
+      const { floating } = floated(sits(1));
+      floating.look(sits(1)[0]!);
+      // #when
+      floating.yielded = 'sit 1';
+      const yielded = strengths(floating, over(floating, 'sit 1'));
+      const after = strengths(floating, over(floating, 'sit 1'));
+      // #then
+      expect([yielded, after]).toEqual([[], [1]]);
+    });
   });
 });

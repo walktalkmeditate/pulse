@@ -30,7 +30,7 @@ function at(pose: Pose, x: number, y: number, z: number): Point {
   return { x: pose.x + x * scale, y: pose.y - y * scale * cos + z * scale * sin };
 }
 
-function light(pen: Pen, { x, y }: Point, reach: number, tone: Tone, alpha: number): void {
+export function light(pen: Pen, { x, y }: Point, reach: number, tone: Tone, alpha: number): void {
   const glow = pen.createRadialGradient(x, y, 0, x, y, reach);
   glow.addColorStop(0, rgba(tone, alpha));
   glow.addColorStop(0.3, rgba(tone, alpha * 0.34));

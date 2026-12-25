@@ -2,7 +2,7 @@ import { localTime } from '../clock';
 import { type Hemisphere, seasonOf } from '../season';
 import type { Theme } from '../theme';
 import { Budget } from './budget';
-import { between, frameOf, type Frame, mixViews, onWater, type Place, type ScrollMix, smooth, type View, viewAt } from './camera';
+import { between, frameOf, type Frame, onWater, type Place, type ScrollMix, type Spot, swoop, type View, viewAt, viewOver } from './camera';
 import { Falling } from './falling';
 import { sized, Stone } from './figures';
 import { type LakeLook, LOOKS } from './looks';
@@ -16,6 +16,7 @@ const SITTING_WATER_DENSITY = 0.5;
 const SITTING_FRAME_MS = 1000 / 30;
 const LONGEST_STEP = 0.05;
 const RETURN_SECS = 1.4;
+const SINK_SECS = 2.3;
 const STIR_FADE_SECS = 1.3;
 const SEATED_SECS = 0.7;
 const TOUCH_PX = 70;
@@ -60,6 +61,8 @@ export interface Lake {
   readonly element: HTMLElement;
   /** Moves the camera to `place` over `secs`; resolves once it is there, or once it is sent elsewhere. */
   go(place: Place, secs?: number): Promise<void>;
+  /** Comes down over a round of water, wherever `spot` says it is on this screen; resolves as `go` does. */
+  over(spot: (frame: Frame) => Spot, secs?: number): Promise<void>;
   /** Follows the page's scroll between two places. */
   scrolled(mix: ScrollMix): void;
   look(theme: Theme, hemisphere: Hemisphere): void;
@@ -125,6 +128,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   let leaving: Layer[] = [];
   let place: Place = 'arrival';
   let mix: ScrollMix | null = null;
+  let spot: ((frame: Frame) => Spot) | null = null;
   let view = viewAt(place, frame);
   let glide: Glide | null = null;
   let resting = false;
@@ -161,7 +165,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     stale = true;
   }
 
-  const sitting = () => mix === null && (place === 'sit' || place === 'note');
+  const sitting = () => mix === null && spot === null && (place === 'sit' || place === 'note');
 
   /** Fits the canvases to the element and says whether they changed; the old shore stays up until the new one is painted. */
   function size(force = false): boolean {
@@ -192,7 +196,10 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     );
   }
 
-  const goal = () => (mix ? between(mix, frame, reduced) : viewAt(place, frame));
+  const goal = () => {
+    if (mix) return between(mix, frame, reduced);
+    return spot ? viewOver(spot(frame), frame) : viewAt(place, frame);
+  };
 
   function leave(secs: number): Promise<void> {
     glide?.arrived();
@@ -200,6 +207,18 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
       glide = { from: view, gone: 0, secs: reduced ? 0 : secs, arrived };
       if (resting) land();
     });
+  }
+
+  function move(secs: number, aim: () => void): Promise<void> {
+    const wasSitting = sitting();
+    const left = leave(secs);
+    aim();
+    if (sitting() !== wasSitting) {
+      budget.restart();
+      moving = true;
+    }
+    if (resting) view = goal();
+    return left;
   }
 
   function land(): void {
@@ -218,7 +237,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     }
     glide.gone += dt;
     if (glide.gone >= glide.secs) land();
-    else view = mixViews(glide.from, goal(), smooth(glide.gone / glide.secs));
+    else view = swoop(glide.from, goal(), glide.gone / glide.secs);
   }
 
   function tick(ms: number): void {
@@ -287,25 +306,21 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
 
   return {
     element,
-    go(next, secs = RETURN_SECS) {
-      const wasSitting = sitting();
-      const left = leave(secs);
-      mix = null;
-      place = next;
-      if (sitting() !== wasSitting) {
-        budget.restart();
-        moving = true;
-      }
-      if (resting) view = goal();
-      return left;
-    },
+    go: (next, secs = RETURN_SECS) =>
+      move(secs, () => {
+        [mix, spot, place] = [null, null, next];
+      }),
+    over: (next, secs = SINK_SECS) =>
+      move(secs, () => {
+        [mix, spot] = [null, next];
+      }),
     scrolled(next) {
       if (mix === null) {
         void leave(RETURN_SECS);
         budget.restart();
         moving = true;
       }
-      mix = next;
+      [mix, spot] = [next, null];
     },
     look(theme, hemisphere) {
       const season = seasonOf(localTime(today()).slice(0, 10), hemisphere);
