@@ -486,7 +486,7 @@
   outline: none;
 }
 
-.look section {
+.look > section {
   align-items: center;
   display: flex;
   flex-direction: column;
@@ -497,12 +497,12 @@
   text-align: center;
 }
 
-.look:has(.below) section {
+.look:has(.below) > section {
   margin-bottom: 72px;
 }
 
-.look section p,
-.look section h1 {
+.look > section p,
+.look > section h1 {
   margin: 0;
 }
 
