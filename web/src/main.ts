@@ -43,7 +43,7 @@ import {
   assembleJournal,
   braidPicture,
   cloudPicture,
-  exampleSeal,
+  exampleSit,
   hankoPicture,
   inkOf,
   inkScrollPicture,
@@ -232,7 +232,7 @@ function home(page: Page, listing: Listing, cutShort: Unfinished[]): { element: 
   const notes = recoveryNotesFor(page, cutShort);
   if (page.store.kind === 'browser' && listing.sits.length === 0 && listing.problems.length === 0) {
     page.importProblems = [];
-    const welcome = firstVisit(sealPicture(exampleSeal(), page.theme), (files) => void importInto(page, files));
+    const welcome = firstVisit(sealPicture(exampleSit().seal, page.theme), (files) => void importInto(page, files));
     return { element: el('div', { class: 'home' }, notes, problems, welcome), paint: () => {} };
   }
   const row = practiceRow(practices(listing), (practice) => practiceCanvas(page, practice, ROW_SEAL_PX));

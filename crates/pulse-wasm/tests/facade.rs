@@ -4,7 +4,7 @@ use pulse_core::seal::{Seal, SealInput};
 use pulse_core::session::Session;
 use pulse_core::sim::simulated_session;
 use pulse_wasm::{
-    Simulated, Sitting, analysis_version, assemble_journal, braid_picture, example_seal, hanko,
+    Simulated, Sitting, analysis_version, assemble_journal, braid_picture, example_sit, hanko,
     ink_scroll_picture, open, plotter, poincare_picture, practice_ink, practice_portrait,
     practice_seal, practice_weeks, read_journal, read_sit, seal_picture,
 };
@@ -82,14 +82,14 @@ fn summaries_are_checked_against_the_cores_analysis_version() {
 }
 
 #[test]
-fn the_example_seal_is_a_twenty_minute_zazen_that_never_changes() {
-    let seal = example_seal().unwrap();
-    let read: Value = serde_json::from_str(&seal).unwrap();
-    assert_eq!(read["practice"], "zazen");
-    assert_eq!(read["caption"]["minutes"], 20);
-    assert_eq!(read["caption"]["note"], Value::Null);
-    assert_eq!(seal, example_seal().unwrap());
-    assert!(seal_picture(&seal, "light").unwrap().starts_with("<svg"));
+fn the_example_sit_is_a_twenty_minute_zazen_that_never_changes() {
+    let first = example_sit().unwrap();
+    let opened: Value = serde_json::from_str(&first).unwrap();
+    assert_eq!(opened["seal"]["caption"]["minutes"], 20);
+    assert_eq!(opened["seal"]["caption"]["practice"], "zazen");
+    assert_eq!(opened["summary"]["startedAt"], START);
+    assert!(opened["reading"]["beats"].as_array().unwrap().len() > 1000);
+    assert_eq!(first, example_sit().unwrap());
 }
 
 #[test]

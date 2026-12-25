@@ -2,7 +2,7 @@ import init, {
   analysisVersion as coreAnalysisVersion,
   assembleJournal as coreAssembleJournal,
   braidSvg,
-  exampleSeal as coreExampleSeal,
+  exampleSit as coreExampleSit,
   hankoSvg,
   inkScrollSvg,
   LiveSit,
@@ -56,8 +56,8 @@ export function analysisVersion(): number {
   return coreAnalysisVersion();
 }
 
-export function exampleSeal(): Seal {
-  return JSON.parse(coreExampleSeal());
+export function exampleSit(): Opened {
+  return JSON.parse(coreExampleSit());
 }
 
 export function sealPicture(seal: Seal, theme: Theme): string {

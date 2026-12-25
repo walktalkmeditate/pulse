@@ -26,6 +26,8 @@ export interface Seal {
   caption: Caption;
   ringSecs: number;
   startAngle: number;
+  /** How heavy each ring is drawn, from 0 to 1. */
+  weights: number[];
   marks: SealMark[];
   settling: number | null;
   movements: number[];

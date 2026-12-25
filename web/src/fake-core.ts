@@ -40,6 +40,7 @@ export class FakeCore implements Core {
         caption: { minutes: 10, practice, startedAt, note: null },
         ringSecs: 300,
         startAngle: 0,
+        weights: [],
         marks: [],
         settling: null,
         movements: [],

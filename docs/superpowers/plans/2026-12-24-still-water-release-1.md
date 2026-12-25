@@ -12,7 +12,7 @@
 
 **Reference:** `docs/superpowers/specs/2026-12-24-still-water/` is working code for every drawing in this plan. "Port" means: move that function to TypeScript with the signature given here, keep its numbers, and split it as the task says. The mockup's globals, mock controls and release 2 features (song, look, walker, heron) are not ported.
 
-**Status:** Waiting for the author's review
+**Status:** Approved 2026-12-24; in progress
 
 ## Global Constraints
 

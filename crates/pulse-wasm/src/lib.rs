@@ -60,9 +60,9 @@ pub fn analysis_version() -> u32 {
     ANALYSIS_VERSION
 }
 
-#[wasm_bindgen(js_name = exampleSeal)]
-pub fn example_seal_json() -> Result<String, JsError> {
-    example_seal().map_err(|err| JsError::new(&err))
+#[wasm_bindgen(js_name = exampleSit)]
+pub fn example_sit_json() -> Result<String, JsError> {
+    example_sit().map_err(|err| JsError::new(&err))
 }
 
 #[wasm_bindgen(js_name = sealSvg)]
@@ -132,11 +132,14 @@ pub fn practice_ink_css(practice: &str, theme: &str) -> Result<String, JsError> 
 }
 
 pub fn open(session_json: &str) -> Result<String, String> {
-    let session = Session::from_json(session_json.as_bytes()).map_err(|err| err.to_string())?;
-    let analysis = analyze(&session);
-    let seal = Seal::build(&SealInput::from_analysis(&session, &analysis));
-    let reading = Reading::from_analysis(&session, &analysis, &seal);
-    let summary = Summary::new(&session, analysis.measures, session_duration(&session));
+    opened(&Session::from_json(session_json.as_bytes()).map_err(|err| err.to_string())?)
+}
+
+fn opened(session: &Session) -> Result<String, String> {
+    let analysis = analyze(session);
+    let seal = Seal::build(&SealInput::from_analysis(session, &analysis));
+    let reading = Reading::from_analysis(session, &analysis, &seal);
+    let summary = Summary::new(session, analysis.measures, session_duration(session));
     let opened = Opened {
         rows: rows(&summary),
         legend: seal.legend(),
@@ -158,19 +161,15 @@ pub fn read_sit(session: &[u8]) -> Result<String, String> {
     })
 }
 
-/// The seal of one simulated sit that never changes, for a first visit.
-pub fn example_seal() -> Result<String, String> {
-    let session = simulated_session(
+/// One simulated sit that never changes, opened as any other, for a first visit.
+pub fn example_sit() -> Result<String, String> {
+    opened(&simulated_session(
         EXAMPLE_SEED,
         EXAMPLE_SECS,
         EXAMPLE_START,
         EXAMPLE_START,
         "zazen",
-    );
-    to_json(&Seal::build(&SealInput::from_analysis(
-        &session,
-        &analyze(&session),
-    )))
+    ))
 }
 
 pub fn seal_picture(seal_json: &str, theme: &str) -> Result<String, String> {

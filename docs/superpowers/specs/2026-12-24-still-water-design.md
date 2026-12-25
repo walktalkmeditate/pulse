@@ -1,7 +1,7 @@
 # Still Water: the website becomes the place you sit
 
 **Date:** 2026-12-24
-**Status:** Direction and mockup approved in conversation; this document and the first plan wait for one review
+**Status:** Approved 2026-12-24
 **Mockup:** [`2026-12-24-still-water/still-water.html`](2026-12-24-still-water/still-water.html), opened in a browser. "Mockup controls" at the bottom right reaches every state. Where this document and the mockup disagree, this document wins.
 **Parent specs:** stage 4a (the first visit, the wall, the seal key) and 4b (recording in the browser). Their storage, recovery, transfer and strap behavior stands; this replaces how the pages look and how a sit begins and ends on screen.
 
