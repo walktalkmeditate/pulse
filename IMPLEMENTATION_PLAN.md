@@ -120,7 +120,7 @@ Also for 0.1.1: the live scene no longer flickers in kitty terminals (branch `te
 **Tests**: `web/src/score`, `song`, `heart-curve`, `look` and `came-from` tests, and `web/src/lake/uncoiled`, `walk` and `heron` tests.
 **Spec**: `docs/superpowers/specs/2026-12-24-still-water-design.md` (release 2)
 **Plan**: `docs/superpowers/plans/2026-12-24-still-water-release-2.md`
-**Status**: Merged 2026-12-25; not yet tagged. The sibling sites don't link here yet, so nobody walks in until they do.
+**Status**: Merged 2026-12-25; not yet tagged. The landing page and the podcast link here from their footers, which is what lets the pilgrim walk in.
 
 ## Stage 5b: Scenes
 **Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits.
