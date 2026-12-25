@@ -31,7 +31,7 @@ export interface SitLake {
   /** Shows a moment of the sit; null lets its seal fade into the water. */
   show(picture: SitPicture | null): void;
   beat(): void;
-  /** The sit just kept under this name joins the others on the water. */
+  /** The sit just kept under this name joins the others on the water, its seal leaving the stone. */
   join(file: string): void;
 }
 
@@ -153,8 +153,8 @@ export async function runSit(strap: Strap, choices: SitChoices, deps: FlowDeps):
         await sit.journalKept();
         await deps.journals.remove(id);
         release();
-        lake.show(null);
         if (kept) lake.join(kept);
+        else lake.show(null);
         deps.goTo('#/');
       } catch (err) {
         deps.saveSession(session, read.name);

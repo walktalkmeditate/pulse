@@ -27,7 +27,7 @@ const PLACES_TO_SIT: [string, string][] = [
 ];
 
 export interface FirstVisitDeps {
-  lake: Pick<Lake, 'scrolled' | 'show' | 'beat' | 'ring' | 'stir' | 'breathe'>;
+  lake: Pick<Lake, 'scrolled' | 'show' | 'seat' | 'beat' | 'ring' | 'stir' | 'breathe'>;
   inkOf(practice: string, theme: Theme): string;
   bell(): void;
   reduced: boolean;
@@ -74,6 +74,7 @@ export class FirstVisit {
 
   enter(): void {
     this.telling.resume();
+    this.deps.lake.seat(true);
     this.deps.lake.show(this.telling, this.floating, this.moon, {
       over: (scene) => {
         const { near, minutes } = this.telling;

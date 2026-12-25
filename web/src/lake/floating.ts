@@ -1,26 +1,30 @@
+import type { Theme } from '../theme';
 import type { Seal } from '../types';
 import { clamp, type Frame, tilt, type View } from './camera';
 import type { Layer, Scene } from './lake';
 import { rgba, type Tone, toneOf } from './looks';
 import { type Arc, BOUNDARY, SETTLING_REACH, sealUntil } from './seal-geometry';
+import { REVEALED } from './sit-on-water';
 
-/** Where seals float around the stone, the newest sit's first. */
+/** Where seals float around the stone, the newest sit's first: placed so that none covers another, and all of them show. */
 const SPOTS: [number, number][] = [
   [-1.9, 0.55],
   [1.95, -0.7],
-  [-1.45, -1.9],
-  [1.3, -2.7],
-  [3.6, -2.2],
-  [-3.7, -1.3],
+  [-1.37, -1.96],
+  [1.14, -2.79],
+  [3.14, -2.53],
+  [-3.24, -1.53],
   [-0.3, -3.9],
   [-2.9, -4.2],
-  [2.7, -5.1],
-  [5.2, -5.0],
-  [0.7, -7.0],
+  [2.4, -5.32],
+  [4.3, -4.92],
+  [0.7, -7],
   [-4.9, -6.8],
   [3.6, -8.4],
   [-1.8, -8.8],
 ];
+/** A narrow screen draws them closer together. */
+const NARROW = 0.7;
 export const MOST_AFLOAT = SPOTS.length;
 const LEAST_SIZE = 0.5;
 const GROWS_BY = 0.32;
@@ -37,6 +41,14 @@ export interface Afloat {
   seal: Seal;
 }
 
+/** Where a floating seal shows on the screen: an ellipse around `x`, `y`. */
+export interface Placed extends Afloat {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+}
+
 /** Lines of one width on a seal whose outer ring has a radius of one, each as x, z, x, z… */
 interface Lines {
   width: number;
@@ -50,28 +62,47 @@ interface Pad extends Afloat {
   size: number;
   full: number;
   sway: number;
+  /** It has just left the stone, and shows whole before the others come into view. */
+  leaving: boolean;
+  at: { x: number; y: number; rx: number; ry: number } | null;
 }
 
 /** Past sits, floating around the stone: new ones close by, older ones toward the far shore. */
 export class Floating implements Layer {
   private pads: Pad[] = [];
 
-  constructor(private readonly inkOf: (practice: string, theme: 'light' | 'dark') => string) {}
+  constructor(private readonly inkOf: (practice: string, theme: Theme) => string) {}
 
   get afloat(): Afloat[] {
     return this.pads;
   }
 
-  /** Floats the newest of `seals`, which are given newest first; one already afloat drifts to its place. */
-  set(seals: Afloat[]): void {
+  /**
+   * Floats the newest of `seals`, which are given newest first; one already
+   * afloat drifts to its place. The one just kept, `joining`, leaves the stone
+   * for the nearest place, and the others each move out by one.
+   */
+  set(seals: Afloat[], joining: string | null = null): void {
     const here = new Map(this.pads.map((pad) => [pad.id, pad]));
-    this.pads = seals.slice(0, MOST_AFLOAT).map((sit, i) => here.get(sit.id) ?? launch(sit, i));
+    const joins = seals[0]?.id === joining;
+    this.pads = seals.slice(0, MOST_AFLOAT).map((sit, i) => {
+      if (joins && i === 0) return { ...launch(sit, 0), x: 0, z: 0, size: REVEALED, leaving: true };
+      return here.get(sit.id) ?? launch(sit, joins ? i - 1 : i);
+    });
+  }
+
+  /** The seals on the screen in the last frame, newest first. */
+  placed(): Placed[] {
+    return this.pads.flatMap(({ id, seal, at }) => (at ? [{ id, seal, ...at }] : []));
   }
 
   under(scene: Scene): void {
     this.drift(scene.reduced ? Number.POSITIVE_INFINITY : scene.dt);
-    if (scene.view.seals < 0.01) return;
-    this.pads.forEach((pad, i) => this.draw(scene, pad, i));
+    this.pads.forEach((pad, i) => {
+      if (scene.view.seals > 0.9) pad.leaving = false;
+      pad.at = null;
+      if (scene.view.seals > 0.01 || pad.leaving) this.draw(scene, pad, i);
+    });
   }
 
   private drift(dt: number): void {
@@ -87,18 +118,20 @@ export class Floating implements Layer {
   private draw(scene: Scene, pad: Pad, i: number): void {
     const { pen, view, frame, now, look } = scene;
     const water = flat(view, frame);
-    const x = pad.x + Math.sin(now * 0.13 + pad.sway) * SWAY;
+    const x = pad.x * (frame.wide ? 1 : NARROW) + Math.sin(now * 0.13 + pad.sway) * SWAY;
     const z = pad.z + Math.cos(now * 0.11 + pad.sway) * SWAY;
     const at = water(x, z);
     if (at.depth < 0.5) return;
     const scale = (frame.focal / at.depth) * pad.size;
     if (at.x + scale < 0 || at.x - scale > frame.width || at.y - scale > frame.height) return;
     const near = clamp(1.2 - at.depth / 20, 0.4, 1);
-    const strength = clamp(view.seals * 1.6 - i * 0.05, 0, 1) * near;
+    const tiltHere = slope(view, frame, at.y);
+    pad.at = { x: at.x, y: at.y, rx: scale, ry: scale * tiltHere };
+    const strength = pad.leaving ? 1 : clamp(view.seals * 1.6 - i * 0.05, 0, 1) * near;
     const ink: Tone = toneOf(this.inkOf(pad.seal.practice, look.theme));
     pen.lineCap = 'round';
     pen.strokeStyle = rgba(ink, strength);
-    const thinning = 0.3 + 0.7 * slope(view, frame, at.y);
+    const thinning = 0.3 + 0.7 * tiltHere;
     for (const { width, paths } of pad.lines) {
       pen.lineWidth = Math.max(0.7, width * scale * thinning);
       pen.beginPath();
@@ -117,7 +150,7 @@ export class Floating implements Layer {
 function launch(sit: Afloat, i: number): Pad {
   const [x, z] = SPOTS[i]!;
   const full = sizeOf(sit.seal.caption.minutes);
-  return { ...sit, lines: linesOf(sit.seal), x, z, size: full, full, sway: i * 1.7 };
+  return { ...sit, lines: linesOf(sit.seal), x, z, size: full, full, sway: i * 1.7, leaving: false, at: null };
 }
 
 /** A floating seal's radius: larger for a longer sit, up to forty-five minutes. */

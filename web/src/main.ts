@@ -6,7 +6,7 @@ import '@fontsource/lato/700.css';
 import './style.css';
 import './lake.css';
 
-import { beginLink, beginPage } from './begin';
+import { beginPage } from './begin';
 import { type AudioLike, Bell } from './bell';
 import { bluetoothOf, bluetoothState, connectStrap } from './bluetooth';
 import { BrowserStore } from './browser-store';
@@ -15,9 +15,11 @@ import { browserClock } from './clock';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { FirstVisit } from './first-visit';
+import { HomeView } from './home';
 import { UpgradeBlocked } from './idb';
 import { Journals } from './journal';
 import { createLake, type Lake } from './lake/lake';
+import { Floating } from './lake/floating';
 import { SitOnWater } from './lake/sit-on-water';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
@@ -76,6 +78,8 @@ interface LakeView {
   element: HTMLElement;
   /** Whether it rings the page's bell, so the header offers one. */
   rings?: boolean;
+  /** Whether it holds pictures in the theme's colors, so a new theme needs it built again. */
+  themed?: boolean;
   enter(): void;
   leave(): void;
 }
@@ -84,6 +88,9 @@ interface Page {
   store: SessionStore;
   lake: Lake;
   sitOnWater: SitOnWater;
+  floating: Floating;
+  /** The sit just kept, until the lake has welcomed it. */
+  joined: string | null;
   view: LakeView | null;
   story: FirstVisit | null;
   /** The bowl the lake's own pages ring, once someone has turned it on. */
@@ -91,8 +98,8 @@ interface Page {
   bellOn: boolean;
   theme: Theme;
   hemisphere: Hemisphere;
-  kept: KeptWall;
-  showing: { element: HTMLElement; look: string } | null;
+  kept: KeptWall<LakeView>;
+  showing: { view: LakeView; look: string } | null;
   sit: OpenedSit | null;
   practiceSeals: Map<string, HTMLCanvasElement>;
   /** Files the last import couldn't read, shown once on the home page. */
@@ -153,6 +160,8 @@ async function boot(): Promise<void> {
     store,
     lake,
     sitOnWater: new SitOnWater(inkOf),
+    floating: new Floating(inkOf),
+    joined: null,
     view: null,
     story: null,
     bell: new Bell(audioContext, 'bowl'),
@@ -194,7 +203,7 @@ async function render(page: Page): Promise<void> {
   page.view?.leave();
   page.view = null;
   if (page.showing) {
-    page.kept.keep(page.showing.element, page.showing.look, scrollY);
+    page.kept.keep(page.showing.view, page.showing.look, scrollY);
     page.showing = null;
   }
   document.documentElement.dataset.theme = page.theme;
@@ -202,13 +211,16 @@ async function render(page: Page): Promise<void> {
   const [before, wasOnLake, scrolled] = [app.querySelector('main'), document.body.dataset.ground === 'lake', scrollY];
   const main = el('main', {});
   const route = parseRoute(location.hash);
-  const onLake = route.page === 'begin' || route.page === 'minute' || (route.page === 'wall' && page.store.kind === 'browser');
+  const onLake = route.page === 'begin' || route.page === 'minute' || route.page === 'wall';
   document.body.dataset.ground = onLake ? 'lake' : 'paper';
   page.lake.look(page.theme, page.hemisphere);
   page.lake.rest(!onLake);
   const wholeScreen = route.page === 'begin' || route.page === 'minute';
   app.replaceChildren(header(page), main, ...(wholeScreen ? [] : [footer(page)]));
-  if (before && wasOnLake && onLake) fadeOut(app, before, scrolled);
+  const again = app.dataset.showing === location.hash;
+  app.dataset.showing = location.hash;
+  if (again) main.className = 'again';
+  else if (before && wasOnLake && onLake) fadeOut(app, before, scrolled);
   try {
     if (route.page === 'begin' && page.browser) {
       page.sit = null;
@@ -227,15 +239,11 @@ async function render(page: Page): Promise<void> {
         mount(page, main, story(page, cutShort));
         return;
       }
-      if (onLake) {
-        page.lake.show();
-        void page.lake.go('home');
-      }
       const built =
         listing && (route.page === 'practice' ? practiceView(page, listing, route.name) : home(page, listing, cutShort));
-      const shown = kept?.element ?? built!.element;
-      main.append(shown);
-      page.showing = { element: shown, look };
+      const view = kept?.page ?? built!.view;
+      mount(page, main, view);
+      page.showing = { view, look };
       scrollTo(0, kept?.scrollY ?? 0);
       if (built) setTimeout(() => void built.paint(), 0);
     } else {
@@ -304,8 +312,8 @@ function mount(page: Page, main: HTMLElement, view: LakeView): void {
 
 function changeTheme(page: Page, theme: Theme): void {
   page.theme = theme;
-  if (page.view || page.sitting) dress(page);
-  else void render(page);
+  if (page.sitting || (page.view && !page.view.themed)) dress(page);
+  else void redraw(page);
 }
 
 /** Gives what is up the page's theme without building it again, so a story or a minute goes on where it was. */
@@ -354,26 +362,31 @@ function ringPageBell(page: Page): void {
   if (page.bellOn) page.bell.ring();
 }
 
-function home(page: Page, listing: Listing, cutShort: Unfinished[]): { element: HTMLElement; paint: () => void } {
-  const problems = couldntImport(page.importProblems);
-  const notes = recoveryNotesFor(page, cutShort);
+function home(page: Page, listing: Listing, cutShort: Unfinished[]): { view: LakeView; paint: () => void } {
   const row = practiceRow(practices(listing), (practice) => practiceCanvas(page, practice, ROW_SEAL_PX));
   const wall = wallPage(listing, {
     theme: page.theme,
     hemisphere: page.hemisphere,
     draw: (sit, theme) => sealPicture(sit.seal, theme),
   });
-  page.importProblems = [];
   const controls = transferControls(
     () => void exportAll(page.store, saveFile, progress),
     (files) => void importInto(page, files),
   );
-  const note = keepNoteFor(page, listing);
-  const begin = page.browser ? el('p', { class: 'begin-way' }, beginLink()) : null;
-  return {
-    element: el('div', { class: 'home' }, begin, notes, problems, note, row.element, wall, controls),
-    paint: row.paint,
-  };
+  const view = new HomeView(listing, {
+    lake: page.lake,
+    floating: page.floating,
+    beneath: [page.sitOnWater],
+    handOver: () => page.sitOnWater.handOver(),
+    canBegin: page.browser !== null,
+    joined: page.joined,
+    today: new Date(),
+    notes: [recoveryNotesFor(page, cutShort), couldntImport(page.importProblems), keepNoteFor(page, listing)],
+    below: [row.element, wall, controls],
+  });
+  page.joined = null;
+  page.importProblems = [];
+  return { view, paint: row.paint };
 }
 
 function recoveryNotesFor(page: Page, cutShort: Unfinished[]): HTMLElement | null {
@@ -398,18 +411,22 @@ async function recover(page: Page, found: Extract<Unfinished, { text: string }>)
   } catch (err) {
     toast(message(err));
   }
-  redraw(page);
+  void redraw(page);
 }
 
 async function discard(page: Page, id: string): Promise<void> {
   await page.browser?.journals.remove(id);
-  redraw(page);
+  void redraw(page);
 }
 
-function redraw(page: Page): void {
+/** Builds what is up again, with the scroll and the header's focus where they were. */
+async function redraw(page: Page): Promise<void> {
+  const [scrolled, held] = [scrollY, document.activeElement?.closest('.top, footer') && document.activeElement?.className];
   page.kept.forget();
   page.showing = null;
-  void render(page);
+  await render(page);
+  scrollTo(0, scrolled);
+  if (held) document.querySelector<HTMLElement>(`#app .${held}`)?.focus({ preventScroll: true });
 }
 
 /**
@@ -444,8 +461,11 @@ function choosing(page: Page, browser: Browser): LakeView {
   return {
     element,
     enter: () => {
-      page.lake.show();
+      page.lake.show(page.sitOnWater);
       void page.lake.go('choose');
+      void page.store.list().then(({ sits }) => {
+        if (page.view?.element === element) page.lake.seat(sits.length === 0);
+      });
       addEventListener('keydown', escape);
       element.focus({ preventScroll: true });
     },
@@ -514,7 +534,7 @@ function flowDeps(page: Page, browser: Browser, app: HTMLElement): FlowDeps {
         page.lake.seat(true);
         page.lake.beat();
       },
-      join: () => {},
+      join: (file) => (page.joined = file),
     },
     readSession: (session) => readSit(new TextEncoder().encode(session)),
     savePng: (seal) =>
@@ -574,7 +594,7 @@ async function importInto(page: Page, files: File[], folders: string[] = []): Pr
   else location.hash = '#/';
 }
 
-function practiceView(page: Page, listing: Listing, name: string): { element: HTMLElement; paint: () => void } {
+function practiceView(page: Page, listing: Listing, name: string): { view: LakeView; paint: () => void } {
   const view = practicePage(
     practices(listing),
     name,
@@ -587,7 +607,8 @@ function practiceView(page: Page, listing: Listing, name: string): { element: HT
       chartWidth: chartWidth(),
     },
   );
-  return { element: el('div', {}, el('a', { class: 'back', href: '#/' }, '← all sits'), view.element), paint: view.paint };
+  const element = el('div', {}, el('a', { class: 'back', href: '#/' }, '← all sits'), view.element);
+  return { view: { element, themed: true, enter: () => {}, leave: () => {} }, paint: view.paint };
 }
 
 /** The width the page's charts are drawn at: the page's own, so their text stays readable on a phone. */
@@ -715,7 +736,7 @@ function footer(page: Page): HTMLElement {
     changeHemisphere: () => {
       page.hemisphere = page.hemisphere === 'north' ? 'south' : 'north';
       document.cookie = prefCookie(HEMISPHERE_KEY, page.hemisphere);
-      void render(page);
+      void redraw(page);
     },
   });
 }

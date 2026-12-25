@@ -1,5 +1,6 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { byMonth, KeptWall, lengthText, tileDate } from './wall';
+import { byMonth, KeptWall, lengthText, tileDate, wallPage } from './wall';
 import type { Listed } from './types';
 
 function sit(file: string, startedAt: string): Listed {
@@ -33,24 +34,37 @@ describe('the seal wall', () => {
   });
 });
 
+describe('a tile', () => {
+  it('has the moon of its day beside the date', () => {
+    // #given
+    const sits = [sit('full', '2026-12-24T06:40:00+09:00'), sit('new', '2026-12-09T06:40:00+09:00')];
+    const page = wallPage({ sits, problems: [] }, { theme: 'dark', hemisphere: 'north', draw: () => '<svg></svg>' });
+    // #when
+    const moons = [...page.querySelectorAll('.tile-date .tile-moon')].map((moon) => moon.getAttribute('data-phase'));
+    // #then
+    expect(moons).toEqual(['full moon', 'new moon']);
+    expect(page.querySelector('.tile-date')?.textContent).toBe('Thu 24 · 6:40 am');
+  });
+});
+
 describe('the kept wall', () => {
-  const wall = { id: 'wall' } as unknown as HTMLElement;
+  const wall = { id: 'wall' };
 
   it('comes back as it was, at the place you left it', () => {
-    const kept = new KeptWall();
+    const kept = new KeptWall<typeof wall>();
     kept.keep(wall, 'dark|north', 6000);
-    expect(kept.take('dark|north')).toEqual({ element: wall, scrollY: 6000 });
+    expect(kept.take('dark|north')).toEqual({ page: wall, scrollY: 6000 });
     expect(kept.take('dark|north')).toBeNull();
   });
 
   it('is built again when the look changed', () => {
-    const kept = new KeptWall();
+    const kept = new KeptWall<typeof wall>();
     kept.keep(wall, 'dark|north', 6000);
     expect(kept.take('light|north')).toBeNull();
   });
 
   it('is built again after the sits changed', () => {
-    const kept = new KeptWall();
+    const kept = new KeptWall<typeof wall>();
     kept.keep(wall, 'dark|north', 6000);
     kept.forget();
     expect(kept.take('dark|north')).toBeNull();

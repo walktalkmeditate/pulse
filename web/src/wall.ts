@@ -1,4 +1,5 @@
 import { el, picture } from './dom';
+import { moonPath, moonPhase, phaseName } from './lake/moon';
 import { sitHref } from './routes';
 import { type Hemisphere, seasonTint } from './season';
 import type { Theme } from './theme';
@@ -63,9 +64,6 @@ export interface WallLook {
 
 export function wallPage(listing: Listing, look: WallLook): HTMLElement {
   const page = el('section', { class: 'wall-page' });
-  if (listing.sits.length === 0) {
-    page.append(el('p', { class: 'empty' }, 'No sits yet. Record one with ', el('code', {}, 'pulse sit'), '.'));
-  }
   for (const group of byMonth(listing.sits)) {
     page.append(el('h2', { class: 'month' }, group.label));
     const grid = el('div', { class: 'wall' });
@@ -86,11 +84,22 @@ function tile(sit: Listed, look: WallLook): HTMLElement {
     'a',
     { class: 'tile', href: sitHref(sit.file), 'aria-label': `${tileDate(sit.summary.startedAt)}, ${about}` },
     picture(look.draw(sit, look.theme), 'tile-seal'),
-    el('span', { class: 'tile-date' }, tileDate(sit.summary.startedAt)),
+    el('span', { class: 'tile-date' }, moonOf(sit.summary.startedAt), tileDate(sit.summary.startedAt)),
     el('span', { class: 'tile-about', 'aria-hidden': 'true' }, about),
   );
   link.style.background = seasonTint(sit.summary.startedAt.slice(0, 10), look.hemisphere, look.theme);
   return link;
+}
+
+/** The moon of a sit's day, small enough to stand beside the date. */
+function moonOf(startedAt: string): HTMLElement {
+  const phase = moonPhase(new Date(startedAt));
+  const moon = picture(
+    `<svg viewBox="0 0 12 12" aria-hidden="true"><circle cx="6" cy="6" r="5"/><path d="${moonPath(phase, 6, 6, 5)}"/></svg>`,
+    'tile-moon',
+  );
+  moon.dataset.phase = phaseName(phase);
+  return moon;
 }
 
 /**
@@ -98,17 +107,17 @@ function tile(sit: Listed, look: WallLook): HTMLElement {
  * instant and lands where you left it. A page built for another look, or
  * before the sits changed, is never handed back.
  */
-export class KeptWall {
-  private kept: { element: HTMLElement; look: string; scrollY: number } | null = null;
+export class KeptWall<T> {
+  private kept: { page: T; look: string; scrollY: number } | null = null;
 
-  keep(element: HTMLElement, look: string, scrollY: number): void {
-    this.kept = { element, look, scrollY };
+  keep(page: T, look: string, scrollY: number): void {
+    this.kept = { page, look, scrollY };
   }
 
-  take(look: string): { element: HTMLElement; scrollY: number } | null {
+  take(look: string): { page: T; scrollY: number } | null {
     const kept = this.kept;
     this.kept = null;
-    return kept && kept.look === look ? { element: kept.element, scrollY: kept.scrollY } : null;
+    return kept && kept.look === look ? { page: kept.page, scrollY: kept.scrollY } : null;
   }
 
   forget(): void {

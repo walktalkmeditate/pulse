@@ -92,6 +92,19 @@ describe('a sit on the water', () => {
     expect(strokes).toHaveLength(drawn);
   });
 
+  it('gives way at once to the seal that floats in its place', () => {
+    // #given
+    const water = new SitOnWater(() => '#c8a87a');
+    water.show(PICTURE);
+    pass(water, 0.1);
+    const drawn = strokes.length;
+    // #when
+    water.handOver();
+    pass(water, 0.1);
+    // #then
+    expect(strokes).toHaveLength(drawn);
+  });
+
   it('takes at least a third of a second to go dark, then shows only the dot', () => {
     // #given
     const water = new SitOnWater(() => '#c8a87a');

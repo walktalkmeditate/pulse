@@ -95,6 +95,7 @@ describe('the minute’s page', () => {
         show: (...shown) => {
           layers = shown;
         },
+        seat: () => {},
         ring: (_x, _z, kind) => void did.push(kind),
         breathe: () => {},
       },

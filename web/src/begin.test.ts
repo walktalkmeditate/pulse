@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { beginLink, beginPage } from './begin';
+import { beginPage } from './begin';
 import { DEFAULT_CHOICES, type SitChoices } from './choices';
 
 const LAST: SitChoices = { practice: 'zazen', minutes: 20, scene: 'corona', bell: 'bowl', practices: [] };
@@ -232,12 +232,5 @@ describe('the ways into a sit', () => {
     click('Try again');
     // #then
     expect([text('[role="alert"]'), started]).toEqual([problem, [['connect', LAST]]]);
-  });
-
-  it('are reached by a link to the begin page', () => {
-    // #given
-    const link = beginLink();
-    // #then
-    expect([link.tagName, link.getAttribute('href'), link.textContent]).toEqual(['A', '#/begin', 'Begin a sit']);
   });
 });

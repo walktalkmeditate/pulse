@@ -58,7 +58,7 @@ export function hourAngle(date: Date): number {
 }
 
 export interface MinuteDeps {
-  lake: Pick<Lake, 'go' | 'show' | 'ring' | 'breathe'>;
+  lake: Pick<Lake, 'go' | 'show' | 'seat' | 'ring' | 'breathe'>;
   ink(theme: Theme): string;
   bell(): void;
   /** Whether there is likely a keyboard, to say that its space bar works. */
@@ -103,6 +103,7 @@ export class MinutePage implements Layer {
 
   enter(): void {
     this.deps.lake.show(this);
+    this.deps.lake.seat(true);
     void this.deps.lake.go('minute');
     for (const event of ['pointerup', 'pointercancel', 'blur']) addEventListener(event, this.release);
     addEventListener('keydown', this.keyDown);

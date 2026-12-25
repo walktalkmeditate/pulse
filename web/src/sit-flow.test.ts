@@ -125,7 +125,7 @@ describe('a sit from strap to keeping', () => {
     expect([whileSitting.has(sitLock('flow-sit')), held.now.size]).toEqual([true, 0]);
     expect(kept?.seal.caption.note).toBe('rain');
     expect([went, screen, await journals.ids()]).toEqual([['#/'], ['hold', 'release'], []]);
-    expect(lake.joined).toEqual([kept?.file]);
+    expect([lake.joined, lake.shown]).toEqual([[kept?.file], true]);
   });
 
   it('goes down to the stone at Begin and rises for the note, and never waits for the lake to arrive', async () => {

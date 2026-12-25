@@ -42,6 +42,11 @@ export class SitOnWater implements Layer {
     if (picture) [this.picture, this.strength] = [picture, 1];
   }
 
+  /** Gives way at once to the seal now floating where this one was. */
+  handOver(): void {
+    [this.picture, this.strength] = [null, 0];
+  }
+
   covers(): boolean {
     return this.dark === 1;
   }

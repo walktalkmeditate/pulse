@@ -168,6 +168,28 @@ button.link {
   color: var(--quiet);
 }
 
+.tile-moon {
+  display: inline-block;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.tile-moon svg {
+  display: block;
+  height: 10px;
+  width: 10px;
+}
+
+.tile-moon circle {
+  fill: none;
+  stroke: currentColor;
+  stroke-opacity: 0.55;
+}
+
+.tile-moon path {
+  fill: currentColor;
+}
+
 .tile-about,
 .practice-about {
   position: absolute;
@@ -432,37 +454,6 @@ footer p {
   margin: 16px 0 8px;
 }
 
-button.begin {
-  background: var(--ink);
-  border: 1px solid var(--ink);
-  border-radius: 3px;
-  color: var(--paper);
-  cursor: pointer;
-  font: inherit;
-  padding: 8px 18px;
-}
-
-a.begin {
-  display: inline-block;
-  background: var(--ink);
-  border: 1px solid var(--ink);
-  border-radius: 3px;
-  color: var(--paper);
-  font: inherit;
-  margin-right: 10px;
-  padding: 8px 18px;
-  text-decoration: none;
-}
-
-button.begin.quiet {
-  background: none;
-  color: var(--ink);
-}
-
-.begin-way {
-  margin: 8px 0 16px;
-}
-
 .recovery {
   margin: 16px 0 8px;
   font-size: 13px;
@@ -710,6 +701,7 @@ button.stretch[aria-pressed='true'] {
 
 .toast {
   position: fixed;
+  z-index: 20;
   left: 50%;
   bottom: 24px;
   transform: translateX(-50%);

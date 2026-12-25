@@ -27,11 +27,12 @@ beforeEach(() => {
     vi.stubGlobal('scrollY', y);
   });
   vi.stubGlobal('scrollY', 0);
-  const lake: Pick<Lake, 'scrolled' | 'show' | 'beat' | 'ring' | 'stir' | 'breathe'> = {
+  const lake: Pick<Lake, 'scrolled' | 'show' | 'seat' | 'beat' | 'ring' | 'stir' | 'breathe'> = {
     scrolled: (mix) => void mixes.push(mix),
     show: (...shown) => {
       layers = shown;
     },
+    seat: () => {},
     beat: () => {},
     ring: () => {},
     stir: () => {},

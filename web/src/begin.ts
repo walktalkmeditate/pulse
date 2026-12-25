@@ -1,7 +1,6 @@
 import type { BluetoothState } from './bluetooth';
 import { BELLS, LENGTHS, minutesOf, PRACTICES, SCENES, type SitChoices } from './choices';
 import { el } from './dom';
-import { BEGIN_HREF } from './routes';
 import { lengthWords, practiceWords } from './spoken';
 
 const HINT =
@@ -95,13 +94,18 @@ export function beginPage(
     'section',
     { class: 'begin-sit' },
     el('h1', { class: 'unseen' }, 'Begin a sit'),
-    el('p', { class: 'sentence' }, 'Sit with ', practice, ' for ', length, ', in ', scene, ', with ', bell, ' at each end.'),
+    el('p', { class: 'sentence' }, 'Sit with ', practice, ' for ', clause(length), ' in ', clause(scene), ' with ', bell, ' at each end.'),
     problem !== null && el('p', { class: 'begin-note', role: 'alert' }, problem),
     state !== 'ready' && el('p', { class: 'begin-note' }, state === 'missing' ? NO_BLUETOOTH : BLUETOOTH_OFF),
     el('p', { class: 'ways' }, ...starts, el('a', { class: 'plain', href: '#/' }, 'Not now')),
     status,
     state === 'ready' && el('p', { class: 'small' }, HINT),
   );
+}
+
+/** A blank and the comma after it, which never starts a line alone. */
+function clause(blank: HTMLElement): HTMLElement {
+  return el('span', { class: 'clause' }, blank, ',');
 }
 
 interface Blank<T> {
@@ -191,9 +195,4 @@ function button(label: string, className: string, run: () => void): HTMLButtonEl
   const node = el('button', { class: className, type: 'button' }, label);
   node.addEventListener('click', run);
   return node;
-}
-
-/** "Begin a sit", the way from the home page and the first visit. */
-export function beginLink(): HTMLAnchorElement {
-  return el('a', { class: 'begin', href: BEGIN_HREF }, 'Begin a sit');
 }
