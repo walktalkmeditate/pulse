@@ -112,9 +112,15 @@ Also for 0.1.1: the live scene no longer flickers in kitty terminals (branch `te
 **Tests**: `web/src/story.test.ts` (the story is true), `telling`, `minute`, `begin`, `home` and `sit-flow` tests, and `web/src/lake/*.test.ts`; `web/scripts/shoot.ts` photographs every state of the built site in headless Chrome.
 **Spec**: `docs/superpowers/specs/2026-12-24-still-water-design.md` (release 1)
 **Plan**: `docs/superpowers/plans/2026-12-24-still-water-release-1.md`
-**Status**: Built on branch `still-water`, 2026-12-24. Checked in headless Chrome at five sizes in both themes (every state, a sit kept from a stand-in strap, `pulse open`, no WebGL, reduced motion), and toured in headless Firefox and WebKit with a simulated sit; text measures at least 4.5:1. Still to do before it ships, by the author: Safari and Firefox themselves, a phone, and a real sit of twenty minutes or more.
+**Status**: Live at pulse.pilgrimapp.org since 2026-12-24; not yet tagged. Checked in headless Chrome at five sizes in both themes (every state, a sit kept from a stand-in strap, `pulse open`, no WebGL, reduced motion), and toured in headless Firefox and WebKit with a simulated sit; text measures at least 4.5:1. Still to do, by the author: Safari and Firefox themselves, a phone, and a real sit of twenty minutes or more.
 
-Later (0.3.0, its own plan): hearing a sit, looking into a floating seal, the pilgrim walking in from the sibling sites, and the heron.
+## Still Water: small surprises (0.3.0)
+**Goal**: Hear a sit, look into a floating seal, be followed in by the pilgrim from the sibling sites, and once in a while meet a heron.
+**Success Criteria**: The spec's "Release 2: small surprises". A gap in the heart is a gap in the picture and in the song, and nothing is scored.
+**Tests**: `web/src/score`, `song`, `heart-curve`, `look` and `came-from` tests, and `web/src/lake/uncoiled`, `walk` and `heron` tests.
+**Spec**: `docs/superpowers/specs/2026-12-24-still-water-design.md` (release 2)
+**Plan**: `docs/superpowers/plans/2026-12-24-still-water-release-2.md`
+**Status**: Being built on branch `still-water-surprises`
 
 ## Stage 5b: Scenes
 **Goal**: Wet paper, Lantern, and Night sky in terminal and web; the heart bell; replay at 60×, with the music-box replay (each breath-dash plucks a note pitched by heart rate); sample sits.

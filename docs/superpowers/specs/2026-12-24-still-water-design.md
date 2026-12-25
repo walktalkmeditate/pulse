@@ -22,7 +22,7 @@ pulse.pilgrimapp.org should belong to the same world as the landing page and the
 | **1. The lake** (0.2.0) | The scene; the first visit told by scrolling; the minute without a strap; the sentence that begins a sit; the unbroken shot; the empty stone and your seals around it; the new icon and link card |
 | **2. Small surprises** (0.3.0) | Hear a sit; looking into a seal; the pilgrim walking in from the sibling sites; the heron |
 
-A push to `main` deploys the website, so release 1 stays on its branch until all of it is done. Release 2's four parts are independent and can each ship when ready. Release 2 is described at the end; it gets its own plan.
+A push to `main` deploys the website, so release 1 stays on its branch until all of it is done. Release 2's four parts are independent. Release 2 is described at the end, and has its own plan.
 
 ## What stays true
 
@@ -168,12 +168,29 @@ export interface Lake {
 - **By eye, headless Chrome on the built site:** every state at 1440×900, 1280×720, 820×1180, 390×844 and 360×740, both themes; reduced motion; WebGL turned off; `pulse open` offline.
 - **By the author:** Safari and Firefox, a phone, and one real sit with the strap for at least twenty minutes, watching for lost packets and heat.
 
-## Release 2, in brief
+## Release 2: small surprises
 
-- **Hear a sit.** Thirty times faster, at least twenty seconds. A note for each in-breath, lower the longer it lasted; under it the heart's rate as a tone, raised two octaves; a wooden knock for a movement; the bowl at each end. On sit pages and at the end of the story.
-- **Look into a seal.** Touching a floating seal brings the view down to it, and its rings uncoil into one line of time with the heart above, in a band as wide as each breath swayed it. This becomes the top of the sit page.
-- **The pilgrim arrives.** Coming from a `pilgrimapp.org` site, the pilgrim walks in on stepping stones and sits. The page's referrer policy stays; it only reads what the browser gives it.
-- **The heron.** After a minute without touching the page it lands in the shallows, and leaves when you move. Never during a sit, and never explained.
+**Hear a sit.** A button, *Hear this sit*, which turns to *Stop*. It always sounds, whatever the page's bell is set to, because someone pressed it.
+- Thirty times faster than it was sat, and at least twenty seconds long.
+- A note for each in-breath on a yo scale (D E G A B), lower the longer it lasted among this sit's own breaths, and brighter where heart and breath were in step.
+- The heart's rate as a tone, raised two octaves: 60 beats a minute, thirty times faster, is 120 Hz. It falls silent where the strap heard no heart.
+- A wooden knock for each movement, and the bowl at each end.
+- **At the end of the story,** under "The bell again.", with "Twenty minutes in forty seconds. Each breath is a note, and the low tone under them is your heart. The wooden knock is your knee." The seal is written again as it plays. Scrolling away stops it.
+- **On a sit's page,** where the line of time is lit as far as the song has come. Leaving the page stops it.
+
+**Look into a seal.** Touching a floating seal brings the camera down to it. Its rings uncoil into one line of time, the first minute first.
+- **The line:** the breath's dashes, with movements as dots. **Above it, the heart:** its average, in a band from the lowest to the highest within about a breath, broken where nothing was heard. The settling mark is vermilion.
+- **Beneath, in words:** "Twenty minutes of zazen." "December 16, and the moon was at first quarter. Your heart settled after six minutes, and you moved once." Then *Hear this sit* and *Back to the lake*.
+- **A moment:** pointing at the line, or moving along it with the arrow keys, says "Eight minutes in, about 62 beats a minute".
+- **For your own sits,** this is the top of the sit's page. The cover, its note, the key and everything else follow below on paper, as they are today. A sit too old to float comes up near the far shore.
+- **For the examples** in "They gather.", which gains "Touch one to look into it.", it is the whole page (`#/example/3`). The core simulates that sit when it is opened, so nothing more is downloaded.
+- Escape, Back and *Back to the lake* return to where you were.
+
+**The pilgrim arrives.** When the browser says the visit came from another `pilgrimapp.org` site and it is a first visit, the pilgrim walks in from the left on stones that rise ahead of each step and sink behind it, sits down, and the lantern is lit. Then the story begins as it always does. Scrolling away seats them at once. The page's own referrer policy stays; it only reads what the browser gives it, and keeps nothing.
+
+**The heron.** After a minute without anyone touching the page, a heron lands in the shallows, and flies when someone does. On the first visit and on coming back, never during a sit, and never explained.
+
+With `prefers-reduced-motion`, a seal is opened already uncoiled, the pilgrim is already seated, and the heron fades in and out where it stands.
 
 ## Not doing
 

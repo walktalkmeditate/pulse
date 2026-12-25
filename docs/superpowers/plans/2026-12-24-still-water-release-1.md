@@ -12,7 +12,7 @@
 
 **Reference:** `docs/superpowers/specs/2026-12-24-still-water/` is working code for every drawing in this plan. "Port" means: move that function to TypeScript with the signature given here, keep its numbers, and split it as the task says. The mockup's globals, mock controls and release 2 features (song, look, walker, heron) are not ported.
 
-**Status:** Approved 2026-12-24; built on branch `still-water` the same day. Left: the author's checks (Safari, Firefox, a phone, a real sit), then their OK to merge and to tag v0.2.0
+**Status:** Done. Approved and built 2026-12-24, merged to `main` and live at pulse.pilgrimapp.org the same day. Left: the author's checks in Safari, Firefox and on a phone, a real sit with the strap, and their OK to tag v0.2.0
 
 ## Global Constraints
 
