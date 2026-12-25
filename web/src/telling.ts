@@ -15,6 +15,8 @@ export interface TellingDeps {
   lake: Pick<Lake, 'beat' | 'ring' | 'stir' | 'breathe'>;
   water: Pick<SealOnWater, 'set' | 'beat' | 'under'>;
   bell(): void;
+  /** Seconds into the sit its song is, while it plays. */
+  sung(): number | null;
   reduced: boolean;
 }
 
@@ -56,12 +58,13 @@ export class Telling implements Layer {
     const { reduced, water } = this.deps;
     this.arrived = reduced ? 1 : Math.min(1, this.arrived + scene.dt / ARRIVING_SECS);
     this.living += scene.dt;
-    const at = this.moment();
+    const sung = this.deps.sung();
+    const at = sung ?? this.moment();
     if (!reduced) {
       this.live(at, scene);
-      this.pass(at);
+      if (sung === null) this.pass(at);
     }
-    this.told = at;
+    this.told = sung === null ? at : null;
     this.minutes = minutesIn(at);
     water.set({ seal: this.sit.seal, beats: this.sit.reading.beats, until: at });
     water.under(scene);

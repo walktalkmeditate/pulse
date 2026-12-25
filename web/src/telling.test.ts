@@ -9,6 +9,7 @@ import { exampleSit } from './wasm';
 let sit: Opened;
 let did: string[];
 let shown: number[];
+let sung: number | null;
 
 beforeAll(() => {
   loadRealCore();
@@ -18,6 +19,7 @@ beforeAll(() => {
 beforeEach(() => {
   did = [];
   shown = [];
+  sung = null;
 });
 
 function telling(reduced = false): { told: Telling; pass: (secs: number) => void } {
@@ -30,6 +32,7 @@ function telling(reduced = false): { told: Telling; pass: (secs: number) => void
     },
     water: { set: (what) => void shown.push(what!.until), beat: () => {}, under: () => {} },
     bell: () => void did.push('bowl'),
+    sung: () => sung,
     reduced,
   });
   let now = 0;
@@ -105,5 +108,30 @@ describe('telling the example sit', () => {
     // #then
     expect([shown[0], shown.at(-1)]).toEqual([until('arrival'), until('bell')]);
     expect(did).toEqual([]);
+  });
+
+  it('writes the seal as its song plays, without ringing over it', () => {
+    // #given
+    const { told, pass } = telling();
+    pass(6);
+    told.scrolled({ from: 'close', to: 'gather', at: 0 });
+    pass(1);
+    did = [];
+    // #when
+    sung = 0;
+    pass(0.1);
+    const atFirst = [shown.at(-1), told.minutes];
+    sung = 480;
+    pass(0.1);
+    const later = [shown.at(-1), told.minutes];
+    sung = null;
+    pass(0.1);
+    // #then
+    expect([atFirst, later]).toEqual([
+      [0, 'the first breath'],
+      [480, 'eight minutes in'],
+    ]);
+    expect(shown.at(-1)).toBe(until('close'));
+    expect(did.filter((what) => what !== 'beat')).toEqual([]);
   });
 });

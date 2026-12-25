@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { FirstVisit } from './first-visit';
-import type { ScrollMix } from './lake/camera';
-import type { Lake, Layer } from './lake/lake';
+import { frameOf, type Place, type ScrollMix, viewAt } from './lake/camera';
+import { Floating } from './lake/floating';
+import type { Lake, Layer, Scene } from './lake/lake';
 import { loadRealCore } from './real-core';
 import { STORY } from './story';
 import type { Opened } from './types';
@@ -13,6 +14,7 @@ let mixes: ScrollMix[];
 let layers: Layer[];
 let picked: string[][];
 let story: FirstVisit;
+let playing: boolean;
 
 beforeAll(() => {
   loadRealCore();
@@ -23,6 +25,7 @@ beforeEach(() => {
   mixes = [];
   layers = [];
   picked = [];
+  playing = false;
   vi.stubGlobal('scrollTo', (_x: number, y: number) => {
     vi.stubGlobal('scrollY', y);
   });
@@ -42,6 +45,11 @@ beforeEach(() => {
     lake,
     inkOf,
     bell: () => {},
+    song: {
+      play: () => void (playing = true),
+      stop: () => void (playing = false),
+      moment: (of) => (playing && of === sit ? 480 : null),
+    },
     reduced: false,
     today: new Date('2026-12-24T12:00:00Z'),
     onImport: (files) => void picked.push(files.map((file) => file.name)),
@@ -146,5 +154,63 @@ describe('the first visit', () => {
     story.enter();
     // #then
     expect(document.activeElement).toBe(link);
+  });
+
+  describe('the song at its end', () => {
+    const hear = () => [...story.element.querySelectorAll('button')].find((button) => /Hear|Stop/.test(button.textContent!))!;
+    const frame = () => {
+      const scene = { frame: frameOf(1440, 900), view: viewAt('close', frameOf(1440, 900)), dt: 0.1, now: 1 } as Scene;
+      for (const layer of layers) if (!(layer instanceof Floating)) layer.over?.(scene);
+    };
+    /** Scrolls to a part, as jsdom has no layout of its own. */
+    const scrollTo = (place: Place) => {
+      const at = STORY.findIndex((part) => part.place === place);
+      [...story.element.querySelectorAll('section')].forEach((section, i) => {
+        section.getBoundingClientRect = () => ({ top: (i - at) * 1000, height: innerHeight }) as DOMRect;
+      });
+      Object.defineProperty(document.documentElement, 'scrollHeight', { value: 9000 + innerHeight, configurable: true });
+      vi.stubGlobal('scrollY', at * 1000);
+      window.dispatchEvent(new Event('scroll'));
+    };
+
+    it('is offered under the closing bell, in words that say what it is', () => {
+      // #given
+      const part = hear().closest('section')!;
+      // #then
+      expect(part.querySelector('h2')!.textContent).toBe('The bell again.');
+      expect(part.textContent).toContain('Twenty minutes in forty seconds.');
+    });
+
+    it('plays, says how to stop it, and says so once it has ended', () => {
+      // #given
+      story.enter();
+      scrollTo('close');
+      // #when
+      hear().click();
+      const during = [playing, hear().textContent];
+      playing = false;
+      frame();
+      // #then
+      expect(during).toEqual([true, 'Stop']);
+      expect(hear().textContent).toBe('Hear this sit');
+    });
+
+    it('stops when asked, when the scroll goes elsewhere, and when the page is left', () => {
+      // #given
+      const after = (act: () => void) => {
+        story.enter();
+        scrollTo('close');
+        hear().click();
+        frame();
+        const stillPlaying = playing;
+        act();
+        frame();
+        return [stillPlaying, playing];
+      };
+      // #then
+      expect(after(() => hear().click())).toEqual([true, false]);
+      expect(after(() => scrollTo('gather'))).toEqual([true, false]);
+      expect(after(() => story.leave())).toEqual([true, false]);
+    });
   });
 });

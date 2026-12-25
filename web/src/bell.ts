@@ -13,7 +13,7 @@ const BELL_SECONDS = 6;
 
 export type BellMode = 'bowl' | 'none';
 
-/** The few parts of Web Audio the bell uses. */
+/** The few parts of Web Audio pulse uses. */
 export interface AudioLike {
   readonly currentTime: number;
   readonly state: string;
@@ -44,18 +44,22 @@ export class Bell {
   ring(): void {
     const audio = this.audio;
     if (this.mode === 'none' || !audio) return;
-    const at = audio.currentTime;
-    const norm = PARTIALS.reduce((sum, [, amplitude]) => sum + amplitude, 0);
-    for (const [ratio, amplitude, decay] of PARTIALS) {
-      const oscillator = audio.createOscillator();
-      oscillator.frequency.value = FUNDAMENTAL_HZ * ratio;
-      const gain = audio.createGain();
-      gain.gain.setValueAtTime(0, at);
-      gain.gain.linearRampToValueAtTime((PEAK * amplitude) / norm, at + ATTACK_SECS);
-      gain.gain.setTargetAtTime(0, at + ATTACK_SECS, 1 / decay);
-      oscillator.connect(gain).connect(audio.destination);
-      oscillator.start(at);
-      oscillator.stop(at + BELL_SECONDS);
-    }
+    strike(audio, audio.destination, audio.currentTime, PEAK);
+  }
+}
+
+/** Strikes the bowl once, `at` the audio's own time; `level` is as loud as it gets. */
+export function strike(audio: AudioLike, out: AudioNode, at: number, level: number): void {
+  const norm = PARTIALS.reduce((sum, [, amplitude]) => sum + amplitude, 0);
+  for (const [ratio, amplitude, decay] of PARTIALS) {
+    const oscillator = audio.createOscillator();
+    oscillator.frequency.value = FUNDAMENTAL_HZ * ratio;
+    const gain = audio.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime((level * amplitude) / norm, at + ATTACK_SECS);
+    gain.gain.setTargetAtTime(0, at + ATTACK_SECS, 1 / decay);
+    oscillator.connect(gain).connect(out);
+    oscillator.start(at);
+    oscillator.stop(at + BELL_SECONDS);
   }
 }

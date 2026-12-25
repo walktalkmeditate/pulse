@@ -35,6 +35,7 @@ import { holdControl, pageFooter, pageHeader, readPageBell, savePageBell } from 
 import { legendText, metaLine, sitPage } from './sit';
 import { browserScreen, type FlowDeps, runSit } from './sit-flow';
 import { browserFrames } from './sit-screen';
+import { Song } from './song';
 import { cantKeep, cantStart, cantUpgrade, chooseStore, servedByPulseOpen } from './start';
 import type { Stretch } from './stretch';
 import type { SessionStore } from './store';
@@ -98,6 +99,7 @@ interface Page {
   /** The bowl the lake's own pages ring, once someone has turned it on. */
   bell: Bell;
   bellOn: boolean;
+  song: Song;
   theme: Theme;
   hemisphere: Hemisphere;
   kept: KeptWall<LakeView>;
@@ -169,6 +171,7 @@ async function boot(): Promise<void> {
     story: null,
     bell: new Bell(audioContext, 'bowl'),
     bellOn: readPageBell(() => localStorage),
+    song: new Song(audioContext),
     theme: chosenTheme(readPref(document.cookie, THEME_KEY), system.matches),
     hemisphere:
       saved === 'north' || saved === 'south'
@@ -344,6 +347,7 @@ function story(page: Page, cutShort: Unfinished[]): FirstVisit {
     lake: page.lake,
     inkOf,
     bell: () => ringPageBell(page),
+    song: page.song,
     reduced: reducedMotion(),
     today: new Date(),
     onImport: (files) => void importInto(page, files),
