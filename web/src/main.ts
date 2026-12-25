@@ -18,10 +18,10 @@ import { FirstVisit } from './first-visit';
 import { HomeView } from './home';
 import { UpgradeBlocked } from './idb';
 import { Journals } from './journal';
-import { createLake, type Lake } from './lake/lake';
-import { Floating } from './lake/floating';
-import { SitOnWater } from './lake/sit-on-water';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
+import { Floating } from './lake/floating';
+import { createLake, type Lake } from './lake/lake';
+import { SitOnWater } from './lake/sit-on-water';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { browserLocks, type Locks } from './locks';
 import { MinutePage } from './minute';
@@ -31,7 +31,7 @@ import { recoverSit, type Unfinished, unfinishedSits } from './recovery';
 import { recoveredText, recoveryNotes } from './recovery-notes';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
-import { pageFooter, pageHeader, readPageBell, savePageBell } from './shell';
+import { holdControl, pageFooter, pageHeader, readPageBell, savePageBell } from './shell';
 import { legendText, metaLine, sitPage } from './sit';
 import { browserScreen, type FlowDeps, runSit } from './sit-flow';
 import { browserFrames } from './sit-screen';
@@ -92,6 +92,8 @@ interface Page {
   /** The sit just kept, until the lake has welcomed it. */
   joined: string | null;
   view: LakeView | null;
+  /** How many times the page has been drawn: a drawing still loading gives way to a later one. */
+  drawings: number;
   story: FirstVisit | null;
   /** The bowl the lake's own pages ring, once someone has turned it on. */
   bell: Bell;
@@ -163,9 +165,10 @@ async function boot(): Promise<void> {
     floating: new Floating(inkOf),
     joined: null,
     view: null,
+    drawings: 0,
     story: null,
     bell: new Bell(audioContext, 'bowl'),
-    bellOn: readPageBell(localStorage),
+    bellOn: readPageBell(() => localStorage),
     theme: chosenTheme(readPref(document.cookie, THEME_KEY), system.matches),
     hemisphere:
       saved === 'north' || saved === 'south'
@@ -184,9 +187,10 @@ async function boot(): Promise<void> {
   document.documentElement.dataset.theme = page.theme;
   addEventListener('hashchange', () => void render(page));
   for (const gesture of ['pointerdown', 'keydown']) {
-    addEventListener(gesture, () => {
+    const unlock = () => {
       if (page.bellOn) page.bell.unlock();
-    });
+    };
+    addEventListener(gesture, unlock, { capture: true });
   }
   acceptDrops(window, (files, folders) => {
     if (parseRoute(location.hash).page === 'wall') void importInto(page, files, folders);
@@ -200,6 +204,9 @@ async function boot(): Promise<void> {
 
 async function render(page: Page): Promise<void> {
   if (page.sitting) return;
+  page.drawings += 1;
+  const drawing = page.drawings;
+  if (page.joined === null) page.sitOnWater.show(null);
   page.view?.leave();
   page.view = null;
   if (page.showing) {
@@ -234,7 +241,7 @@ async function render(page: Page): Promise<void> {
       const kept = page.kept.take(look);
       const listing = kept ? null : await page.store.list();
       const cutShort = listing && route.page !== 'practice' ? await unfinished(page) : [];
-      if (!main.isConnected) return;
+      if (drawing !== page.drawings) return;
       if (listing && route.page !== 'practice' && isFirstVisit(page, listing)) {
         mount(page, main, story(page, cutShort));
         return;
@@ -253,6 +260,7 @@ async function render(page: Page): Promise<void> {
       const practice = opened.summary.practice;
       const theme = page.theme;
       await document.fonts.load(`italic 100px ${LEGEND_FONT}`);
+      if (drawing !== page.drawings) return;
       const measure = measurer();
       main.append(
         el('a', { class: 'back', href: '#/' }, '← all sits'),
@@ -281,6 +289,7 @@ async function render(page: Page): Promise<void> {
       );
     }
   } catch (err) {
+    if (drawing !== page.drawings) return;
     main.append(el('p', { class: 'notice' }, ...prose(message(err))));
     if (route.page === 'sit') main.append(el('a', { class: 'back', href: '#/' }, '← all sits'));
   }
@@ -320,11 +329,9 @@ function changeTheme(page: Page, theme: Theme): void {
 function dress(page: Page): void {
   document.documentElement.dataset.theme = page.theme;
   page.lake.look(page.theme, page.hemisphere);
-  const old = document.querySelector('header.top');
-  const held = old?.contains(document.activeElement) ? document.activeElement?.className : null;
-  const fresh = header(page);
-  old?.replaceWith(fresh);
-  if (held) fresh.querySelector<HTMLElement>(`.${held}`)?.focus();
+  const giveBack = holdControl(document);
+  document.querySelector('header.top')?.replaceWith(header(page));
+  giveBack();
 }
 
 function isFirstVisit(page: Page, listing: Listing): boolean {
@@ -421,12 +428,12 @@ async function discard(page: Page, id: string): Promise<void> {
 
 /** Builds what is up again, with the scroll and the header's focus where they were. */
 async function redraw(page: Page): Promise<void> {
-  const [scrolled, held] = [scrollY, document.activeElement?.closest('.top, footer') && document.activeElement?.className];
+  const [scrolled, giveBack] = [scrollY, holdControl(document)];
   page.kept.forget();
   page.showing = null;
   await render(page);
   scrollTo(0, scrolled);
-  if (held) document.querySelector<HTMLElement>(`#app .${held}`)?.focus({ preventScroll: true });
+  giveBack();
 }
 
 /**
@@ -585,13 +592,17 @@ function keepNoteFor(page: Page, listing: Listing): HTMLElement | null {
 async function importInto(page: Page, files: File[], folders: string[] = []): Promise<void> {
   const totals = await importFiles(page.store, files, progress, folders);
   page.importProblems = totals.invalid;
-  if (totals.added > 0 && page.store.kind === 'browser') {
-    page.keepNote = await needsKeepNote(navigator.storage, localStorage, true);
-  }
+  if (totals.added > 0 && page.store.kind === 'browser') void askToKeep(page);
   page.kept.forget();
   page.showing = null;
   if (parseRoute(location.hash).page === 'wall') void render(page);
   else location.hash = '#/';
+}
+
+/** Asks the browser to keep its sits for good. Some ask the sitter in turn, so nothing waits for the answer. */
+async function askToKeep(page: Page): Promise<void> {
+  page.keepNote = await needsKeepNote(navigator.storage, localStorage, true);
+  if (!page.keepNote) document.querySelector('.keep-note')?.remove();
 }
 
 function practiceView(page: Page, listing: Listing, name: string): { view: LakeView; paint: () => void } {
@@ -720,7 +731,7 @@ function header(page: Page): HTMLElement {
       on: page.bellOn,
       turn: (on) => {
         page.bellOn = on;
-        savePageBell(localStorage, on);
+        savePageBell(() => localStorage, on);
         if (on) {
           page.bell.unlock();
           page.bell.ring();

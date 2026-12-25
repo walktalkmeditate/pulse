@@ -185,6 +185,20 @@ describe('the minute’s page', () => {
     expect(said()[0]).toBe('One minute, one breath.');
   });
 
+  it('leaves the space bar to a button or link that has the focus', () => {
+    // #given
+    const button = document.createElement('button');
+    document.body.append(button);
+    // #when
+    const down = new KeyboardEvent('keydown', { key: ' ', bubbles: true, cancelable: true });
+    const up = new KeyboardEvent('keyup', { key: ' ', bubbles: true, cancelable: true });
+    button.dispatchEvent(down);
+    button.dispatchEvent(up);
+    pass(1);
+    // #then
+    expect([down.defaultPrevented, up.defaultPrevented, did]).toEqual([false, false, ['go minute']]);
+  });
+
   it('lets go when the window loses focus', () => {
     // #given
     pointer('pointerdown', page.element);

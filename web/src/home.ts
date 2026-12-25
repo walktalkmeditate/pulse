@@ -1,4 +1,4 @@
-import { el, prose } from './dom';
+import { el, HeldFocus, prose } from './dom';
 import { MoonCaption, putBeside } from './lake/captions';
 import type { Floating, Placed } from './lake/floating';
 import { MOST_AFLOAT } from './lake/floating';
@@ -45,6 +45,7 @@ export class HomeView implements Layer {
   private named: string | null = null;
   private joined: string | null;
   private covered = false;
+  private readonly focus: HeldFocus;
 
   constructor(
     private readonly listing: Listing,
@@ -77,6 +78,7 @@ export class HomeView implements Layer {
       this.tag,
       el('div', { class: 'below' }, ...below),
     );
+    this.focus = new HeldFocus(this.element);
   }
 
   enter(): void {
@@ -91,11 +93,13 @@ export class HomeView implements Layer {
     void lake.go('home', this.joined === null ? RETURN_SECS : RISE_SECS);
     this.covered = false;
     addEventListener('scroll', this.follow, { passive: true });
-    this.kept?.querySelector('a')?.focus({ preventScroll: true });
+    if (this.joined === null) this.focus.giveBack();
+    else this.kept?.querySelector('a')?.focus({ preventScroll: true });
   }
 
   leave(): void {
     removeEventListener('scroll', this.follow);
+    this.focus.take();
     this.kept?.remove();
     this.joined = null;
     this.named = null;
@@ -134,6 +138,7 @@ export class HomeView implements Layer {
     link.addEventListener('pointerenter', point);
     link.addEventListener('pointerleave', unpoint);
     link.addEventListener('focus', () => {
+      if (!link.matches(':focus-visible')) return;
       point();
       scrollTo(0, 0);
     });

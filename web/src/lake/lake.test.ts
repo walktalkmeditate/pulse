@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { viewAt } from './camera';
 import { createLake, type Lake, type Scene } from './lake';
 import { type Drawn, recordCanvases } from './recording-canvas';
@@ -207,6 +207,74 @@ describe('the lake', () => {
     expect(later).toBe(stilled);
     expect(waterDrawn()).toBe(stilled + 1);
     window.innerWidth = 1024;
+  });
+
+  it('stills the water only once the view has come to rest, and draws it again for each move after', () => {
+    // #given
+    const waterDrawn = () => drawn.calls.filter((call) => call === 'fillRect').length;
+    // #when
+    void lake.go('sit', 4);
+    pass(3, 0.05);
+    const tilting = waterDrawn();
+    pass(0.5, 0.05);
+    const stillTilting = waterDrawn();
+    pass(5, 0.05);
+    const stilled = waterDrawn();
+    pass(1, 0.05);
+    const later = waterDrawn();
+    void lake.go('note', 1);
+    pass(2, 0.05);
+    const risen = waterDrawn();
+    // #then
+    expect(stillTilting).toBeGreaterThan(tilting);
+    expect(later).toBe(stilled);
+    expect(risen).toBeGreaterThan(stilled + 10);
+  });
+
+  it('draws water that was stilled again in a new theme', () => {
+    // #given
+    const waterDrawn = () => drawn.calls.filter((call) => call === 'fillRect').length;
+    void lake.go('sit', 0);
+    pass(4, 0.05);
+    const stilled = waterDrawn();
+    // #when
+    lake.look('light', 'north');
+    pass(0.2, 0.05);
+    // #then
+    expect(waterDrawn()).toBe(stilled + 1);
+  });
+
+  it('keeps a shore whose painting was under way while the water’s detail changed', async () => {
+    // #given
+    const loads: (() => void)[] = [];
+    vi.stubGlobal(
+      'Image',
+      class {
+        onload = () => {};
+        set src(_: string) {
+          loads.push(() => this.onload());
+        }
+      },
+    );
+    lake.destroy();
+    build();
+    const picturesAtHome = () => {
+      void lake.go('home', 0);
+      pass(0.1);
+      const before = drawn.calls.length;
+      pass(0.1);
+      return drawn.calls.slice(before).filter((call) => call === 'drawImage').length;
+    };
+    const bare = picturesAtHome();
+    // #when
+    void lake.go('sit', 0);
+    pass(0.1);
+    for (const load of loads) load();
+    await Promise.resolve();
+    await Promise.resolve();
+    // #then
+    expect(picturesAtHome()).toBeGreaterThan(bare);
+    vi.unstubAllGlobals();
   });
 
   it('draws nothing while it rests, or once it is gone', () => {

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
-import { pageFooter, pageHeader, readPageBell, savePageBell } from './shell';
+import { holdControl, pageFooter, pageHeader, readPageBell, savePageBell } from './shell';
 
 const button = (page: HTMLElement, name: string) =>
   [...page.querySelectorAll('button')].find((node) => (node.getAttribute('aria-label') ?? node.textContent) === name)!;
@@ -61,10 +61,10 @@ describe('the page’s bell', () => {
     const kept = new Map<string, string>();
     const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
     // #when
-    const before = readPageBell(storage);
-    savePageBell(storage, true);
+    const before = readPageBell(() => storage);
+    savePageBell(() => storage, true);
     // #then
-    expect([before, readPageBell(storage)]).toEqual([false, true]);
+    expect([before, readPageBell(() => storage)]).toEqual([false, true]);
   });
 
   it('is off, and says nothing, in a browser that keeps nothing', () => {
@@ -72,9 +72,55 @@ describe('the page’s bell', () => {
     const refuse = () => {
       throw new DOMException('denied', 'SecurityError');
     };
-    const storage = { getItem: refuse, setItem: refuse };
     // #then
-    expect(readPageBell(storage)).toBe(false);
-    expect(() => savePageBell(storage, true)).not.toThrow();
+    expect(readPageBell(refuse)).toBe(false);
+    expect(() => savePageBell(refuse, true)).not.toThrow();
+  });
+});
+
+describe('a control that builds the page again', () => {
+  const page = () => {
+    const app = document.createElement('div');
+    const link = () => {
+      const node = document.createElement('button');
+      node.className = 'link';
+      node.textContent = 'export all sits';
+      return node;
+    };
+    app.append(
+      pageHeader({ theme: 'dark', changeTheme: () => {}, bell: null }),
+      link(),
+      pageFooter({ hemisphere: 'north', changeHemisphere: () => {} }),
+    );
+    document.body.replaceChildren(app);
+    return app;
+  };
+
+  it('has the focus again afterwards, and not a button like it elsewhere on the page', () => {
+    for (const [region, control] of [
+      ['footer', 'button.link'],
+      ['.top', 'button.theme'],
+    ] as const) {
+      // #given
+      const app = page();
+      app.querySelector<HTMLElement>(`${region} ${control}`)!.focus();
+      // #when
+      const giveBack = holdControl(app);
+      app.replaceChildren(...page().childNodes);
+      document.body.replaceChildren(app);
+      giveBack();
+      // #then
+      expect(document.activeElement).toBe(app.querySelector(`${region} ${control}`));
+    }
+  });
+
+  it('leaves the focus alone when it was elsewhere', () => {
+    // #given
+    const app = page();
+    app.querySelector<HTMLElement>(':scope > button')!.focus();
+    // #when
+    holdControl(app)();
+    // #then
+    expect(document.activeElement).toBe(app.querySelector(':scope > button'));
   });
 });

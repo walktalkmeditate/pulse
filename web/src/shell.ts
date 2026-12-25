@@ -61,18 +61,29 @@ export function pageFooter({ hemisphere, changeHemisphere }: FooterDeps): HTMLEl
   );
 }
 
-/** Whether the page's own bells ring; off until someone asks for them. */
-export function readPageBell(storage: Storage): boolean {
+/**
+ * Remembers which control of the header or the footer has the focus. The
+ * function it returns gives it to the same control of the page built since.
+ */
+export function holdControl(app: ParentNode): () => void {
+  const held = document.activeElement;
+  const region = ['.top', 'footer'].find((name) => app.querySelector(name)?.contains(held));
+  if (!region || !held?.className) return () => {};
+  return () => app.querySelector<HTMLElement>(`${region} .${held.className}`)?.focus({ preventScroll: true });
+}
+
+/** Whether the page's own bells ring; off until someone asks for them. `storage` may throw where a browser blocks it. */
+export function readPageBell(storage: () => Storage): boolean {
   try {
-    return storage.getItem(BELL_KEY) === 'on';
+    return storage().getItem(BELL_KEY) === 'on';
   } catch {
     return false;
   }
 }
 
-export function savePageBell(storage: Storage, on: boolean): void {
+export function savePageBell(storage: () => Storage, on: boolean): void {
   try {
-    storage.setItem(BELL_KEY, on ? 'on' : 'off');
+    storage().setItem(BELL_KEY, on ? 'on' : 'off');
   } catch {
     // A browser that won't keep it asks again next time.
   }

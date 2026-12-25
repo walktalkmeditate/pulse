@@ -129,6 +129,8 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   let glide: Glide | null = null;
   let resting = false;
   let moving = true;
+  /** Whether the water on the screen is out of date, however still it is kept. */
+  let stale = true;
   let [now, stirred, breath] = [0, 0, 0.5];
   let [seated, taken] = [1, true];
   let [lastTick, lastDrawn] = [Number.NaN, Number.NEGATIVE_INFINITY];
@@ -156,6 +158,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     water.canvas.replaceWith(next.canvas);
     water = next;
     size(true);
+    stale = true;
   }
 
   const sitting = () => mix === null && (place === 'sit' || place === 'note');
@@ -177,11 +180,12 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   }
 
   function paint(): void {
-    const [on, forLook, forFrame] = [water, look, frame];
+    const [on, forLook, { width, height }] = [water, look, frame];
     paintShore(frame, look, Math.min(window.devicePixelRatio || 1, WATER_DENSITY)).then(
       (shore) => {
-        if (on !== water || forLook !== look || forFrame !== frame) return;
+        if (on !== water || forLook !== look || width !== frame.width || height !== frame.height) return;
         water.shore(shore);
+        stale = true;
         element.classList.add('painted');
       },
       () => element.classList.add('painted'),
@@ -222,7 +226,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     lastTick = ms;
     if (resting) return;
     if (sitting()) {
-      if (budget.frame(gap) === 'still') moving = false;
+      if (!glide && budget.frame(gap) === 'still') moving = false;
       if (ms - lastDrawn < SITTING_FRAME_MS - 1) return;
     }
     const step = Math.min(LONGEST_STEP, Number.isFinite(lastDrawn) ? (ms - lastDrawn) / 1000 : 0);
@@ -231,7 +235,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   }
 
   function draw(step: number): void {
-    const resized = size();
+    if (size() || glide) stale = true;
     moveCamera(step);
     seated = toward(seated, taken ? 1 : 0, step / SEATED_SECS);
     const seen: View = { ...view, sitter: view.sitter * seated };
@@ -243,8 +247,9 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     if (!pen) return;
     const scene: Scene = { pen, density, view: seen, frame, look, now, dt: step, reduced, rings, waves: rings.at(now), stir: stirred, breath };
     const shown = [...leaving, ...layers];
-    if (resized || !shown.some((layer) => layer.covers?.())) {
-      if (moving || resized) water.draw(scene, moonPlace(frame), phase);
+    if (!shown.some((layer) => layer.covers?.())) {
+      if (moving || stale) water.draw(scene, moonPlace(frame), phase);
+      stale = false;
       for (const layer of shown) layer.under?.(scene);
       stone.draw(scene);
       if (!reduced) falling?.draw(pen, view, frame, look.theme, now, 1);
@@ -307,6 +312,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
       falling = new Falling(season);
       if (look === LOOKS[theme] && wanted !== '') return;
       look = LOOKS[theme];
+      stale = true;
       if (wanted !== '') paint();
     },
     show(...next) {

@@ -95,8 +95,7 @@ export class MinutePage implements Layer {
       el('p', { class: 'ways' }, this.again, el('a', { class: 'plain', href: '#/' }, 'Back to the lake')),
     );
     this.element.addEventListener('pointerdown', (event) => {
-      if (event.target instanceof Element && event.target.closest('a, button')) return;
-      this.press();
+      if (!onControl(event)) this.press();
     });
     this.element.addEventListener('contextmenu', (event) => event.preventDefault());
   }
@@ -174,13 +173,13 @@ export class MinutePage implements Layer {
 
   private readonly keyDown = (event: KeyboardEvent) => {
     if (event.key === 'Escape') this.deps.home();
-    if (event.key !== ' ' || this.finished) return;
+    if (event.key !== ' ' || this.finished || onControl(event)) return;
     event.preventDefault();
     if (!event.repeat) this.press();
   };
 
   private readonly keyUp = (event: KeyboardEvent) => {
-    if (event.key !== ' ' || this.finished) return;
+    if (event.key !== ' ' || this.finished || onControl(event)) return;
     event.preventDefault();
     this.release();
   };
@@ -210,6 +209,11 @@ export class MinutePage implements Layer {
     }
     pen.fill();
   }
+}
+
+/** Whether an event is a button's or a link's own, and so not a breath. */
+function onControl({ target }: Event): boolean {
+  return target instanceof Element && target.closest('a, button') !== null;
 }
 
 function drawLight({ pen, view, frame }: Scene, ink: Tone, light: number, alpha: number): void {

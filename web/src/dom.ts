@@ -34,3 +34,18 @@ export function spans(message: string): { code: boolean; text: string }[] {
 export function prose(message: string): Node[] {
   return spans(message).map((part) => (part.code ? el('code', {}, part.text) : document.createTextNode(part.text)));
 }
+
+/** The focus within `element` while it is off the page, so that coming back returns it to what led away. */
+export class HeldFocus {
+  private held: Element | null = null;
+
+  constructor(private readonly element: HTMLElement) {}
+
+  take(): void {
+    this.held = this.element.contains(document.activeElement) ? document.activeElement : null;
+  }
+
+  giveBack(): void {
+    if (this.held instanceof HTMLElement) this.held.focus({ preventScroll: true });
+  }
+}

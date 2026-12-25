@@ -175,13 +175,28 @@ describe('the way back to the lake', () => {
     const tag = page.element.querySelector<HTMLElement>('.tag')!;
     // #when
     const before = tag.hidden;
-    first!.dispatchEvent(new Event('focus'));
+    first!.focus();
     frame();
     const during = [tag.hidden, tag.textContent];
-    first!.dispatchEvent(new Event('blur'));
+    first!.blur();
     frame();
     // #then
     expect([before, during, tag.hidden]).toEqual([true, [false, 'Twenty minutes of zazen, December 16'], true]);
+  });
+
+  it('gives the focus back to what led away', () => {
+    // #given
+    const page = home(listing(3));
+    page.enter();
+    const begin = page.element.querySelector<HTMLElement>('a.go')!;
+    begin.focus();
+    // #when
+    page.leave();
+    document.body.replaceChildren();
+    document.body.replaceChildren(page.element);
+    page.enter();
+    // #then
+    expect(document.activeElement).toBe(begin);
   });
 
   it('says a sit was kept, with a link to it, until you leave', () => {

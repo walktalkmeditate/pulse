@@ -1,4 +1,4 @@
-import { el, prose } from './dom';
+import { el, HeldFocus, prose } from './dom';
 import type { Place } from './lake/camera';
 import { MoonCaption, putUnderSeal } from './lake/captions';
 import { exampleSeals } from './lake/examples';
@@ -49,7 +49,7 @@ export class FirstVisit {
   private readonly floating: Floating;
   private readonly sections: HTMLElement[];
   private scrollY = 0;
-  private held: Element | null = null;
+  private readonly focus: HeldFocus;
 
   constructor(
     example: Opened,
@@ -65,6 +65,7 @@ export class FirstVisit {
       return part.place === 'end' ? ending(part, onImport) : chapter(part);
     });
     this.element = el('div', { class: 'story' }, ...this.sections, this.clock);
+    this.focus = new HeldFocus(this.element);
   }
 
   /** Says these under the ways to begin, in place of what was said before. */
@@ -87,12 +88,12 @@ export class FirstVisit {
     addEventListener('scroll', this.follow, { passive: true });
     addEventListener('resize', this.follow);
     this.follow();
-    if (this.held instanceof HTMLElement) this.held.focus({ preventScroll: true });
+    this.focus.giveBack();
   }
 
   leave(): void {
     this.scrollY = scrollY;
-    this.held = this.element.contains(document.activeElement) ? document.activeElement : null;
+    this.focus.take();
     removeEventListener('scroll', this.follow);
     removeEventListener('resize', this.follow);
   }

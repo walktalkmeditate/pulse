@@ -148,17 +148,20 @@
 }
 
 .plain {
-  text-decoration: underline;
-  text-decoration-color: rgba(var(--ink-rgb), 0.45);
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
+  border-bottom: 1px solid rgba(var(--ink-rgb), 0.45);
+  text-decoration: none;
 }
 
 .plain:hover {
-  text-decoration-color: currentColor;
+  border-bottom-color: currentColor;
 }
 
-.small {
+/* WebKit draws a haloed link's underline out of place. */
+[data-ground='lake'] a:not(.word) {
+  text-shadow: none;
+}
+
+[data-ground='lake'] .small {
   color: rgba(var(--ink-rgb), 0.92);
   font: 400 14px/1.55 var(--ui);
 }
@@ -599,7 +602,7 @@
   outline: none;
 }
 
-.sentence {
+.begin-sit .sentence {
   font: 300 clamp(31px, min(4vw, 6.6vh), 58px) / 1.36 var(--display);
   letter-spacing: -0.01em;
   margin: 0;
@@ -707,7 +710,7 @@
     padding-top: 92px;
   }
 
-  .sentence {
+  .begin-sit .sentence {
     font-size: 31px;
   }
 
@@ -752,6 +755,10 @@
 
   .home .notes {
     margin-top: 34px;
+  }
+
+  .home .stone:has(.notes > *) .moon-caption {
+    display: none;
   }
 
   .arrival .ways {

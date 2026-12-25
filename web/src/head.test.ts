@@ -101,6 +101,11 @@ describe('the page’s head', () => {
     ]);
   });
 
+  it('stands on paper until a page says otherwise, so a page that can’t start still has its margins', () => {
+    // #then
+    expect(head.body.dataset.ground).toBe('paper');
+  });
+
   it('wears pulse’s own seal as its icon', () => {
     // #given
     const icon = text('favicon.svg');
