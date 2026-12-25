@@ -76,23 +76,21 @@ jobs:
       matrix:
         include:
           # macos-latest, not meditate's macos-14, which GitHub no longer runs.
+          # One arm64 runner builds for both kinds of Mac: GitHub is short of
+          # them, and v0.1.1 stopped because it asked for two and got one.
+          # Its Intel macOS runners are scarcer still, and being retired.
           - os: macos-latest
-            target: aarch64-apple-darwin
-            archive: tar.gz
-          # Cross-compiled on the arm64 runner: GitHub's Intel macOS runners
-          # are scarce and being retired.
-          - os: macos-latest
-            target: x86_64-apple-darwin
+            targets: aarch64-apple-darwin,x86_64-apple-darwin
             archive: tar.gz
           # Built in Ubuntu 22.04, so the binary asks for no glibc newer than
           # 2.35. Built on ubuntu-latest it named 2.39, and on older systems
           # (Debian 12, Ubuntu 22.04) the loader warned on every run.
           - os: ubuntu-latest
             container: ubuntu:22.04
-            target: x86_64-unknown-linux-gnu
+            targets: x86_64-unknown-linux-gnu
             archive: tar.gz
           - os: windows-latest
-            target: x86_64-pc-windows-msvc
+            targets: x86_64-pc-windows-msvc
             archive: zip
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.container }}
@@ -107,34 +105,42 @@ jobs:
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master
         with:
           toolchain: 1.99.1
-          targets: ${{ matrix.target }}
+          targets: ${{ matrix.targets }}
       - uses: actions/download-artifact@v8
         with:
           name: dashboard
           path: web/dist
-      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Build
+        shell: bash
+        run: |
+          for target in $(echo "${{ matrix.targets }}" | tr ',' ' '); do
+            cargo build --release --locked --target "$target"
+          done
 
       - name: Package (unix)
         if: matrix.archive == 'tar.gz'
+        shell: bash
         run: |
-          staging="pulse-${{ matrix.target }}"
-          mkdir "$staging"
-          cp "target/${{ matrix.target }}/release/pulse" "$staging/"
-          cp LICENSE README.md "$staging/"
-          tar -czf "$staging.tar.gz" "$staging"
-          if command -v sha256sum > /dev/null; then
-            sha256sum "$staging.tar.gz" > "$staging.sha256"
-          else
-            shasum -a 256 "$staging.tar.gz" > "$staging.sha256"
-          fi
+          for target in $(echo "${{ matrix.targets }}" | tr ',' ' '); do
+            staging="pulse-$target"
+            mkdir "$staging"
+            cp "target/$target/release/pulse" "$staging/"
+            cp LICENSE README.md "$staging/"
+            tar -czf "$staging.tar.gz" "$staging"
+            if command -v sha256sum > /dev/null; then
+              sha256sum "$staging.tar.gz" > "$staging.sha256"
+            else
+              shasum -a 256 "$staging.tar.gz" > "$staging.sha256"
+            fi
+          done
 
       - name: Package (windows)
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          $staging = "pulse-${{ matrix.target }}"
+          $staging = "pulse-${{ matrix.targets }}"
           New-Item -ItemType Directory $staging | Out-Null
-          Copy-Item "target/${{ matrix.target }}/release/pulse.exe" $staging
+          Copy-Item "target/${{ matrix.targets }}/release/pulse.exe" $staging
           Copy-Item LICENSE, README.md $staging
           Compress-Archive -Path $staging -DestinationPath "$staging.zip"
           $hash = (Get-FileHash -Algorithm SHA256 "$staging.zip").Hash.ToLower()
@@ -142,8 +148,8 @@ jobs:
 
       - uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.target }}
-          path: pulse-${{ matrix.target }}.*
+          name: binaries-${{ matrix.os }}
+          path: pulse-*.*
 
   release:
     needs: [versions, build]
@@ -154,7 +160,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           path: dist
-          pattern: "*-*-*"
+          pattern: binaries-*
           merge-multiple: true
       # Without the carriage return Windows ends its line with, so
       # `sha256sum -c` reads the zip's name.
