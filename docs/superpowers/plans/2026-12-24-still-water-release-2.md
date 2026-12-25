@@ -12,7 +12,7 @@
 
 **Reference:** `docs/superpowers/specs/2026-12-24-still-water/` (`song.js`, `lake.js`, `figures.js`, `ink.js`) is working code for every drawing and sound here. "Port" means: move that function to TypeScript, keep its numbers, and split it as the task says.
 
-**Status:** Built on branch `still-water-surprises`, 2026-12-24. Every task is done except the author's own look and their OK to merge
+**Status:** Built on branch `still-water-surprises`, 2026-12-24. Every task is done; merged to `main` on 2026-12-25. Left: the author's checks in Safari, Firefox and on a phone, and their OK to tag
 
 ## Global Constraints
 
