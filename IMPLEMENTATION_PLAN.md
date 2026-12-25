@@ -112,7 +112,7 @@ Also for 0.1.1: the live scene no longer flickers in kitty terminals (branch `te
 **Tests**: `web/src/story.test.ts` (the story is true), `telling`, `minute`, `begin`, `home` and `sit-flow` tests, and `web/src/lake/*.test.ts`; `web/scripts/shoot.ts` photographs every state of the built site in headless Chrome.
 **Spec**: `docs/superpowers/specs/2026-12-24-still-water-design.md` (release 1)
 **Plan**: `docs/superpowers/plans/2026-12-24-still-water-release-1.md`
-**Status**: Built on branch `still-water`. Still to do before it ships: Safari, Firefox, a phone, and a real sit of twenty minutes or more, by the author.
+**Status**: Built on branch `still-water`, 2026-12-24. Checked in headless Chrome at five sizes in both themes (every state, a sit kept from a stand-in strap, `pulse open`, no WebGL, reduced motion), and toured in headless Firefox and WebKit with a simulated sit; text measures at least 4.5:1. Still to do before it ships, by the author: Safari and Firefox themselves, a phone, and a real sit of twenty minutes or more.
 
 Later (0.3.0, its own plan): hearing a sit, looking into a floating seal, the pilgrim walking in from the sibling sites, and the heron.
 
