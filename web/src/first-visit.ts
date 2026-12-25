@@ -48,6 +48,7 @@ export class FirstVisit {
   private readonly floating: Floating;
   private readonly sections: HTMLElement[];
   private scrollY = 0;
+  private held: Element | null = null;
 
   constructor(
     example: Opened,
@@ -84,10 +85,12 @@ export class FirstVisit {
     addEventListener('scroll', this.follow, { passive: true });
     addEventListener('resize', this.follow);
     this.follow();
+    if (this.held instanceof HTMLElement) this.held.focus({ preventScroll: true });
   }
 
   leave(): void {
     this.scrollY = scrollY;
+    this.held = this.element.contains(document.activeElement) ? document.activeElement : null;
     removeEventListener('scroll', this.follow);
     removeEventListener('resize', this.follow);
   }

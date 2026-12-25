@@ -123,6 +123,6 @@ async function photograph({ name, size = [1440, 900], theme = 'dark', reduced = 
 try {
   await Promise.all(views.map(photograph));
 } finally {
-  socket.close();
   chrome.kill();
 }
+process.exit();

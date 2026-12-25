@@ -21,6 +21,7 @@ import { createLake, type Lake } from './lake/lake';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { browserLocks, type Locks } from './locks';
+import { MinutePage } from './minute';
 import { prefCookie, readPref } from './prefs';
 import { exposureSeals, type Practice, practicePage, practiceRow, practices } from './practices';
 import { recoverSit, type Unfinished, unfinishedSits } from './recovery';
@@ -199,13 +200,17 @@ async function render(page: Page): Promise<void> {
   document.body.dataset.ground = onLake ? 'lake' : 'paper';
   page.lake.look(page.theme, page.hemisphere);
   page.lake.rest(!onLake);
-  app.replaceChildren(header(page), main, footer(page));
+  const wholeScreen = route.page === 'begin' || route.page === 'minute';
+  app.replaceChildren(header(page), main, ...(wholeScreen ? [] : [footer(page)]));
   try {
     if (route.page === 'begin' && page.browser) {
       page.sit = null;
       page.lake.show();
       void page.lake.go('choose');
       main.append(beginView(page, page.browser));
+    } else if (route.page === 'minute') {
+      page.sit = null;
+      mount(page, main, minute(page));
     } else if (route.page !== 'sit') {
       page.sit = null;
       const look = `${page.theme}|${page.hemisphere}|${route.page === 'practice' ? route.name : ''}`;
@@ -302,9 +307,7 @@ function story(page: Page, cutShort: Unfinished[]): FirstVisit {
   page.story ??= new FirstVisit(exampleSit(), {
     lake: page.lake,
     inkOf,
-    bell: () => {
-      if (page.bellOn) page.bell.ring();
-    },
+    bell: () => ringPageBell(page),
     reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
     today: new Date(),
     onImport: (files) => void importInto(page, files),
@@ -312,6 +315,22 @@ function story(page: Page, cutShort: Unfinished[]): FirstVisit {
   page.story.say(recoveryNotesFor(page, cutShort), couldntImport(page.importProblems));
   page.importProblems = [];
   return page.story;
+}
+
+function minute(page: Page): MinutePage {
+  return new MinutePage({
+    lake: page.lake,
+    ink: (theme) => inkOf('breath', theme),
+    bell: () => ringPageBell(page),
+    keyboard: matchMedia('(hover: hover)').matches,
+    home: () => (location.hash = '#/'),
+    now: () => performance.now() / 1000,
+    today: () => new Date(),
+  });
+}
+
+function ringPageBell(page: Page): void {
+  if (page.bellOn) page.bell.ring();
 }
 
 function home(page: Page, listing: Listing, cutShort: Unfinished[]): { element: HTMLElement; paint: () => void } {

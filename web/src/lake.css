@@ -256,6 +256,66 @@
   font: 400 13px/1.5 ui-monospace, 'SF Mono', Menlo, monospace;
 }
 
+.minute {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  height: 100svh;
+  justify-content: flex-end;
+  padding: 0 24px max(30px, 4.5vh);
+  text-align: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+}
+
+.minute:focus {
+  outline: none;
+}
+
+.minute p {
+  margin: 0;
+}
+
+.minute .under {
+  margin-inline: auto;
+}
+
+.minute .ways {
+  justify-content: center;
+  margin-top: 18px;
+}
+
+.minute .ways [hidden] {
+  display: none;
+}
+
+.line {
+  font: 400 clamp(24px, 2.4vw, 32px) / 1.2 var(--display);
+  min-height: 1.2em;
+  text-wrap: balance;
+}
+
+.under {
+  color: rgba(var(--ink-rgb), 0.86);
+  font: 400 19px/1.4 var(--display);
+  max-width: 36rem;
+  min-height: 1.4em;
+  padding-top: 6px;
+  text-wrap: balance;
+}
+
+.unseen {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
 @media (max-width: 819px), (max-aspect-ratio: 1/1) {
   [data-ground='lake'] .top {
     padding-top: 16px;

@@ -132,4 +132,18 @@ describe('the first visit', () => {
     // #then
     expect(scrollY).toBe(2400);
   });
+
+  it('gives the focus back to the link that led away', () => {
+    // #given
+    story.enter();
+    const link = story.element.querySelector<HTMLElement>('a[href="#/minute"]')!;
+    link.focus();
+    story.leave();
+    document.body.replaceChildren();
+    document.body.replaceChildren(story.element);
+    // #when
+    story.enter();
+    // #then
+    expect(document.activeElement).toBe(link);
+  });
 });
