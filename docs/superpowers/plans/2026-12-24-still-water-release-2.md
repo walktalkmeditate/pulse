@@ -12,7 +12,7 @@
 
 **Reference:** `docs/superpowers/specs/2026-12-24-still-water/` (`song.js`, `lake.js`, `figures.js`, `ink.js`) is working code for every drawing and sound here. "Port" means: move that function to TypeScript, keep its numbers, and split it as the task says.
 
-**Status:** Built on branch `still-water-surprises`, 2026-12-24. Tasks 1–6 are done and Task 7's checks are under way
+**Status:** Built on branch `still-water-surprises`, 2026-12-24. Every task is done except the author's own look and their OK to merge
 
 ## Global Constraints
 
@@ -131,10 +131,10 @@ export class Uncoiled implements Layer { moment: number | null; sung: number | n
 
 ### Task 7: Ready to ship
 
-- [ ] Set 0.3.0 in the six files 0.2.0 touched; `sh scripts/check-versions.sh v0.3.0` prints `rehearsal=false`.
-- [ ] README words (hearing and looking; the heron stays a surprise); `IMPLEMENTATION_PLAN.md`; both plans' status.
-- [ ] Contrast from screenshots of the new states, both themes: at least 4.5:1.
-- [ ] The new states by eye at 1440×900, 1280×720, 820×1180, 390×844 and 360×740, both themes, reduced motion, without WebGL, and under `pulse open`; the tour in headless Firefox and WebKit.
-- [ ] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked`, `npm run build`, `npm test`, `sh scripts/check-package.sh`.
-- [ ] A fresh `/code-review` of the branch; fix what it finds; bring the author only product decisions.
+- [x] Set 0.3.0 in the six files 0.2.0 touched; `sh scripts/check-versions.sh v0.3.0` prints `rehearsal=false`.
+- [x] README words (hearing and looking; the heron stays a surprise); `IMPLEMENTATION_PLAN.md`; both plans' status.
+- [x] Contrast from screenshots of the new states, both themes: at least 4.5:1.
+- [x] The new states by eye at 1440×900, 1280×720, 820×1180, 390×844 and 360×740, both themes, reduced motion, without WebGL, and under `pulse open`; the tour in headless Firefox and WebKit.
+- [x] `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --locked`, `npm run build`, `npm test`, `sh scripts/check-package.sh`.
+- [x] A fresh `/code-review` of the branch; fix what it finds; bring the author only product decisions.
 - [ ] Ask the author before merging (which deploys the site), and separately before tagging.
