@@ -7,193 +7,237 @@ const LAST: SitChoices = { practice: 'zazen', minutes: 20, scene: 'corona', bell
 
 function page(
   choices: SitChoices,
-  first = false,
   state: 'ready' | 'missing' | 'off' = 'ready',
   problem: string | null = null,
   settled: () => Promise<void> = async () => {},
 ) {
   const started: [string, SitChoices][] = [];
-  const element = beginPage(
-    choices,
-    first,
-    state,
-    {
-      connect: (made) => {
-        started.push(['connect', made]);
-        return settled();
-      },
-      simulate: (made) => {
-        started.push(['simulate', made]);
-        return settled();
-      },
-    },
-    problem,
-  );
-  const click = (text: string) => {
-    const button = [...element.querySelectorAll('button')].find((b) => b.textContent === text);
-    if (!button) throw new Error(`no button ${text}`);
-    button.click();
+  const way = (name: string) => (made: SitChoices) => {
+    started.push([name, made]);
+    return settled();
   };
-  const clickIn = (row: string, text: string) => {
-    const button = [...element.querySelectorAll(`.begin-row[data-row="${row}"] button`)].find((b) => b.textContent === text);
-    if (!(button instanceof HTMLButtonElement)) throw new Error(`no ${text} in ${row}`);
-    button.click();
+  const element = beginPage(choices, state, { connect: way('connect'), simulate: way('simulate') }, problem);
+  document.body.replaceChildren(element);
+  const button = (text: string) => {
+    const found = [...element.querySelectorAll('button')].find((b) => b.textContent === text);
+    if (!found) throw new Error(`no button ${text}`);
+    return found;
+  };
+  const select = (label: string) => element.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+  const choose = (label: string, words: string) => {
+    const option = [...select(label).options].find((o) => o.textContent === words);
+    if (!option) throw new Error(`no ${words} in ${label}`);
+    select(label).value = option.value;
+    select(label).dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  const field = (label: string) => element.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!;
+  const type = (label: string, value: string) => {
+    field(label).value = value;
+    field(label).dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  const enter = (label: string, key = 'Enter') =>
+    field(label).dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+  /** The sentence as it reads on the page. */
+  const sentence = () => {
+    const copy = element.querySelector('.sentence')!.cloneNode(true) as HTMLElement;
+    for (const hidden of copy.querySelectorAll('select, [hidden]')) hidden.remove();
+    return copy.textContent!.replace(/\s+/g, ' ').trim();
   };
   const text = (selector: string) => element.querySelector(selector)?.textContent;
-  return { element, started, click, clickIn, text };
+  return { element, started, button, click: (words: string) => button(words).click(), select, choose, field, type, enter, sentence, text };
 }
 
-describe('Begin a sit', () => {
-  it('shows your last sit as one line, with its scene and bell', () => {
+describe('the sentence that begins a sit', () => {
+  it('starts from your last sit', () => {
     // #given
-    const { element, text } = page(LAST);
-    // #when
-    const rows = element.querySelector<HTMLElement>('.begin-rows');
+    const last: SitChoices = { ...LAST, minutes: 25, practice: 'walking', practices: ['walking'], scene: 'darkroom', bell: 'none' };
     // #then
-    expect([text('.begin-line'), text('.begin-more'), rows?.hidden]).toEqual(['zazen · 20 min', 'corona · bowl · change', true]);
+    expect(page(LAST).sentence()).toBe('Sit with zazen for twenty minutes, in moonlight, with a bowl at each end.');
+    expect(page(last).sentence()).toBe('Sit with walking for twenty-five minutes, in the dark, with silence at each end.');
   });
 
-  it('opens every choice the very first time', () => {
-    // #given
-    const { element, text } = page(DEFAULT_CHOICES, true);
-    // #when
-    const rows = element.querySelector<HTMLElement>('.begin-rows');
+  it('starts from the breath, as long as it takes, the very first time', () => {
     // #then
-    expect([text('.begin-line'), rows?.hidden]).toEqual(['breath · open-ended', false]);
+    expect(page(DEFAULT_CHOICES).sentence()).toBe(
+      'Sit with the breath for as long as it takes, in moonlight, with a bowl at each end.',
+    );
   });
 
-  it('opens the choices on change, and the line follows what is chosen', () => {
+  it('follows what is chosen, and stores the scene and the bell by their own names', () => {
     // #given
-    const { click, text, element } = page(LAST);
+    const { choose, sentence, click, started } = page(LAST);
     // #when
-    click('change');
-    for (const choice of ['metta', '30', 'darkroom', 'none']) click(choice);
+    choose('Practice', 'a body scan');
+    choose('Length', 'forty-five minutes');
+    choose('Scene', 'the dark');
+    choose('Bell', 'silence');
+    click('Connect the strap');
     // #then
-    expect([text('.begin-line'), text('.begin-more'), element.querySelector<HTMLElement>('.begin-rows')?.hidden]).toEqual([
-      'metta · 30 min',
-      'darkroom · none · change',
-      false,
+    expect(sentence()).toBe('Sit with a body scan for forty-five minutes, in the dark, with silence at each end.');
+    expect(started).toEqual([
+      ['connect', { practice: 'body-scan', minutes: 45, scene: 'darkroom', bell: 'none', practices: [] }],
     ]);
   });
 
-  it('connects the strap with the choices made, or tries a simulated one with them', () => {
+  it('offers your own practices after the five', () => {
+    // #given
+    const { select } = page({ ...LAST, practices: ['walking'] });
+    // #then
+    expect([...select('Practice').options].map((option) => option.textContent)).toEqual([
+      'the breath',
+      'zazen',
+      'metta',
+      'a body scan',
+      'open awareness',
+      'walking',
+      'something else…',
+    ]);
+  });
+
+  it('takes a practice of your own, typed into the sentence, and keeps it with a real sit', () => {
+    // #given
+    const { choose, type, enter, sentence, click, started, field } = page(LAST);
+    // #when
+    choose('Practice', 'something else…');
+    const focused = document.activeElement === field('Your practice');
+    type('Your practice', ' tea ');
+    enter('Your practice');
+    click('Connect the strap');
+    // #then
+    expect(focused).toBe(true);
+    expect(sentence()).toBe('Sit with tea for twenty minutes, in moonlight, with a bowl at each end.');
+    expect(started[0]?.[1]).toEqual({ ...LAST, practice: 'tea', practices: ['tea'] });
+  });
+
+  it('uses what is typed even when the strap is connected straight away', () => {
+    // #given
+    const { choose, type, click, started } = page(LAST);
+    choose('Practice', 'something else…');
+    // #when
+    type('Your practice', 'tea');
+    click('Connect the strap');
+    // #then
+    expect(started[0]?.[1].practice).toBe('tea');
+  });
+
+  it('doesn’t keep a practice from a simulated sit', () => {
+    // #given
+    const { choose, type, enter, click, started } = page(LAST);
+    choose('Practice', 'something else…');
+    type('Your practice', 'tea');
+    enter('Your practice');
+    // #when
+    click('Use a simulated strap');
+    // #then
+    expect(started).toEqual([['simulate', { ...LAST, practice: 'tea', practices: [] }]]);
+  });
+
+  it('goes back to what was chosen when the field is left empty', () => {
+    // #given
+    const { choose, type, enter, field, sentence } = page(LAST);
+    choose('Practice', 'something else…');
+    // #when
+    type('Your practice', 'te');
+    type('Your practice', '  ');
+    field('Your practice').dispatchEvent(new FocusEvent('blur'));
+    choose('Length', 'another length…');
+    type('Minutes', '40');
+    enter('Minutes', 'Escape');
+    // #then
+    expect(sentence()).toBe('Sit with zazen for twenty minutes, in moonlight, with a bowl at each end.');
+  });
+
+  it('takes a length from 1 to 600 minutes, and ignores the rest', () => {
+    // #given
+    const { choose, type, enter, sentence, click, started } = page(LAST);
+    // #when
+    choose('Length', 'another length…');
+    type('Minutes', '25');
+    type('Minutes', '2500');
+    enter('Minutes');
+    click('Connect the strap');
+    // #then
+    expect(sentence()).toContain('for twenty-five minutes,');
+    expect(started[0]?.[1].minutes).toBe(25);
+  });
+
+  it('shows a practice named with markup as the text it is', () => {
+    // #given
+    const { element, sentence } = page({ ...LAST, practice: '<b>x</b>', practices: ['<b>x</b>'] });
+    // #then
+    expect(sentence()).toContain('Sit with <b>x</b> for');
+    expect(element.querySelector('b')).toBeNull();
+  });
+});
+
+describe('the ways into a sit', () => {
+  it('are the strap, a simulated one, or not now', () => {
     // #given
     const strap = page(LAST);
     const simulated = page(LAST);
     // #when
     strap.click('Connect the strap');
-    simulated.click('or try it with a simulated strap');
+    simulated.click('Use a simulated strap');
     // #then
     expect([strap.started, simulated.started]).toEqual([[['connect', LAST]], [['simulate', LAST]]]);
+    expect([...strap.element.querySelectorAll('a')].map((a) => [a.textContent, a.getAttribute('href')])).toEqual([['Not now', '#/']]);
+    expect(strap.element.textContent).toContain('Wet the strap’s electrodes and put it on first');
   });
 
-  it('says it is connecting, and starts nothing more until the strap is connected or not', async () => {
+  it('say the strap is connecting, and start nothing more until it is connected or not', async () => {
     // #given
     let done = () => {};
     const connecting = new Promise<void>((resolve) => {
       done = resolve;
     });
-    const { element, click, started, text } = page(LAST, false, 'ready', null, () => connecting);
-    const ways = () =>
-      [...element.querySelectorAll('button')].filter((way) =>
-        ['Connect the strap', 'or try it with a simulated strap'].includes(way.textContent ?? ''),
-      );
+    const { click, button, started, text } = page(LAST, 'ready', null, () => connecting);
+    const ways = () => ['Connect the strap', 'Use a simulated strap'].map((way) => button(way).disabled);
     // #when
     click('Connect the strap');
     click('Connect the strap');
-    click('or try it with a simulated strap');
-    const waiting = [text('.begin-status'), ways().map((way) => way.disabled)];
+    click('Use a simulated strap');
+    const waiting = [text('[role="status"]'), ways()];
     done();
     await connecting;
     await Promise.resolve();
     // #then
     expect(started).toEqual([['connect', LAST]]);
     expect(waiting).toEqual(['Connecting to the strap…', [true, true]]);
-    expect([text('.begin-status'), ways().map((way) => way.disabled)]).toEqual(['', [false, false]]);
+    expect([text('[role="status"]'), ways()]).toEqual(['', [false, false]]);
   });
 
-  it('takes a practice of your own, and keeps it among your practices', () => {
+  it('are only the simulated strap where there is no Web Bluetooth, and say why', () => {
     // #given
-    const { click, clickIn, element, started, text } = page(LAST);
-    click('change');
-    clickIn('practice', 'other…');
-    const named = element.querySelector<HTMLInputElement>('input[name="practice"]');
-    // #when
-    if (named) {
-      named.value = 'walking';
-      named.dispatchEvent(new Event('input'));
-    }
-    click('Connect the strap');
-    // #then
-    expect(text('.begin-line')).toBe('walking · 20 min');
-    expect(started[0]?.[1]).toEqual({ ...LAST, practice: 'walking', practices: ['walking'] });
-  });
-
-  it('offers your own practices beside the five', () => {
-    // #given
-    const { element } = page({ ...LAST, practice: 'walking', practices: ['walking'] }, false);
-    // #when
-    const practices = [...element.querySelectorAll('.begin-row[data-row="practice"] button')].map((b) => b.textContent);
-    // #then
-    expect(practices).toEqual(['breath', 'zazen', 'metta', 'body scan', 'open awareness', 'walking', 'other…']);
-  });
-
-  it('takes a length of your own, in minutes', () => {
-    // #given
-    const { click, clickIn, element, text } = page(LAST);
-    click('change');
-    clickIn('minutes', 'other…');
-    const minutes = [...element.querySelectorAll<HTMLInputElement>('input[name="minutes"]')][0];
-    // #when
-    if (minutes) {
-      minutes.value = '25';
-      minutes.dispatchEvent(new Event('input'));
-    }
-    // #then
-    expect(text('.begin-line')).toBe('zazen · 25 min');
-  });
-
-  it('says recording needs Chrome or Edge where there is no Web Bluetooth, and keeps the simulated strap', () => {
-    // #given
-    const { element, text } = page(LAST, false, 'missing');
-    // #when
-    const buttons = [...element.querySelectorAll('button')].map((b) => b.textContent);
+    const { element, text } = page(LAST, 'missing');
     // #then
     expect(text('.begin-note')).toBe(
       'Recording needs Chrome or Edge on a computer or Android, and a Polar H10. Everything else works here, and so does a simulated sit.',
     );
-    expect(buttons).not.toContain('Connect the strap');
-    expect(buttons).toContain('or try it with a simulated strap');
+    expect([...element.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Use a simulated strap']);
   });
 
-  it('says when Bluetooth is off or missing on this device', () => {
+  it('say when Bluetooth is off or missing on this device', () => {
     // #given
-    const { element, text } = page(LAST, false, 'off');
-    // #when
-    const buttons = [...element.querySelectorAll('button')].map((b) => b.textContent);
+    const { element, text } = page(LAST, 'off');
     // #then
     expect(text('.begin-note')).toBe('Bluetooth is off or missing on this device.');
-    expect(buttons).not.toContain('Connect the strap');
+    expect([...element.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Use a simulated strap']);
   });
 
-  it('says why the strap didn’t connect, and offers to try again', () => {
+  it('say why the strap didn’t connect, and offer to try again', () => {
     // #given
     const problem = 'That device doesn’t send heart rate.';
-    const { click, started, text } = page(LAST, false, 'ready', problem);
+    const { click, started, text } = page(LAST, 'ready', problem);
     // #when
     click('Try again');
     // #then
-    expect([text('.begin-problem'), started]).toEqual([problem, [['connect', LAST]]]);
+    expect([text('[role="alert"]'), started]).toEqual([problem, [['connect', LAST]]]);
   });
-});
 
-describe('the way to Begin a sit', () => {
-  it('is a link to the begin page', () => {
+  it('are reached by a link to the begin page', () => {
     // #given
     const link = beginLink();
-    // #when
-    const shown = [link.tagName, link.getAttribute('href'), link.textContent];
     // #then
-    expect(shown).toEqual(['A', '#/begin', 'Begin a sit']);
+    expect([link.tagName, link.getAttribute('href'), link.textContent]).toEqual(['A', '#/begin', 'Begin a sit']);
   });
 });

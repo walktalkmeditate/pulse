@@ -58,6 +58,7 @@ export interface Lake {
   /** Follows the page's scroll between two places. */
   scrolled(mix: ScrollMix): void;
   look(theme: Theme, hemisphere: Hemisphere): void;
+  /** Shows these; what was shown before stays until the camera has gone where it goes next. */
   show(...layers: Layer[]): void;
   /** A heartbeat: a ring from the stone, while someone is on it. */
   beat(): void;
@@ -107,6 +108,8 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   let look = LOOKS.dark;
   let falling: Falling | null = null;
   let layers: Layer[] = [];
+  /** What was shown before, on its way out while the camera leaves it. */
+  let leaving: Layer[] = [];
   let place: Place = 'arrival';
   let mix: ScrollMix | null = null;
   let view = viewAt(place, frame);
@@ -184,12 +187,14 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   function land(): void {
     const landed = glide;
     glide = null;
+    leaving = [];
     view = goal();
     landed?.arrived();
   }
 
   function moveCamera(dt: number): void {
     if (!glide) {
+      leaving = [];
       view = goal();
       return;
     }
@@ -222,10 +227,11 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     if (!pen) return;
     const scene: Scene = { pen, density, view, frame, look, now, dt, rings, waves: rings.at(now), stir: stirred, breath };
     if (moving || resized) water.draw(scene, moonPlace(frame), phase);
-    for (const layer of layers) layer.under?.(scene);
+    const shown = [...leaving, ...layers];
+    for (const layer of shown) layer.under?.(scene);
     stone.draw(scene);
     if (!reduced) falling?.draw(pen, view, frame, look.theme, now, 1);
-    for (const layer of layers) layer.over?.(scene);
+    for (const layer of shown) layer.over?.(scene);
   }
 
   const ring = (x: number, z: number, kind: RingKind) => {
@@ -286,6 +292,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
       if (wanted !== '') paint();
     },
     show(...next) {
+      leaving = [...leaving, ...layers].filter((layer) => !next.includes(layer));
       layers = next;
     },
     beat() {

@@ -38,3 +38,18 @@ export function counted(n: number, one: string): string {
 export function capital(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
+
+const PRACTICE_WORDS: Record<string, string> = {
+  breath: 'the breath',
+  'body-scan': 'a body scan',
+  'open-awareness': 'open awareness',
+};
+
+/** A practice as a sentence names it; your own as you typed it. */
+export function practiceWords(practice: string): string {
+  return PRACTICE_WORDS[practice] ?? practice;
+}
+
+export function lengthWords(minutes: number | null): string {
+  return minutes === null ? 'as long as it takes' : counted(minutes, 'minute');
+}

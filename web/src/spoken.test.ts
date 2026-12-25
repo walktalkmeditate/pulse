@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { capital, counted, numberWords } from './spoken';
+import { capital, counted, lengthWords, numberWords, practiceWords } from './spoken';
 
 describe('numbers in words', () => {
   it('are spelled out below a hundred', () => {
@@ -29,5 +29,29 @@ describe('numbers in words', () => {
   it('can begin a sentence', () => {
     // #then
     expect([capital('thirteen sits'), capital('')]).toEqual(['Thirteen sits', '']);
+  });
+});
+
+describe('a sit in words', () => {
+  it('names each practice as the sentence does, and your own as you typed it', () => {
+    // #then
+    expect(['breath', 'zazen', 'metta', 'body-scan', 'open-awareness', 'tea in the garden'].map(practiceWords)).toEqual([
+      'the breath',
+      'zazen',
+      'metta',
+      'a body scan',
+      'open awareness',
+      'tea in the garden',
+    ]);
+  });
+
+  it('says how long it is, or that it has no end', () => {
+    // #then
+    expect([null, 1, 25, 600].map(lengthWords)).toEqual([
+      'as long as it takes',
+      'one minute',
+      'twenty-five minutes',
+      '600 minutes',
+    ]);
   });
 });

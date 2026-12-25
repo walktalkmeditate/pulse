@@ -13,7 +13,7 @@ describe('a sit’s choices', () => {
     // #when
     const read = readChoices(fresh);
     // #then
-    expect(read).toEqual({ choices: DEFAULT_CHOICES, first: true });
+    expect(read).toEqual(DEFAULT_CHOICES);
     expect(DEFAULT_CHOICES).toEqual({ practice: 'breath', minutes: null, scene: 'corona', bell: 'bowl', practices: [] });
   });
 
@@ -24,7 +24,7 @@ describe('a sit’s choices', () => {
     // #when
     saveChoices(kept, last);
     // #then
-    expect(readChoices(kept)).toEqual({ choices: last, first: false });
+    expect(readChoices(kept)).toEqual(last);
   });
 
   it('fall back to the defaults when what was kept can’t be read', () => {
@@ -33,6 +33,6 @@ describe('a sit’s choices', () => {
     // #when
     const read = readChoices(kept);
     // #then
-    expect(read).toEqual({ choices: DEFAULT_CHOICES, first: true });
+    expect(read).toEqual(DEFAULT_CHOICES);
   });
 });

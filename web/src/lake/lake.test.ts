@@ -110,6 +110,25 @@ describe('the lake', () => {
     expect(scenes.at(-1)!.now).toBe(scenes[0]!.now);
   });
 
+  it('keeps what was shown until the camera has gone elsewhere', () => {
+    // #given
+    const seen: string[] = [];
+    lake.show({ under: () => void seen.push('before') });
+    pass(0.1);
+    seen.splice(0);
+    // #when
+    lake.show({ under: () => void seen.push('after') });
+    void lake.go('choose', 1);
+    pass(0.5);
+    const during = new Set(seen.splice(0));
+    pass(0.6);
+    seen.splice(0);
+    pass(0.1);
+    // #then
+    expect(during).toEqual(new Set(['before', 'after']));
+    expect(new Set(seen)).toEqual(new Set(['after']));
+  });
+
   it('rings the water for a heartbeat only while someone is on the stone', () => {
     // #given
     const scenes = watching();

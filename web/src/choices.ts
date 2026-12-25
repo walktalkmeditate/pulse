@@ -25,15 +25,15 @@ export const DEFAULT_CHOICES: SitChoices = { practice: 'breath', minutes: null, 
 
 type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem'>;
 
-/** The choices of the last sit, or the defaults and `first` when there was none. */
-export function readChoices(storage: Storage): { choices: SitChoices; first: boolean } {
+/** The choices of the last sit, or the defaults when there was none. */
+export function readChoices(storage: Storage): SitChoices {
   try {
     const kept: unknown = JSON.parse(storage.getItem(KEY) ?? 'null');
-    if (isChoices(kept)) return { choices: kept, first: false };
+    if (isChoices(kept)) return kept;
   } catch {
     // What was kept can't be read; start again from the defaults.
   }
-  return { choices: DEFAULT_CHOICES, first: true };
+  return DEFAULT_CHOICES;
 }
 
 export function saveChoices(storage: Storage, choices: SitChoices): void {

@@ -41,6 +41,7 @@ export interface FirstVisitDeps {
  */
 export class FirstVisit {
   readonly element: HTMLElement;
+  readonly rings = true;
   private readonly notes = el('div', { class: 'notes' });
   private readonly clock = el('p', { class: 'clock', 'aria-hidden': 'true' });
   private readonly moon: MoonCaption;

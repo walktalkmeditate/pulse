@@ -1,15 +1,17 @@
 import type { BluetoothState } from './bluetooth';
-import { BELLS, LENGTHS, lengthText, minutesOf, PRACTICES, SCENES, type SitChoices } from './choices';
+import { BELLS, LENGTHS, minutesOf, PRACTICES, SCENES, type SitChoices } from './choices';
 import { el } from './dom';
 import { BEGIN_HREF } from './routes';
+import { lengthWords, practiceWords } from './spoken';
 
-const OTHER = 'other…';
 const HINT =
   'Wet the strap’s electrodes and put it on first; it wakes on skin contact. Close Polar Beat or a watch that may be holding it.';
 const NO_BLUETOOTH =
   'Recording needs Chrome or Edge on a computer or Android, and a Polar H10. Everything else works here, and so does a simulated sit.';
 const BLUETOOTH_OFF = 'Bluetooth is off or missing on this device.';
 const CONNECTING = 'Connecting to the strap…';
+const SCENE_WORDS = { corona: 'moonlight', darkroom: 'the dark' };
+const BELL_WORDS = { bowl: 'a bowl', none: 'silence' };
 
 /** The ways into a sit; each settles once its strap's sit is over, or once there is no strap. */
 export interface BeginActions {
@@ -17,94 +19,53 @@ export interface BeginActions {
   simulate(choices: SitChoices): Promise<void>;
 }
 
-/**
- * Begin a sit: your last sit as one line, with every choice a "change" away
- * (open from the start the very first time), then the strap or a simulated one.
- */
+/** Begin a sit: one sentence, starting from your last sit, with every choice a blank in it. */
 export function beginPage(
   initial: SitChoices,
-  first: boolean,
   state: BluetoothState,
   actions: BeginActions,
   problem: string | null = null,
 ): HTMLElement {
   const choices: SitChoices = { ...initial, practices: [...initial.practices] };
-  const line = el('p', { class: 'begin-line' });
-  const more = el('p', { class: 'begin-more' });
-  const change = button('change', 'link', () => {
-    rows.hidden = false;
+  const practice = blank({
+    label: 'Practice',
+    known: [...new Set([...PRACTICES, ...choices.practices, choices.practice])],
+    chosen: choices.practice,
+    words: practiceWords,
+    choose: (chosen) => (choices.practice = chosen),
+    own: {
+      offer: 'something else…',
+      field: el('input', { type: 'text', 'aria-label': 'Your practice', maxlength: '60', autocomplete: 'off' }),
+      read: (typed) => typed.trim() || null,
+    },
   });
-  const marks: (() => void)[] = [];
-  const redraw = () => {
-    line.textContent = `${choices.practice} · ${lengthText(choices.minutes)}`;
-    more.replaceChildren(`${choices.scene} · ${choices.bell} · `, change);
-    for (const mark of marks) mark();
-  };
-
-  const practices = [...PRACTICES, ...choices.practices.filter((practice) => !PRACTICES.includes(practice))];
-  const named = el('input', { type: 'text', name: 'practice', 'aria-label': 'your practice', hidden: '' });
-  named.addEventListener('input', () => {
-    const typed = named.value.trim();
-    if (typed) choices.practice = typed;
-    redraw();
+  const length = blank({
+    label: 'Length',
+    known: [...new Set([...LENGTHS, choices.minutes])],
+    chosen: choices.minutes,
+    words: lengthWords,
+    choose: (chosen) => (choices.minutes = chosen),
+    own: {
+      offer: 'another length…',
+      field: el('input', { type: 'number', 'aria-label': 'Minutes', min: '1', max: '600', inputmode: 'numeric' }),
+      unit: ' minutes',
+      read: minutesOf,
+    },
   });
-  const typedMinutes = el('input', { type: 'number', name: 'minutes', min: '1', max: '600', 'aria-label': 'minutes', hidden: '' });
-  typedMinutes.addEventListener('input', () => {
-    const minutes = minutesOf(typedMinutes.value);
-    if (minutes !== null) choices.minutes = minutes;
-    redraw();
+  const scene = blank({
+    label: 'Scene',
+    known: SCENES,
+    chosen: choices.scene,
+    words: (name) => SCENE_WORDS[name],
+    choose: (chosen) => (choices.scene = chosen),
   });
-
-  const rows = el(
-    'div',
-    { class: 'begin-rows' },
-    row('practice', 'practice', [
-      ...practices.map((practice) =>
-        chip(practice.replaceAll('-', ' '), () => choices.practice === practice, () => {
-          choices.practice = practice;
-          named.hidden = true;
-        }),
-      ),
-      chip(OTHER, () => !practices.includes(choices.practice), () => {
-        named.hidden = false;
-        named.focus();
-      }),
-      named,
-    ]),
-    row('minutes', 'length', [
-      ...LENGTHS.map((minutes) =>
-        chip(minutes === null ? 'open' : String(minutes), () => choices.minutes === minutes, () => {
-          choices.minutes = minutes;
-          typedMinutes.hidden = true;
-        }),
-      ),
-      chip(OTHER, () => !LENGTHS.includes(choices.minutes), () => {
-        typedMinutes.hidden = false;
-        typedMinutes.focus();
-      }),
-      typedMinutes,
-    ]),
-    row(
-      'scene',
-      'scene',
-      SCENES.map((scene) => chip(scene, () => choices.scene === scene, () => (choices.scene = scene))),
-    ),
-    row(
-      'bell',
-      'bell',
-      BELLS.map((bell) => chip(bell, () => choices.bell === bell, () => (choices.bell = bell))),
-    ),
-  );
-  rows.hidden = !first;
-
-  function chip(label: string, chosen: () => boolean, choose: () => void): HTMLButtonElement {
-    const node = button(label, 'chip', () => {
-      choose();
-      redraw();
-    });
-    marks.push(() => node.setAttribute('aria-pressed', String(chosen())));
-    return node;
-  }
+  const bell = blank({
+    label: 'Bell',
+    known: BELLS,
+    chosen: choices.bell,
+    words: (mode) => BELL_WORDS[mode],
+    choose: (chosen) => (choices.bell = chosen),
+  });
 
   const status = el('p', { class: 'begin-status', role: 'status' });
   const starts: HTMLButtonElement[] = [];
@@ -122,34 +83,108 @@ export function beginPage(
     go().then(done, done);
   };
 
-  const ways: Node[] = [];
-  if (problem !== null) ways.push(el('p', { class: 'begin-problem' }, problem));
+  const simulate = button('Use a simulated strap', 'plain', () => start(() => actions.simulate({ ...choices }), ''));
+  starts.push(simulate);
   if (state === 'ready') {
-    const connect = button(problem === null ? 'Connect the strap' : 'Try again', 'begin', () =>
+    const connect = button(problem === null ? 'Connect the strap' : 'Try again', 'go', () =>
       start(() => actions.connect(withOwnPractice(choices)), CONNECTING),
     );
-    starts.push(connect);
-    ways.push(el('p', { class: 'actions' }, connect), status);
-  } else {
-    ways.push(el('p', { class: 'begin-note' }, state === 'missing' ? NO_BLUETOOTH : BLUETOOTH_OFF));
+    starts.unshift(connect);
   }
-  const simulate = button('or try it with a simulated strap', 'link', () => start(() => actions.simulate({ ...choices }), ''));
-  starts.push(simulate);
-  ways.push(el('p', {}, simulate));
-  if (state === 'ready') ways.push(el('p', { class: 'small' }, HINT));
+  return el(
+    'section',
+    { class: 'begin-sit' },
+    el('h1', { class: 'unseen' }, 'Begin a sit'),
+    el('p', { class: 'sentence' }, 'Sit with ', practice, ' for ', length, ', in ', scene, ', with ', bell, ' at each end.'),
+    problem !== null && el('p', { class: 'begin-note', role: 'alert' }, problem),
+    state !== 'ready' && el('p', { class: 'begin-note' }, state === 'missing' ? NO_BLUETOOTH : BLUETOOTH_OFF),
+    el('p', { class: 'ways' }, ...starts, el('a', { class: 'plain', href: '#/' }, 'Not now')),
+    status,
+    state === 'ready' && el('p', { class: 'small' }, HINT),
+  );
+}
 
-  redraw();
-  return el('section', { class: 'begin-sit' }, el('h1', {}, 'Begin a sit'), line, more, rows, ...ways);
+interface Blank<T> {
+  label: string;
+  known: readonly T[];
+  chosen: T;
+  words(value: T): string;
+  choose(value: T): void;
+  /** A last option that opens a field for something not offered. */
+  own?: { offer: string; field: HTMLInputElement; unit?: string; read(typed: string): T | null };
+}
+
+/**
+ * One blank of the sentence: the chosen words, under a see-through `<select>`
+ * that brings the device's own picker, so the words can wrap as text does.
+ */
+function blank<T>({ label, known, chosen, words, choose, own }: Blank<T>): HTMLElement {
+  const values = [...known];
+  const shown = el('span', { 'aria-hidden': 'true' });
+  const select = el('select', { 'aria-label': label });
+  const picked = el('span', { class: 'blank' }, shown, select);
+  const field = own && el('span', { class: 'typed', hidden: '' }, own.field, own.unit);
+  let kept = chosen;
+
+  const fill = () => {
+    const options = values.map((value, i) => el('option', { value: String(i) }, words(value)));
+    if (own) options.push(el('option', { value: 'own' }, own.offer));
+    select.replaceChildren(...options);
+  };
+  const settle = (value: T) => {
+    if (!values.includes(value)) {
+      values.push(value);
+      fill();
+    }
+    kept = value;
+    select.value = String(values.indexOf(value));
+    shown.textContent = words(value);
+    choose(value);
+  };
+  fill();
+  settle(chosen);
+
+  select.addEventListener('change', () => {
+    if (select.value !== 'own') {
+      settle(values[Number(select.value)]!);
+      return;
+    }
+    own!.field.value = '';
+    picked.hidden = true;
+    field!.hidden = false;
+    own!.field.focus();
+  });
+  if (!own || !field) return el('span', {}, picked);
+
+  let typed: T | null = null;
+  const close = (value: T) => {
+    typed = null;
+    field.hidden = true;
+    picked.hidden = false;
+    settle(value);
+  };
+  own.field.addEventListener('input', () => {
+    typed = own.field.value.trim() === '' ? null : (own.read(own.field.value) ?? typed);
+    choose(typed ?? kept);
+  });
+  own.field.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    close(event.key === 'Enter' ? (typed ?? kept) : kept);
+    select.focus();
+  });
+  own.field.addEventListener('blur', (event) => {
+    const pressing = event.relatedTarget instanceof HTMLButtonElement;
+    if (!field.hidden && !pressing) close(typed ?? kept);
+  });
+  return el('span', {}, picked, field);
 }
 
 /** The choices, with a practice of your own kept among your practices. */
 function withOwnPractice(choices: SitChoices): SitChoices {
   const own = !PRACTICES.includes(choices.practice) && !choices.practices.includes(choices.practice);
   return { ...choices, practices: own ? [...choices.practices, choices.practice] : [...choices.practices] };
-}
-
-function row(name: string, label: string, children: Node[]): HTMLElement {
-  return el('div', { class: 'begin-row', 'data-row': name }, el('span', { class: 'label' }, label), ...children);
 }
 
 function button(label: string, className: string, run: () => void): HTMLButtonElement {

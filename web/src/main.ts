@@ -73,6 +73,8 @@ const CHART_PX = { least: 300, most: 860 };
 /** A page over the lake that follows it, from when it is put up until it is taken down. */
 interface LakeView {
   element: HTMLElement;
+  /** Whether it rings the page's bell, so the header offers one. */
+  rings?: boolean;
   enter(): void;
   leave(): void;
 }
@@ -143,7 +145,7 @@ async function boot(): Promise<void> {
   const browser = store instanceof BrowserStore ? { store, journals: await Journals.open(indexedDB), locks: browserLocks(navigator) } : null;
   const system = matchMedia('(prefers-color-scheme: dark)');
   const saved = readPref(document.cookie, HEMISPHERE_KEY);
-  const lake = createLake({ reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  const lake = createLake({ reduced: reducedMotion() });
   document.body.prepend(lake.element);
   const page: Page = {
     store,
@@ -194,6 +196,7 @@ async function render(page: Page): Promise<void> {
   }
   document.documentElement.dataset.theme = page.theme;
   const app = document.getElementById('app')!;
+  const [before, wasOnLake, scrolled] = [app.querySelector('main'), document.body.dataset.ground === 'lake', scrollY];
   const main = el('main', {});
   const route = parseRoute(location.hash);
   const onLake = route.page === 'begin' || route.page === 'minute' || (route.page === 'wall' && page.store.kind === 'browser');
@@ -202,12 +205,11 @@ async function render(page: Page): Promise<void> {
   page.lake.rest(!onLake);
   const wholeScreen = route.page === 'begin' || route.page === 'minute';
   app.replaceChildren(header(page), main, ...(wholeScreen ? [] : [footer(page)]));
+  if (before && wasOnLake && onLake) fadeOut(app, before, scrolled);
   try {
     if (route.page === 'begin' && page.browser) {
       page.sit = null;
-      page.lake.show();
-      void page.lake.go('choose');
-      main.append(beginView(page, page.browser));
+      mount(page, main, choosing(page, page.browser));
     } else if (route.page === 'minute') {
       page.sit = null;
       mount(page, main, minute(page));
@@ -273,6 +275,22 @@ async function render(page: Page): Promise<void> {
   }
 }
 
+/** Lets the words of a page that was over the lake fade while the camera leaves them. */
+function fadeOut(app: HTMLElement, words: HTMLElement, scrolled: number): void {
+  if (reducedMotion()) return;
+  words.inert = true;
+  words.className = 'fading';
+  words.style.top = `${-scrolled}px`;
+  words.addEventListener('animationend', (event) => {
+    if (event.target === words) words.remove();
+  });
+  app.append(words);
+}
+
+function reducedMotion(): boolean {
+  return matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 /** Puts up a page that follows the lake, under a header with a bell for it. */
 function mount(page: Page, main: HTMLElement, view: LakeView): void {
   page.view = view;
@@ -308,7 +326,7 @@ function story(page: Page, cutShort: Unfinished[]): FirstVisit {
     lake: page.lake,
     inkOf,
     bell: () => ringPageBell(page),
-    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reduced: reducedMotion(),
     today: new Date(),
     onImport: (files) => void importInto(page, files),
   });
@@ -392,12 +410,12 @@ function redraw(page: Page): void {
 }
 
 /**
- * Begin a sit, once the browser has said whether it can reach a strap, below
- * any sits cut short: a tab reopened after a crash comes back here.
+ * Begin a sit, once the browser has said whether it can reach a strap, with
+ * any sits cut short below: a tab reopened after a crash comes back here.
  */
-function beginView(page: Page, browser: Browser): HTMLElement {
-  const { choices, first } = readChoices(localStorage);
-  const notes = el('div', {});
+function choosing(page: Page, browser: Browser): LakeView {
+  const choices = readChoices(localStorage);
+  const notes = el('div', { class: 'notes' });
   const holder = el('div', {});
   const problem = page.beginProblem;
   page.beginProblem = null;
@@ -406,7 +424,6 @@ function beginView(page: Page, browser: Browser): HTMLElement {
     holder.replaceChildren(
       beginPage(
         choices,
-        first,
         state,
         {
           connect: (made) => connect(page, browser, made),
@@ -417,7 +434,20 @@ function beginView(page: Page, browser: Browser): HTMLElement {
       ),
     ),
   );
-  return el('div', {}, notes, holder);
+  const element = el('div', { class: 'choosing', tabindex: '-1' }, holder, notes);
+  const escape = (event: KeyboardEvent) => {
+    if (event.key === 'Escape') location.hash = '#/';
+  };
+  return {
+    element,
+    enter: () => {
+      page.lake.show();
+      void page.lake.go('choose');
+      addEventListener('keydown', escape);
+      element.focus({ preventScroll: true });
+    },
+    leave: () => removeEventListener('keydown', escape),
+  };
 }
 
 /** Opens the browser's strap picker on the click, and begins the sit once a strap is connected. */
@@ -426,14 +456,17 @@ async function connect(page: Page, browser: Browser, choices: SitChoices): Promi
   if (!bluetooth) return;
   saveChoices(localStorage, choices);
   let strap: Strap | null;
+  const stillWanted = () => parseRoute(location.hash).page === 'begin';
   try {
     strap = await connectStrap(bluetooth, browserClock);
   } catch (err) {
+    if (!stillWanted()) return;
     page.beginProblem = message(err);
     void render(page);
     return;
   }
-  if (strap) await startSit(page, browser, strap, choices);
+  if (strap && !stillWanted()) strap.close();
+  else if (strap) await startSit(page, browser, strap, choices);
 }
 
 async function startSit(page: Page, browser: Browser, strap: Strap, choices: SitChoices): Promise<void> {
@@ -481,7 +514,7 @@ function flowDeps(page: Page, browser: Browser, app: HTMLElement): FlowDeps {
       else location.hash = hash;
     },
     newId: () => crypto.randomUUID(),
-    reduced: matchMedia('(prefers-reduced-motion: reduce)').matches,
+    reduced: reducedMotion(),
     touch: matchMedia('(pointer: coarse)').matches,
     log: (line) => console.debug(`pulse: ${line}`),
   };
@@ -647,7 +680,7 @@ function header(page: Page): HTMLElement {
       changeTheme(page, otherTheme(page.theme));
       document.cookie = prefCookie(THEME_KEY, page.theme);
     },
-    bell: page.view && {
+    bell: !page.view?.rings ? null : {
       on: page.bellOn,
       turn: (on) => {
         page.bellOn = on;

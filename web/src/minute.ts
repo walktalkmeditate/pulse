@@ -72,6 +72,7 @@ export interface MinuteDeps {
 /** A minute on the lake without a strap: a press held for each in-breath leaves a dash, and nothing is kept. */
 export class MinutePage implements Layer {
   readonly element: HTMLElement;
+  readonly rings = true;
   private readonly ask = el('p', { class: 'line' });
   private readonly more = el('p', { class: 'under' });
   private readonly again = el('button', { class: 'go', type: 'button', hidden: '' }, 'Another minute');
