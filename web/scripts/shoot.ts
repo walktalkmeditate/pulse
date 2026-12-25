@@ -2,7 +2,7 @@
  * Photographs the running site in headless Chrome, to look at every state of
  * the lake by eye:
  *
- *   npx vite preview --port 4199 &
+ *   npx vite preview --port 4199 --host 127.0.0.1 &
  *   node scripts/shoot.ts http://127.0.0.1:4199/ out '[{"name":"home","size":[1440,900],
  *     "steps":[{"run":"scrollTo(0, 2000)","wait":2000,"shot":"story"}]}]'
  *
@@ -34,6 +34,9 @@ interface View {
 const [site, out, plan] = process.argv.slice(2);
 if (!site || !out || !plan) throw new Error('usage: shoot.ts <site> <folder> <views as JSON>');
 const views: View[] = JSON.parse(plan);
+await fetch(site).catch(() => {
+  throw new Error(`nothing answers at ${site}`);
+});
 mkdirSync(out, { recursive: true });
 
 const chrome = spawn(

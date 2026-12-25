@@ -1,0 +1,43 @@
+.lake {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100vh;
+  height: 100lvh;
+  z-index: 0;
+}
+
+.lake canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.lake canvas:not(.lake-ink) {
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.lake.painted canvas:not(.lake-ink) {
+  opacity: 1;
+}
+
+.lake-ink {
+  pointer-events: none;
+}
+
+[data-ground='paper'] .lake {
+  visibility: hidden;
+}
+
+[data-ground='lake'] .top {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 5;
+  padding: 20px var(--edge) 0;
+  pointer-events: none;
+}
+
+[data-ground='lake'] .top > * {
+  pointer-events: auto;
+}

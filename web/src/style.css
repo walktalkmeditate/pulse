@@ -2,6 +2,10 @@
 :root {
   --paper: light-dark(#f3f1eb, #12161d);
   --ink: light-dark(#2c241e, #e8e1d5);
+  --paper-rgb: 243, 241, 235;
+  --ink-rgb: 44, 36, 30;
+  --lantern: light-dark(#8a5a17, #e2a65a);
+  --edge: clamp(20px, 7.4vw, 118px);
   --quiet: light-dark(rgba(44, 36, 30, 0.62), rgba(232, 225, 213, 0.62));
   --line: rgba(128, 120, 110, 0.22);
   --display: 'Cormorant Garamond', Georgia, serif;
@@ -15,6 +19,15 @@
 
 [data-theme='dark'] {
   color-scheme: dark;
+  --paper-rgb: 18, 22, 29;
+  --ink-rgb: 232, 225, 213;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --paper-rgb: 18, 22, 29;
+    --ink-rgb: 232, 225, 213;
+  }
 }
 
 * {
@@ -33,24 +46,52 @@ a {
 }
 
 #app {
+  position: relative;
+  z-index: 1;
+}
+
+[data-ground='paper'] #app {
   max-width: 960px;
   margin: 0 auto;
   padding: 16px 24px 32px;
 }
 
-header {
+:focus-visible {
+  outline: 2px solid var(--lantern);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.top {
   display: flex;
   justify-content: space-between;
-  align-items: baseline;
+  align-items: center;
 }
 
 .word {
+  display: flex;
+  align-items: center;
+  gap: 12px;
   font-family: var(--display);
-  font-size: 28px;
+  font-size: 29px;
+  line-height: 1;
   text-decoration: none;
 }
 
+.mark svg {
+  display: block;
+  width: 36px;
+  height: 36px;
+}
+
+.tools {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
 button.theme,
+button.bell,
 button.link {
   background: none;
   border: none;
@@ -60,8 +101,33 @@ button.link {
   padding: 4px;
 }
 
+button.bell {
+  font-size: 14px;
+}
+
+button.bell:hover {
+  color: var(--ink);
+}
+
 button.theme {
-  font-size: 18px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin: -8px;
+}
+
+button.theme span {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: 0 0 14px rgba(var(--ink-rgb), 0.35);
+}
+
+[data-theme='light'] button.theme span {
+  background: none;
+  box-shadow: inset -5px -2px 0 0 var(--ink);
 }
 
 button.link {

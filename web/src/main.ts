@@ -1,8 +1,10 @@
+import '@fontsource/cormorant-garamond/300.css';
 import '@fontsource/cormorant-garamond/400.css';
 import '@fontsource/cormorant-garamond/400-italic.css';
 import '@fontsource/lato/400.css';
 import '@fontsource/lato/700.css';
 import './style.css';
+import './lake.css';
 
 import { beginLink, beginPage } from './begin';
 import { type AudioLike, Bell } from './bell';
@@ -10,12 +12,12 @@ import { bluetoothOf, bluetoothState, connectStrap } from './bluetooth';
 import { BrowserStore } from './browser-store';
 import { readChoices, type SitChoices, saveChoices } from './choices';
 import { browserClock } from './clock';
-import { colophon } from './colophon';
 import { el, prose } from './dom';
 import { downloadName, type Kind, saveFile, sealPng } from './downloads';
 import { firstVisit } from './first-visit';
 import { UpgradeBlocked } from './idb';
 import { Journals } from './journal';
+import { createLake, type Lake } from './lake/lake';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
 import { browserLocks, type Locks } from './locks';
@@ -25,6 +27,7 @@ import { recoverSit, type Unfinished, unfinishedSits } from './recovery';
 import { recoveredText, recoveryNotes } from './recovery-notes';
 import { parseRoute } from './routes';
 import { guessHemisphere, type Hemisphere, HEMISPHERE_KEY } from './season';
+import { pageFooter, pageHeader, readPageBell } from './shell';
 import { legendText, metaLine, sitPage } from './sit';
 import { browserScreen, canvasRevealPainter, type FlowDeps, runSit } from './sit-flow';
 import { browserFrames, canvasDrawer } from './sit-screen';
@@ -68,6 +71,10 @@ const CHART_PX = { least: 300, most: 860 };
 
 interface Page {
   store: SessionStore;
+  lake: Lake;
+  /** The bowl the lake's own pages ring, once someone has turned it on. */
+  bell: Bell;
+  bellOn: boolean;
   theme: Theme;
   hemisphere: Hemisphere;
   kept: KeptWall;
@@ -126,8 +133,13 @@ async function boot(): Promise<void> {
   const browser = store instanceof BrowserStore ? { store, journals: await Journals.open(indexedDB), locks: browserLocks(navigator) } : null;
   const system = matchMedia('(prefers-color-scheme: dark)');
   const saved = readPref(document.cookie, HEMISPHERE_KEY);
+  const lake = createLake({ reduced: matchMedia('(prefers-reduced-motion: reduce)').matches });
+  document.body.prepend(lake.element);
   const page: Page = {
     store,
+    lake,
+    bell: new Bell(audioContext, 'bowl'),
+    bellOn: readPageBell(localStorage),
     theme: chosenTheme(readPref(document.cookie, THEME_KEY), system.matches),
     hemisphere:
       saved === 'north' || saved === 'south'
@@ -167,8 +179,12 @@ async function render(page: Page): Promise<void> {
   document.documentElement.dataset.theme = page.theme;
   const app = document.getElementById('app')!;
   const main = el('main', {});
-  app.replaceChildren(header(page), main, footer(page));
   const route = parseRoute(location.hash);
+  const onLake = route.page === 'begin' || route.page === 'minute' || (route.page === 'wall' && page.store.kind === 'browser');
+  document.body.dataset.ground = onLake ? 'lake' : 'paper';
+  page.lake.look(page.theme, page.hemisphere);
+  page.lake.rest(!onLake);
+  app.replaceChildren(header(page), main, footer(page));
   try {
     if (route.page === 'begin' && page.browser) {
       page.sit = null;
@@ -540,24 +556,26 @@ function message(err: unknown): string {
 }
 
 function header(page: Page): HTMLElement {
-  const toggle = el('button', { class: 'theme', type: 'button', 'aria-label': 'Switch light and dark' }, '◐');
-  toggle.addEventListener('click', () => {
-    page.theme = otherTheme(page.theme);
-    document.cookie = prefCookie(THEME_KEY, page.theme);
-    void render(page);
+  return pageHeader({
+    theme: page.theme,
+    changeTheme: () => {
+      page.theme = otherTheme(page.theme);
+      document.cookie = prefCookie(THEME_KEY, page.theme);
+      void render(page);
+    },
+    bell: null,
   });
-  return el('header', {}, el('a', { class: 'word', href: '#/' }, 'pulse'), toggle);
 }
 
 function footer(page: Page): HTMLElement {
-  const other: Hemisphere = page.hemisphere === 'north' ? 'south' : 'north';
-  const flip = el('button', { class: 'link', type: 'button' }, `use the ${other}ern seasons`);
-  flip.addEventListener('click', () => {
-    page.hemisphere = other;
-    document.cookie = prefCookie(HEMISPHERE_KEY, other);
-    void render(page);
+  return pageFooter({
+    hemisphere: page.hemisphere,
+    changeHemisphere: () => {
+      page.hemisphere = page.hemisphere === 'north' ? 'south' : 'north';
+      document.cookie = prefCookie(HEMISPHERE_KEY, page.hemisphere);
+      void render(page);
+    },
   });
-  return el('footer', {}, el('p', {}, `Seasons follow the ${page.hemisphere}ern hemisphere · `, flip), colophon());
 }
 
 boot().catch((err) => cantStart(document.getElementById('app')!, err, kind));

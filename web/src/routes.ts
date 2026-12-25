@@ -1,11 +1,13 @@
-export type Route = { page: 'wall' } | { page: 'begin' } | { page: 'sit'; file: string } | { page: 'practice'; name: string };
+export type Route = { page: 'wall' } | { page: 'begin' } | { page: 'minute' } | { page: 'sit'; file: string } | { page: 'practice'; name: string };
 
 export const BEGIN_HREF = '#/begin';
+export const MINUTE_HREF = '#/minute';
 const SIT = '#/sit/';
 const PRACTICE = '#/practice/';
 
 export function parseRoute(hash: string): Route {
   if (hash === BEGIN_HREF) return { page: 'begin' };
+  if (hash === MINUTE_HREF) return { page: 'minute' };
   const sit = named(hash, SIT);
   if (sit) return { page: 'sit', file: sit };
   const practice = named(hash, PRACTICE);

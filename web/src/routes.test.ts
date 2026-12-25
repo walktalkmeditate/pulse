@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEGIN_HREF, parseRoute, practiceHref, sitHref } from './routes';
+import { BEGIN_HREF, MINUTE_HREF, parseRoute, practiceHref, sitHref } from './routes';
 
 describe('routes', () => {
   it('opens on the wall', () => {
@@ -34,6 +34,15 @@ describe('routes', () => {
     const route = parseRoute(hash);
     // #then
     expect([hash, route]).toEqual(['#/begin', { page: 'begin' }]);
+  });
+
+  it('opens the minute without a strap', () => {
+    // #given
+    const hash = MINUTE_HREF;
+    // #when
+    const route = parseRoute(hash);
+    // #then
+    expect([hash, route]).toEqual(['#/minute', { page: 'minute' }]);
   });
 
   it('treats a broken practice link as the wall', () => {
