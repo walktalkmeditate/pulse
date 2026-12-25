@@ -8,7 +8,7 @@ import './lake.css';
 
 import { beginPage } from './begin';
 import { type AudioLike, Bell } from './bell';
-import { bluetoothOf, bluetoothState, connectStrap } from './bluetooth';
+import { bluetoothOf, bluetoothState, connectStrap, isBrave } from './bluetooth';
 import { BrowserStore } from './browser-store';
 import { cameFromSibling } from './came-from';
 import { readChoices, type SitChoices, saveChoices } from './choices';
@@ -532,7 +532,7 @@ function choosing(page: Page, browser: Browser): LakeView {
   const problem = page.beginProblem;
   page.beginProblem = null;
   void unfinished(page).then((cutShort) => notes.replaceChildren(...[recoveryNotesFor(page, cutShort)].filter((n) => n !== null)));
-  void bluetoothState(bluetoothOf(navigator)).then((state) =>
+  void bluetoothState(bluetoothOf(navigator), isBrave(navigator)).then((state) =>
     holder.replaceChildren(
       beginPage(
         choices,

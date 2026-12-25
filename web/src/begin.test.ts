@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { beginPage } from './begin';
+import type { BluetoothState } from './bluetooth';
 import { DEFAULT_CHOICES, type SitChoices } from './choices';
 
 const LAST: SitChoices = { practice: 'zazen', minutes: 20, scene: 'corona', bell: 'bowl', practices: [] };
 
 function page(
   choices: SitChoices,
-  state: 'ready' | 'missing' | 'off' = 'ready',
+  state: BluetoothState = 'ready',
   problem: string | null = null,
   settled: () => Promise<void> = async () => {},
 ) {
@@ -221,6 +222,17 @@ describe('the ways into a sit', () => {
     const { element, text } = page(LAST, 'off');
     // #then
     expect(text('.begin-note')).toBe('Bluetooth is off or missing on this device.');
+    expect([...element.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Use a simulated strap']);
+  });
+
+  it('say how to turn Bluetooth on where Brave keeps it from websites', () => {
+    // #given
+    const { element, text } = page(LAST, 'kept');
+    // #then
+    expect(text('.begin-note')).toBe(
+      'Brave turns Bluetooth off for websites. To use the strap here, set brave://flags/#brave-web-bluetooth-api to Enabled and relaunch, or open this page in Chrome or Edge.',
+    );
+    expect(text('.begin-note code')).toBe('brave://flags/#brave-web-bluetooth-api');
     expect([...element.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Use a simulated strap']);
   });
 

@@ -135,7 +135,8 @@ all is below.
 - **No strap yet?** Breathe for a minute: hold anywhere on each in-breath and let go on
   the out-breath, and each breath leaves a dash on a ring. It keeps nothing.
 - **Record** in Chrome or Edge, on a computer or on Android, over Web Bluetooth. On a
-  phone, keep the page open; the screen stays on.
+  phone, keep the page open; the screen stays on. Brave can too, once
+  `brave://flags/#brave-web-bluetooth-api` is set to Enabled.
 - **Keep:** sits live in your browser's storage, on your device. pulse asks the browser
   to hold on to them, but export a zip now and then all the same.
 - **Recover:** if the tab closes mid-sit, the sit so far is offered back on your next

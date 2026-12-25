@@ -44,18 +44,27 @@ interface CharacteristicLike extends EventTarget {
 /** Why a strap couldn't be connected, in words to show. */
 export class StrapProblem extends Error {}
 
-export type BluetoothState = 'missing' | 'off' | 'ready';
+export type BluetoothState = 'missing' | 'off' | 'kept' | 'ready';
 
 /** This browser's Web Bluetooth, if it has one. */
 export function bluetoothOf(nav: Navigator): BluetoothLike | null {
   return (nav as Navigator & { bluetooth?: BluetoothLike }).bluetooth ?? null;
 }
 
-/** Whether a strap can be connected here: no Web Bluetooth, Bluetooth off or missing, or ready. */
-export async function bluetoothState(bluetooth: BluetoothLike | null): Promise<BluetoothState> {
+export function isBrave(nav: Navigator): boolean {
+  return 'brave' in nav;
+}
+
+/**
+ * Whether a strap can be connected here: no Web Bluetooth, Bluetooth off or
+ * missing, kept from websites by the browser, or ready. Brave has Web Bluetooth
+ * but says there is none to use until its flag for it is turned on.
+ */
+export async function bluetoothState(bluetooth: BluetoothLike | null, brave = false): Promise<BluetoothState> {
   if (!bluetooth) return 'missing';
   try {
-    return (await bluetooth.getAvailability()) ? 'ready' : 'off';
+    if (await bluetooth.getAvailability()) return 'ready';
+    return brave ? 'kept' : 'off';
   } catch {
     return 'ready';
   }

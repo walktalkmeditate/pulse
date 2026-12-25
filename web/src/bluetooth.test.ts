@@ -4,6 +4,7 @@ import {
   bluetoothState,
   connectStrap,
   type DeviceLike,
+  isBrave,
   PMD_CONTROL,
   PMD_DATA,
   PMD_SERVICE,
@@ -221,6 +222,20 @@ describe('Bluetooth on this device', () => {
     ]);
     // #then
     expect(states).toEqual(['missing', 'off', 'ready', 'ready']);
+  });
+
+  it('tells Brave keeping Bluetooth from websites apart from Bluetooth being off', async () => {
+    // #given
+    const answer = (available: boolean) => ({ ...bluetooth(), getAvailability: async () => available });
+    // #when
+    const states = await Promise.all([bluetoothState(answer(false), true), bluetoothState(answer(true), true)]);
+    // #then
+    expect(states).toEqual(['kept', 'ready']);
+  });
+
+  it('knows Brave by its own mark on the navigator', () => {
+    // #then
+    expect([isBrave({ brave: {} } as unknown as Navigator), isBrave({} as Navigator)]).toEqual([true, false]);
   });
 });
 

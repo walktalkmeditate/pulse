@@ -1,13 +1,16 @@
 import type { BluetoothState } from './bluetooth';
 import { BELLS, LENGTHS, minutesOf, PRACTICES, SCENES, type SitChoices } from './choices';
-import { el } from './dom';
+import { el, prose } from './dom';
 import { lengthWords, practiceWords } from './spoken';
 
 const HINT =
   'Wet the strap’s electrodes and put it on first; it wakes on skin contact. Close Polar Beat or a watch that may be holding it.';
-const NO_BLUETOOTH =
-  'Recording needs Chrome or Edge on a computer or Android, and a Polar H10. Everything else works here, and so does a simulated sit.';
-const BLUETOOTH_OFF = 'Bluetooth is off or missing on this device.';
+const WHY_NOT: Record<Exclude<BluetoothState, 'ready'>, string> = {
+  missing:
+    'Recording needs Chrome or Edge on a computer or Android, and a Polar H10. Everything else works here, and so does a simulated sit.',
+  off: 'Bluetooth is off or missing on this device.',
+  kept: 'Brave turns Bluetooth off for websites. To use the strap here, set `brave://flags/#brave-web-bluetooth-api` to Enabled and relaunch, or open this page in Chrome or Edge.',
+};
 const CONNECTING = 'Connecting to the strap…';
 const SCENE_WORDS = { corona: 'moonlight', darkroom: 'the dark' };
 const BELL_WORDS = { bowl: 'a bowl', none: 'silence' };
@@ -96,7 +99,7 @@ export function beginPage(
     el('h1', { class: 'unseen' }, 'Begin a sit'),
     el('p', { class: 'sentence' }, 'Sit with ', practice, ' for ', clause(length), ' in ', clause(scene), ' with ', bell, ' at each end.'),
     problem !== null && el('p', { class: 'begin-note', role: 'alert' }, problem),
-    state !== 'ready' && el('p', { class: 'begin-note' }, state === 'missing' ? NO_BLUETOOTH : BLUETOOTH_OFF),
+    state !== 'ready' && el('p', { class: 'begin-note' }, ...prose(WHY_NOT[state])),
     el('p', { class: 'ways' }, ...starts, el('a', { class: 'plain', href: '#/' }, 'Not now')),
     status,
     state === 'ready' && el('p', { class: 'small' }, HINT),
