@@ -22,6 +22,7 @@ import { Journals } from './journal';
 import { dismissKeepNote, keepNote, needsKeepNote } from './keeping';
 import { exampleId, exampleSeals } from './lake/examples';
 import { Floating } from './lake/floating';
+import { Heron } from './lake/heron';
 import { createLake, type Lake } from './lake/lake';
 import { SitOnWater } from './lake/sit-on-water';
 import { LEGEND_FONT, LEGEND_FONT_SIZE } from './legend';
@@ -97,6 +98,7 @@ interface Page {
   floating: Floating;
   /** The example seals of a first visit, afloat. */
   examples: Floating;
+  heron: Heron;
   /** The sit just kept, until the lake has welcomed it. */
   joined: string | null;
   view: LakeView | null;
@@ -178,6 +180,7 @@ async function boot(): Promise<void> {
     sitOnWater: new SitOnWater(inkOf),
     floating: new Floating(inkOf),
     examples: examplesAfloat(),
+    heron: new Heron(),
     joined: null,
     view: null,
     drawings: 0,
@@ -424,6 +427,7 @@ function story(page: Page, cutShort: Unfinished[]): FirstVisit {
     bell: () => ringPageBell(page),
     song: page.song,
     floating: page.examples,
+    heron: page.heron,
     reduced: reducedMotion(),
     today: new Date(),
     onImport: (files) => void importInto(page, files),
@@ -465,6 +469,7 @@ function home(page: Page, listing: Listing, cutShort: Unfinished[]): { view: Lak
     lake: page.lake,
     floating: page.floating,
     beneath: [page.sitOnWater],
+    heron: page.heron,
     handOver: () => page.sitOnWater.handOver(),
     canBegin: page.browser !== null,
     joined: page.joined,
@@ -549,7 +554,7 @@ function choosing(page: Page, browser: Browser): LakeView {
   return {
     element,
     enter: () => {
-      page.lake.show(page.sitOnWater);
+      page.lake.show(page.sitOnWater, page.heron);
       void page.lake.go('choose');
       void page.store.list().then(({ sits }) => {
         if (page.view?.element === element) page.lake.seat(sits.length === 0);

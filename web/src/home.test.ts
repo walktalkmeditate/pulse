@@ -105,6 +105,7 @@ describe('the way back to the lake', () => {
       },
       floating: new Floating(() => '#c8a87a'),
       beneath: [],
+      heron: {},
       handOver: () => void did.push('handed over'),
       canBegin: true,
       joined: null,

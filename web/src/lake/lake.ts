@@ -23,6 +23,8 @@ const SEATED_SECS = 0.7;
 const TOUCH_PX = 70;
 const TOUCH_SECS = 0.12;
 const TOUCH_REACH = 9;
+/** A pointer's moves are told apart from the ones a browser makes up when the page moves under it. */
+const TOUCHES = ['pointerdown', 'keydown', 'wheel', 'scroll'];
 const NOT_WATER = 'a, button, input, select, textarea, label, summary, dialog';
 
 /** One frame of the lake, for whatever draws on it. */
@@ -46,6 +48,8 @@ export interface Scene {
   breath: number;
   /** How brightly the stone's lantern burns, from 0 to 1. */
   lantern: number;
+  /** Seconds since anyone touched the page, while the lake has been on the screen. */
+  idle: number;
 }
 
 /** Something drawn on the water, under whoever sits there or over everything. */
@@ -140,7 +144,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
   let moving = true;
   /** Whether the water on the screen is out of date, however still it is kept. */
   let stale = true;
-  let [now, stirred, breath] = [0, 0, 0.5];
+  let [now, stirred, breath, idle] = [0, 0, 0.5, 0];
   let [seated, taken] = [1, true];
   let [burning, lit] = [1, true];
   let [lastTick, lastDrawn] = [Number.NaN, Number.NEGATIVE_INFINITY];
@@ -272,11 +276,12 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     const seen: View = { ...view, sitter: view.sitter * seated };
     const dt = reduced ? 0 : step;
     now += dt;
+    idle += step;
     stirred *= Math.exp(-dt / STIR_FADE_SECS);
     falling?.step(dt, now);
     const pen = sized(ink, frame.width, frame.height, density);
     if (!pen) return;
-    const scene: Scene = { pen, density, view: seen, frame, look, now, dt: step, reduced, rings, waves: rings.at(now), stir: stirred, breath, lantern: burning };
+    const scene: Scene = { pen, density, view: seen, frame, look, now, dt: step, reduced, rings, waves: rings.at(now), stir: stirred, breath, lantern: burning, idle };
     const shown = [...leaving, ...layers];
     if (!shown.some((layer) => layer.covers?.())) {
       if (moving || stale) water.draw(scene, moonPlace(frame), phase);
@@ -292,11 +297,16 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     if (!reduced) rings.add(x, z, kind, now);
   };
 
+  const onTouch = () => {
+    idle = 0;
+  };
   let pointer: { x: number; y: number } | null = null;
   let touched = { x: 0, y: 0, at: Number.NEGATIVE_INFINITY };
   const onMove = (event: PointerEvent) => {
     const from = pointer;
     pointer = { x: event.clientX, y: event.clientY };
+    const moved = from?.x !== pointer.x || from.y !== pointer.y;
+    if (moved) onTouch();
     if (reduced || resting || sitting() || !from) return;
     const under = onWater(view, frame, pointer.x, pointer.y);
     if (!under) return;
@@ -312,6 +322,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     const under = onWater(view, frame, event.clientX, event.clientY);
     if (under) rings.add(under.x, under.z, 'landing', now);
   };
+  for (const touch of TOUCHES) window.addEventListener(touch, onTouch, { capture: true, passive: true });
   window.addEventListener('pointermove', onMove, { passive: true });
   window.addEventListener('pointerdown', onDown, { passive: true });
   const stop = frames(tick);
@@ -371,6 +382,7 @@ export function createLake({ reduced, frames = screenFrames, today = () => new D
     destroy() {
       stop();
       glide?.arrived();
+      for (const touch of TOUCHES) window.removeEventListener(touch, onTouch, { capture: true });
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerdown', onDown);
     },

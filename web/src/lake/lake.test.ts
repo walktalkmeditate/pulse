@@ -345,4 +345,26 @@ describe('the lake', () => {
     expect(lighting).toBeLessThan(1);
     expect([scenes.at(-1)!.view.sitter, scenes.at(-1)!.lantern]).toEqual([1, 1]);
   });
+
+  it('knows how long nobody has touched the page', () => {
+    // #given
+    const scenes = watching();
+    const idle = () => scenes.at(-1)!.idle;
+    const move = (x: number, y: number) => window.dispatchEvent(new MouseEvent('pointermove', { clientX: x, clientY: y }));
+    const after = (touch: () => void) => {
+      pass(2);
+      touch();
+      pass(0.02);
+      return idle() < 0.1;
+    };
+    move(5, 5);
+    // #then
+    expect(after(() => window.dispatchEvent(new Event('scroll')))).toBe(true);
+    expect(after(() => window.dispatchEvent(new KeyboardEvent('keydown')))).toBe(true);
+    expect(after(() => window.dispatchEvent(new MouseEvent('pointerdown')))).toBe(true);
+    expect(after(() => move(6, 5))).toBe(true);
+    expect(after(() => move(6, 5))).toBe(false);
+    pass(3);
+    expect(idle()).toBeGreaterThan(4.9);
+  });
 });

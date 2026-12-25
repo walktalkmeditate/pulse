@@ -20,6 +20,7 @@ export function madeScene(over: Partial<Scene> = {}): Scene {
     stir: 0,
     breath: 0.5,
     lantern: 1,
+    idle: 0,
     ...over,
   };
 }

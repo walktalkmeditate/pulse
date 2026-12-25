@@ -20,6 +20,7 @@ let picked: string[][];
 let story: FirstVisit;
 let playing: boolean;
 let floating: Floating;
+const heron: Layer = {};
 let did: string[];
 
 beforeAll(() => {
@@ -65,6 +66,7 @@ function build(over: Partial<FirstVisitDeps> = {}): void {
       moment: (of) => (playing && of === sit ? 480 : null),
     },
     floating,
+    heron,
     reduced: false,
     today: new Date('2026-12-24T12:00:00Z'),
     onImport: (files) => void picked.push(files.map((file) => file.name)),
@@ -144,7 +146,7 @@ describe('the first visit', () => {
     window.dispatchEvent(new Event('scroll'));
     // #then
     expect([entered, followed, mixes.length]).toEqual([1, 2, 2]);
-    expect(layers.length).toBeGreaterThan(1);
+    expect(layers).toEqual(expect.arrayContaining([floating, heron]));
   });
 
   it('comes back to where the scroll was', () => {

@@ -19,6 +19,7 @@ export interface HomeDeps {
   floating: Floating;
   /** What else is on the water, as the dark a sit is still coming out of. */
   beneath: Layer[];
+  heron: Layer;
   /** Takes the kept sit's own seal off the stone, once its floating one is there. */
   handOver(): void;
   /** Whether sits are recorded here, and not only in the terminal. */
@@ -84,13 +85,13 @@ export class HomeView implements Layer {
   }
 
   enter(): void {
-    const { lake, floating, beneath, handOver } = this.deps;
+    const { lake, floating, beneath, heron, handOver } = this.deps;
     floating.set(
       this.listing.sits.map(({ file, seal }) => ({ id: file, seal })),
       this.joined,
     );
     if (this.joined !== null) handOver();
-    lake.show(...beneath, floating, this.moon, this);
+    lake.show(...beneath, floating, heron, this.moon, this);
     lake.seat(false);
     void lake.go('home', this.joined === null ? undefined : RISE_SECS);
     this.stopResting = restUnderPaper(lake);

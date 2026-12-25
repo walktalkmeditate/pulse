@@ -4,7 +4,7 @@ import type { Place } from './lake/camera';
 import { MoonCaption, putUnderSeal } from './lake/captions';
 import { exampleSeals } from './lake/examples';
 import type { Floating } from './lake/floating';
-import type { Lake } from './lake/lake';
+import type { Lake, Layer } from './lake/lake';
 import { SealLinks } from './lake/seal-links';
 import { SealOnWater } from './lake/seal-on-water';
 import { Walk } from './lake/walk';
@@ -41,6 +41,7 @@ export interface FirstVisitDeps {
   song: Pick<Song, 'play' | 'stop' | 'moment'>;
   /** The example seals, afloat. */
   floating: Floating;
+  heron: Layer;
   reduced: boolean;
   today: Date;
   onImport(files: File[]): void;
@@ -97,11 +98,11 @@ export class FirstVisit {
 
   enter(): void {
     this.telling.resume();
-    const { lake, floating } = this.deps;
+    const { lake, floating, heron } = this.deps;
     lake.seat(this.walk === null);
     lake.lantern(this.walk === null);
     this.telling.waiting = this.walk !== null;
-    lake.show(...(this.walk ? [this.walk] : []), this.telling, floating, this.moon, {
+    lake.show(...(this.walk ? [this.walk] : []), this.telling, floating, heron, this.moon, {
       over: (scene) => {
         this.links.follow(floating.placed(), scene.view.seals > SHOWN);
         const { near, minutes } = this.telling;
