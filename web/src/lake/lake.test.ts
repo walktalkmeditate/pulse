@@ -1,0 +1,173 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { viewAt } from './camera';
+import { createLake, type Lake, type Scene } from './lake';
+import { type Drawn, recordCanvases } from './recording-canvas';
+
+let drawn: Drawn;
+let lake: Lake;
+let tick: ((ms: number) => void) | null;
+let ms: number;
+
+function build(reduced = false): void {
+  tick = null;
+  ms = 0;
+  lake = createLake({
+    reduced,
+    frames: (run) => {
+      tick = run;
+      return () => {
+        tick = null;
+      };
+    },
+  });
+  document.body.append(lake.element);
+}
+
+function pass(secs: number, every = 1 / 60): void {
+  for (let gone = 0; gone < secs - 1e-9; gone += every) {
+    ms += every * 1000;
+    tick?.(ms);
+  }
+}
+
+function watching(): Scene[] {
+  const scenes: Scene[] = [];
+  lake.show({ over: (scene) => scenes.push({ ...scene }) });
+  return scenes;
+}
+
+beforeEach(() => {
+  drawn = recordCanvases();
+  build();
+});
+
+afterEach(() => {
+  lake.destroy();
+  lake.element.remove();
+  drawn.restore();
+});
+
+describe('the lake', () => {
+  it('draws without WebGL, and is hidden from screen readers', () => {
+    // #when
+    pass(0.1);
+    // #then
+    expect(drawn.calls).toContain('fill');
+    expect(lake.element.getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('glides to a place and says when it has arrived', async () => {
+    // #given
+    const scenes = watching();
+    let arrived = false;
+    void lake.go('sit', 1).then(() => (arrived = true));
+    // #when
+    pass(0.5);
+    await Promise.resolve();
+    const halfway = [arrived, scenes.at(-1)!.view.pitch];
+    pass(0.6);
+    await Promise.resolve();
+    // #then
+    expect(halfway[0]).toBe(false);
+    expect(halfway[1]).toBeGreaterThan(9);
+    expect(halfway[1]).toBeLessThan(89);
+    expect(arrived).toBe(true);
+    expect(scenes.at(-1)!.view).toEqual(viewAt('sit', scenes.at(-1)!.frame));
+  });
+
+  it('turns to a new place from wherever it is, and lets the first go', async () => {
+    // #given
+    const scenes = watching();
+    let first = false;
+    void lake.go('sit', 1).then(() => (first = true));
+    pass(0.5);
+    const before = scenes.at(-1)!.view.pitch;
+    // #when
+    void lake.go('home', 1);
+    pass(1 / 60);
+    await Promise.resolve();
+    // #then
+    expect(first).toBe(true);
+    expect(Math.abs(scenes.at(-1)!.view.pitch - before)).toBeLessThan(1);
+  });
+
+  it('steps instead of gliding when motion is reduced, and nothing moves by itself', async () => {
+    // #given
+    lake.destroy();
+    build(true);
+    const scenes = watching();
+    let arrived = false;
+    // #when
+    void lake.go('sit', 3).then(() => (arrived = true));
+    pass(1 / 60);
+    await Promise.resolve();
+    lake.beat();
+    pass(1);
+    // #then
+    expect(arrived).toBe(true);
+    expect(scenes.at(-1)!.rings.at(scenes.at(-1)!.now)).toEqual([]);
+    expect(scenes.at(-1)!.now).toBe(scenes[0]!.now);
+  });
+
+  it('rings the water for a heartbeat only while someone is on the stone', () => {
+    // #given
+    const scenes = watching();
+    void lake.go('home', 0);
+    pass(0.1);
+    // #when
+    lake.beat();
+    pass(0.1);
+    const empty = scenes.at(-1)!.rings.at(scenes.at(-1)!.now).length;
+    void lake.go('arrival', 0);
+    pass(0.1);
+    lake.beat();
+    pass(0.1);
+    // #then
+    expect([empty, scenes.at(-1)!.rings.at(scenes.at(-1)!.now).length]).toEqual([0, 1]);
+  });
+
+  it('draws at most thirty times a second during a sit', async () => {
+    // #given
+    void lake.go('sit', 0);
+    pass(0.1);
+    const scenes = watching();
+    // #when
+    pass(1);
+    // #then
+    expect(scenes.length).toBeGreaterThanOrEqual(28);
+    expect(scenes.length).toBeLessThanOrEqual(31);
+  });
+
+  it('stills the water on a device that can’t keep up, but draws it again when the screen turns', () => {
+    // #given
+    const waterDrawn = () => drawn.calls.filter((call) => call === 'fillRect').length;
+    void lake.go('sit', 0);
+    pass(3, 0.05);
+    const stilled = waterDrawn();
+    pass(1, 0.05);
+    const later = waterDrawn();
+    // #when
+    window.innerWidth = 600;
+    pass(0.2, 0.05);
+    // #then
+    expect(later).toBe(stilled);
+    expect(waterDrawn()).toBe(stilled + 1);
+    window.innerWidth = 1024;
+  });
+
+  it('draws nothing while it rests, or once it is gone', () => {
+    // #given
+    const scenes = watching();
+    lake.rest(true);
+    pass(0.5);
+    const resting = scenes.length;
+    lake.rest(false);
+    pass(0.1);
+    const awake = scenes.length;
+    // #when
+    lake.destroy();
+    // #then
+    expect([resting, awake > 0, tick]).toEqual([0, true, null]);
+  });
+});
