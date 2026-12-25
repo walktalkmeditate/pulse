@@ -1,7 +1,7 @@
 import type { Theme } from './theme';
 
 export type Hemisphere = 'north' | 'south';
-type Season = 'winter' | 'spring' | 'summer' | 'autumn';
+export type Season = 'winter' | 'spring' | 'summer' | 'autumn';
 
 export const HEMISPHERE_KEY = 'pulse-hemisphere';
 
@@ -97,6 +97,14 @@ const SOUTHERN_ZONES = new Set([
 export function guessHemisphere(timeZone: string): Hemisphere {
   const southern = SOUTHERN_PREFIXES.some((prefix) => timeZone.startsWith(prefix)) || SOUTHERN_ZONES.has(timeZone);
   return southern ? 'south' : 'north';
+}
+
+const BY_MONTH: Season[] = ['winter', 'spring', 'summer', 'autumn'];
+
+/** The season on `date` (YYYY-MM-DD), changing with the month. */
+export function seasonOf(date: string, hemisphere: Hemisphere): Season {
+  const month = Number(date.slice(5, 7)) % 12;
+  return BY_MONTH[(Math.floor(month / 3) + (hemisphere === 'north' ? 0 : 2)) % 4]!;
 }
 
 /** The paper tint for a sit on `date` (YYYY-MM-DD, the sit's own local date). */
